@@ -4,11 +4,45 @@ using CsFormat.Core.Format;
 var configCache = new Dictionary<string, FormatConfigResult>(StringComparer.Ordinal);
 bool checkOnly = args.Contains("--check", StringComparer.Ordinal);
 bool diffOnly = args.Contains("--diff", StringComparer.Ordinal);
-string[] paths = args.Where(argument => argument != "--check" && argument != "--diff").ToArray();
+bool stdinMode = args.Contains("--stdin", StringComparer.Ordinal);
+string[] paths = args
+    .Where(argument => argument != "--check" && argument != "--diff" && argument != "--stdin")
+    .ToArray();
+
+if (stdinMode)
+{
+    if (paths.Length > 0)
+    {
+        Console.Error.WriteLine("--stdin cannot be combined with file or directory paths.");
+        return 2;
+    }
+
+    string source = Console.In.ReadToEnd();
+    FormatResult result = CSharpFormatter.Format(source);
+    if (result.HasSyntaxErrors)
+    {
+        Console.Error.WriteLine("stdin: C# syntax errors; input was not formatted.");
+        return 1;
+    }
+
+    if (result.HasChanges)
+    {
+        if (diffOnly)
+        {
+            WriteDiff("stdin", source, result.Text);
+        }
+        else if (!checkOnly)
+        {
+            Console.Write(result.Text);
+        }
+    }
+
+    return checkOnly && result.HasChanges ? 2 : 0;
+}
 
 if (paths.Length == 0)
 {
-    Console.Error.WriteLine("Usage: csformat [--check] [--diff] <file.cs|directory> [...]");
+    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--stdin | <file.cs|directory> [...]]");
     return 2;
 }
 

@@ -238,6 +238,16 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_RemovesTrailingLineEndingsWhenDisabled()
+    {
+        FormatResult result = CSharpFormatter.Format("class C{}\n", new FormatOptions { FinalNewline = false });
+
+        Assert.Contains("class C {", result.Text);
+        Assert.False(result.Text.EndsWith('\n'));
+        Assert.False(result.Text.EndsWith('\r'));
+    }
+
+    [Fact]
     public void Format_ControlsFinalNewline()
     {
         FormatResult withNewline = CSharpFormatter.Format("class C{}", new FormatOptions { FinalNewline = true });

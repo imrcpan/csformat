@@ -100,9 +100,25 @@ public static class CSharpFormatter
         }
 
         string formatted = output.ToString();
-        if (formatOptions.FinalNewline && formatted.Length > 0 && formatted[^1] != '\n' && formatted[^1] != '\r')
+        if (formatOptions.FinalNewline)
         {
-            formatted += GetNewLine(source, formatOptions.NewLine);
+            if (formatted.Length > 0 && formatted[^1] != '\n' && formatted[^1] != '\r')
+            {
+                formatted += GetNewLine(source, formatOptions.NewLine);
+            }
+        }
+        else
+        {
+            while (formatted.EndsWith("\r\n", StringComparison.Ordinal))
+            {
+                formatted = formatted[..^2];
+            }
+
+            while (formatted.EndsWith("\n", StringComparison.Ordinal)
+                || formatted.EndsWith("\r", StringComparison.Ordinal))
+            {
+                formatted = formatted[..^1];
+            }
         }
 
         return new FormatResult(formatted, formatted != source, HasSyntaxErrors: false);

@@ -177,7 +177,8 @@ public static class FormatConfigParser
                     "spaceAroundOperators",
                     "spaceAfterControlKeyword",
                     "spaceAfterCast",
-                    "spacesWithinParentheses");
+                    "spacesWithinParentheses",
+                    "spacesWithinBrackets");
                 if (spacingError != null)
                 {
                     return Invalid(spacingError);
@@ -188,12 +189,14 @@ public static class FormatConfigParser
                 bool spaceAfterControlKeyword = options.SpaceAfterControlKeyword;
                 bool spaceAfterCast = options.SpaceAfterCast;
                 bool spacesWithinParentheses = options.SpacesWithinParentheses;
+                bool spacesWithinBrackets = options.SpacesWithinBrackets;
 
                 if (!ReadBoolean(spacing, "spaceAfterComma", ref spaceAfterComma, out string? error)
                     || !ReadBoolean(spacing, "spaceAroundOperators", ref spaceAroundOperators, out error)
                     || !ReadBoolean(spacing, "spaceAfterControlKeyword", ref spaceAfterControlKeyword, out error)
                     || !ReadBoolean(spacing, "spaceAfterCast", ref spaceAfterCast, out error)
-                    || !ReadBoolean(spacing, "spacesWithinParentheses", ref spacesWithinParentheses, out error))
+                    || !ReadBoolean(spacing, "spacesWithinParentheses", ref spacesWithinParentheses, out error)
+                    || !ReadBoolean(spacing, "spacesWithinBrackets", ref spacesWithinBrackets, out error))
                 {
                     return Invalid(error!);
                 }
@@ -204,7 +207,8 @@ public static class FormatConfigParser
                     SpaceAroundOperators = spaceAroundOperators,
                     SpaceAfterControlKeyword = spaceAfterControlKeyword,
                     SpaceAfterCast = spaceAfterCast,
-                    SpacesWithinParentheses = spacesWithinParentheses
+                    SpacesWithinParentheses = spacesWithinParentheses,
+                    SpacesWithinBrackets = spacesWithinBrackets
                 };
             }
 

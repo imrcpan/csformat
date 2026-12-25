@@ -71,6 +71,23 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_UsesConfiguredEmbeddedStatementPlacement()
+    {
+        const string source = "class C{void M(){if(true)return;}}";
+        FormatResult nextLine = CSharpFormatter.Format(source, new FormatOptions
+        {
+            SimpleEmbeddedStatements = SimpleEmbeddedStatementPlacement.NextLine
+        });
+        FormatResult sameLine = CSharpFormatter.Format(source, new FormatOptions
+        {
+            SimpleEmbeddedStatements = SimpleEmbeddedStatementPlacement.SameLine
+        });
+
+        Assert.Contains("if (true)\n            return;", nextLine.Text);
+        Assert.Contains("if (true) return;", sameLine.Text);
+    }
+
+    [Fact]
     public void Format_PreservesPreprocessorDirectivesAndDisabledText()
     {
         const string source = "#if false\nnot valid {{{\n#else\nclass C{void M(){}}\n#endif\n";
@@ -373,7 +390,7 @@ public sealed class CSharpFormatterTests
                 "finalNewline": false,
                 "spacing": { "spaceAfterComma": false, "spaceAfterCast": false, "spacesWithinParentheses": true, "spacesWithinBrackets": true, "spacesWithinAttributes": true, "spaceBeforeLineComment": false, "spaceAroundBlockComments": false },
                 "braces": { "types": "nextLine", "methods": "sameLine", "lambdas": "nextLine", "anonymousMethods": "nextLine", "ifStatements": "nextLine", "loops": "sameLine", "switchStatements": "nextLine" },
-                "blocks": { "simpleBlocks": "singleLine" },
+                "blocks": { "simpleBlocks": "singleLine", "simpleEmbeddedStatements": "nextLine" },
                 "wrapping": {
                   "arguments": "wrapWhenNeeded",
                   "parameters": "preserve",
@@ -417,6 +434,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(BracePlacement.SameLine, result.Options.Braces.Loops);
         Assert.Equal(BracePlacement.NextLine, result.Options.Braces.SwitchStatements);
         Assert.Equal(SimpleBlockStyle.SingleLine, result.Options.SimpleBlocks);
+        Assert.Equal(SimpleEmbeddedStatementPlacement.NextLine, result.Options.SimpleEmbeddedStatements);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Arguments);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.Parameters);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ObjectInitializer);

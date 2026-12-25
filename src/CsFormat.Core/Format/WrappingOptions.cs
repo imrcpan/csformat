@@ -13,6 +13,13 @@ public enum SimpleBlockStyle
     MultiLine
 }
 
+public enum SimpleEmbeddedStatementPlacement
+{
+    Preserve,
+    SameLine,
+    NextLine
+}
+
 public sealed record WrappingOptions
 {
     public ListWrapStyle Arguments { get; init; }

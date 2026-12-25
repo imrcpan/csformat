@@ -157,6 +157,9 @@
           "properties": {
             "simpleBlocks": {
               "enum": ["singleLine", "multiLine"]
+            },
+            "simpleEmbeddedStatements": {
+              "enum": ["preserve", "sameLine", "nextLine"]
             }
           }
         }

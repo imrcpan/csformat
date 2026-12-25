@@ -475,10 +475,45 @@ public static class FormatConfigParser
                     return Invalid("The blocks setting must be an object.");
                 }
 
-                string? blocksError = CheckProperties(blocks, "simpleBlocks");
+                string? blocksError = CheckProperties(blocks, "simpleBlocks", "simpleEmbeddedStatements");
                 if (blocksError != null)
                 {
                     return Invalid(blocksError);
+                }
+
+                if (blocks.TryGetProperty("simpleEmbeddedStatements", out JsonElement embeddedStatements))
+                {
+                    if (embeddedStatements.ValueKind != JsonValueKind.String)
+                    {
+                        return Invalid("blocks.simpleEmbeddedStatements must be a string.");
+                    }
+
+                    string? placement = embeddedStatements.GetString();
+                    if (placement == "preserve")
+                    {
+                        options = options with
+                        {
+                            SimpleEmbeddedStatements = SimpleEmbeddedStatementPlacement.Preserve
+                        };
+                    }
+                    else if (placement == "sameLine")
+                    {
+                        options = options with
+                        {
+                            SimpleEmbeddedStatements = SimpleEmbeddedStatementPlacement.SameLine
+                        };
+                    }
+                    else if (placement == "nextLine")
+                    {
+                        options = options with
+                        {
+                            SimpleEmbeddedStatements = SimpleEmbeddedStatementPlacement.NextLine
+                        };
+                    }
+                    else
+                    {
+                        return Invalid("blocks.simpleEmbeddedStatements must be 'preserve', 'sameLine', or 'nextLine'.");
+                    }
                 }
 
                 if (blocks.TryGetProperty("simpleBlocks", out JsonElement simpleBlocks))

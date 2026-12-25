@@ -41,6 +41,8 @@ public sealed record FormatOptions
 
     public SimpleBlockStyle SimpleBlocks { get; init; } = SimpleBlockStyle.MultiLine;
 
+    public SimpleEmbeddedStatementPlacement SimpleEmbeddedStatements { get; init; }
+
     public WrappingOptions Wrapping { get; init; } = new();
 }
 
@@ -222,6 +224,22 @@ public static class CSharpFormatter
         {
             output.Append(GetNewLine(gap, options.NewLine));
             AppendIndent(output, indentation, depth);
+            return;
+        }
+
+        if (options.SimpleEmbeddedStatements != SimpleEmbeddedStatementPlacement.Preserve
+            && IsEmbeddedStatement(previous, next))
+        {
+            if (options.SimpleEmbeddedStatements == SimpleEmbeddedStatementPlacement.SameLine)
+            {
+                output.Append(' ');
+            }
+            else
+            {
+                output.Append(GetNewLine(gap, options.NewLine));
+                AppendIndent(output, indentation, depth + 1);
+            }
+
             return;
         }
 
@@ -567,6 +585,71 @@ public static class CSharpFormatter
             || token.IsKind(SyntaxKind.ContinueKeyword)
             || token.IsKind(SyntaxKind.CaseKeyword)
             || token.IsKind(SyntaxKind.DefaultKeyword);
+    }
+
+    private static bool IsEmbeddedStatement(SyntaxToken previous, SyntaxToken next)
+    {
+        StatementSyntax? statement = next.Parent?.AncestorsAndSelf()
+            .OfType<StatementSyntax>()
+            .FirstOrDefault();
+        if (statement == null || statement is BlockSyntax)
+        {
+            return false;
+        }
+
+        SyntaxNode? owner = statement.Parent;
+        if (owner is IfStatementSyntax ifStatement)
+        {
+            return ifStatement.Statement == statement && ifStatement.CloseParenToken == previous;
+        }
+
+        if (owner is ElseClauseSyntax elseClause)
+        {
+            return elseClause.Statement == statement && previous.IsKind(SyntaxKind.ElseKeyword);
+        }
+
+        if (owner is ForStatementSyntax forStatement)
+        {
+            return forStatement.Statement == statement && forStatement.CloseParenToken == previous;
+        }
+
+        if (owner is ForEachStatementSyntax forEachStatement)
+        {
+            return forEachStatement.Statement == statement && forEachStatement.CloseParenToken == previous;
+        }
+
+        if (owner is ForEachVariableStatementSyntax forEachVariableStatement)
+        {
+            return forEachVariableStatement.Statement == statement
+                && forEachVariableStatement.CloseParenToken == previous;
+        }
+
+        if (owner is WhileStatementSyntax whileStatement)
+        {
+            return whileStatement.Statement == statement && whileStatement.CloseParenToken == previous;
+        }
+
+        if (owner is UsingStatementSyntax usingStatement)
+        {
+            return usingStatement.Statement == statement && usingStatement.CloseParenToken == previous;
+        }
+
+        if (owner is LockStatementSyntax lockStatement)
+        {
+            return lockStatement.Statement == statement && lockStatement.CloseParenToken == previous;
+        }
+
+        if (owner is FixedStatementSyntax fixedStatement)
+        {
+            return fixedStatement.Statement == statement && fixedStatement.CloseParenToken == previous;
+        }
+
+        if (owner is DoStatementSyntax doStatement)
+        {
+            return doStatement.Statement == statement && doStatement.DoKeyword == previous;
+        }
+
+        return false;
     }
 
     private static bool TryGetSimpleBlock(SyntaxToken previous, SyntaxToken next, out bool emptyBlock)

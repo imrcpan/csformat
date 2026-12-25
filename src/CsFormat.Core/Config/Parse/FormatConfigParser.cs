@@ -70,7 +70,7 @@ public static class FormatConfigParser
                 return Invalid("The format setting must be an object.");
             }
 
-            string? formatError = CheckProperties(format, "indentation", "lineEnding", "spacing");
+            string? formatError = CheckProperties(format, "indentation", "lineEnding", "spacing", "braces");
             if (formatError != null)
             {
                 return Invalid(formatError);
@@ -178,8 +178,101 @@ public static class FormatConfigParser
                 };
             }
 
+            if (format.TryGetProperty("braces", out JsonElement bracesElement))
+            {
+                if (bracesElement.ValueKind != JsonValueKind.Object)
+                {
+                    return Invalid("The braces setting must be an object.");
+                }
+
+                string? bracesError = CheckProperties(
+                    bracesElement,
+                    "types",
+                    "methods",
+                    "accessors",
+                    "controlBlocks",
+                    "initializers",
+                    "namespaces");
+                if (bracesError != null)
+                {
+                    return Invalid(bracesError);
+                }
+
+                BraceOptions braces = options.Braces;
+                BracePlacement types = braces.Types;
+                BracePlacement methods = braces.Methods;
+                BracePlacement accessors = braces.Accessors;
+                BracePlacement controlBlocks = braces.ControlBlocks;
+                BracePlacement initializers = braces.Initializers;
+                BracePlacement namespaces = braces.Namespaces;
+
+                if (!ReadBrace(bracesElement, "types", ref types, out string? error)
+                    || !ReadBrace(bracesElement, "methods", ref methods, out error)
+                    || !ReadBrace(bracesElement, "accessors", ref accessors, out error)
+                    || !ReadBrace(bracesElement, "controlBlocks", ref controlBlocks, out error)
+                    || !ReadBrace(bracesElement, "initializers", ref initializers, out error)
+                    || !ReadBrace(bracesElement, "namespaces", ref namespaces, out error))
+                {
+                    return Invalid(error!);
+                }
+
+                options = options with
+                {
+                    Braces = braces with
+                    {
+                        Types = types,
+                        Methods = methods,
+                        Accessors = accessors,
+                        ControlBlocks = controlBlocks,
+                        Initializers = initializers,
+                        Namespaces = namespaces
+                    }
+                };
+            }
+
             return new FormatConfigResult(options, null);
         }
+    }
+
+    private static bool ReadBrace(
+        JsonElement parent,
+        string name,
+        ref BracePlacement placement,
+        out string? error)
+    {
+        error = null;
+        if (!parent.TryGetProperty(name, out JsonElement element))
+        {
+            return true;
+        }
+
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            error = $"braces.{name} must be a string.";
+            return false;
+        }
+
+        string? value = element.GetString();
+        if (value == "preserve")
+        {
+            placement = BracePlacement.Preserve;
+            return true;
+        }
+
+        if (value == "sameLine")
+        {
+            placement = BracePlacement.SameLine;
+            return true;
+        }
+
+        if (value == "nextLine")
+        {
+            placement = BracePlacement.NextLine;
+            return true;
+        }
+
+        error = $"braces.{name} must be 'preserve', 'sameLine', or 'nextLine'.";
+        return false;
     }
 
     private static bool ReadBoolean(JsonElement parent, string name, ref bool value, out string? error)

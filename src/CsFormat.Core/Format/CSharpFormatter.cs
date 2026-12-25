@@ -18,6 +18,8 @@ public sealed record FormatOptions
     public bool SpaceAroundOperators { get; init; } = true;
 
     public bool SpaceAfterControlKeyword { get; init; } = true;
+
+    public BraceOptions Braces { get; init; } = new();
 }
 
 public sealed record FormatResult(string Text, bool HasChanges);
@@ -95,6 +97,39 @@ public static class CSharpFormatter
             return;
         }
 
+        if (previous.IsKind(SyntaxKind.OpenBraceToken)
+            && IsBlockBrace(previous)
+            && !next.IsKind(SyntaxKind.CloseBraceToken))
+        {
+            output.Append(GetNewLine(gap, options.NewLine));
+            AppendIndent(output, indentation, depth);
+            return;
+        }
+
+        if (next.IsKind(SyntaxKind.CloseBraceToken) && IsBlockBrace(next))
+        {
+            output.Append(GetNewLine(gap, options.NewLine));
+            AppendIndent(output, indentation, depth);
+            return;
+        }
+
+        if (next.IsKind(SyntaxKind.OpenBraceToken))
+        {
+            BracePlacement placement = GetBracePlacement(next, options.Braces);
+            if (placement == BracePlacement.SameLine)
+            {
+                output.Append(' ');
+                return;
+            }
+
+            if (placement == BracePlacement.NextLine)
+            {
+                output.Append(GetNewLine(gap, options.NewLine));
+                AppendIndent(output, indentation, depth);
+                return;
+            }
+        }
+
         if (gap.IndexOfAny(['\r', '\n']) < 0)
         {
             string? spacing = SpacingBetween(previous, next, options);
@@ -129,6 +164,89 @@ public static class CSharpFormatter
         {
             AppendIndent(output, indentation, depth);
         }
+    }
+
+    private static bool IsBlockBrace(SyntaxToken token)
+    {
+        SyntaxNode? parent = token.Parent;
+        return parent is BlockSyntax
+            || parent is BaseTypeDeclarationSyntax
+            || parent is NamespaceDeclarationSyntax
+            || parent is AccessorListSyntax
+            || parent is SwitchStatementSyntax;
+    }
+
+    private static BracePlacement GetBracePlacement(SyntaxToken token, BraceOptions options)
+    {
+        SyntaxNode? parent = token.Parent;
+        if (parent is BaseTypeDeclarationSyntax)
+        {
+            return options.Types;
+        }
+
+        if (parent is NamespaceDeclarationSyntax)
+        {
+            return options.Namespaces;
+        }
+
+        if (parent is AccessorListSyntax)
+        {
+            return options.Accessors;
+        }
+
+        if (parent is InitializerExpressionSyntax || parent is AnonymousObjectCreationExpressionSyntax)
+        {
+            return options.Initializers;
+        }
+
+        if (parent is SwitchStatementSyntax)
+        {
+            return options.ControlBlocks;
+        }
+
+        if (parent is BlockSyntax block)
+        {
+            SyntaxNode? owner = block.Parent;
+            if (owner is AccessorDeclarationSyntax)
+            {
+                return options.Accessors;
+            }
+
+            if (owner is BaseMethodDeclarationSyntax
+                || owner is LocalFunctionStatementSyntax
+                || owner is LambdaExpressionSyntax
+                || owner is AnonymousMethodExpressionSyntax)
+            {
+                return options.Methods;
+            }
+
+            return options.ControlBlocks;
+        }
+
+        return BracePlacement.Preserve;
+    }
+
+    private static string GetNewLine(string gap, string? configuredNewLine)
+    {
+        if (configuredNewLine != null)
+        {
+            return configuredNewLine;
+        }
+
+        for (int index = 0; index < gap.Length; index++)
+        {
+            if (gap[index] == '\r')
+            {
+                return index + 1 < gap.Length && gap[index + 1] == '\n' ? "\r\n" : "\r";
+            }
+
+            if (gap[index] == '\n')
+            {
+                return "\n";
+            }
+        }
+
+        return "\n";
     }
 
     private static string? SpacingBetween(SyntaxToken previous, SyntaxToken next, FormatOptions options)

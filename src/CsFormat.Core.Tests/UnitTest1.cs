@@ -17,6 +17,19 @@ public sealed class CSharpFormatterTests
         Assert.Contains("if (x > 0)", result.Text);
         Assert.Contains("x += 1", result.Text);
         Assert.Equal(result.Text, CSharpFormatter.Format(result.Text).Text);
+
+        var braceOptions = new FormatOptions
+        {
+            Braces = new BraceOptions
+            {
+                Types = BracePlacement.NextLine,
+                Methods = BracePlacement.NextLine
+            }
+        };
+        FormatResult braced = CSharpFormatter.Format("class C{void M(){}}", braceOptions);
+
+        Assert.Contains("class C\n{", braced.Text);
+        Assert.Contains("void M()\n    {", braced.Text);
     }
 
     [Fact]
@@ -42,7 +55,8 @@ public sealed class CSharpFormatterTests
               "format": {
                 "indentation": { "style": "tab", "size": 2 },
                 "lineEnding": "preserve",
-                "spacing": { "spaceAfterComma": false }
+                "spacing": { "spaceAfterComma": false },
+                "braces": { "types": "nextLine", "methods": "sameLine" }
               }
             }
             """;
@@ -54,6 +68,8 @@ public sealed class CSharpFormatterTests
         Assert.Equal(2, result.Options.IndentSize);
         Assert.Null(result.Options.NewLine);
         Assert.False(result.Options.SpaceAfterComma);
+        Assert.Equal(BracePlacement.NextLine, result.Options.Braces.Types);
+        Assert.Equal(BracePlacement.SameLine, result.Options.Braces.Methods);
     }
 
     [Fact]

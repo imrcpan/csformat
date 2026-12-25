@@ -11,6 +11,8 @@ bool strictConfig = false;
 bool quiet = false;
 int workerCount = 1;
 int? lineWidthOverride = null;
+int? indentSizeOverride = null;
+bool? useTabsOverride = null;
 var includePatterns = new List<string>();
 var excludePatterns = new List<string>();
 var paths = new List<string>();
@@ -67,6 +69,31 @@ for (int index = 0; index < args.Length; index++)
         lineWidthOverride = lineWidth;
         index++;
     }
+    else if (argument == "--indent-size")
+    {
+        if (index + 1 >= args.Length
+            || !int.TryParse(args[index + 1], out int indentSize)
+            || indentSize < 1)
+        {
+            Console.Error.WriteLine("--indent-size requires a positive column count.");
+            return 2;
+        }
+
+        indentSizeOverride = indentSize;
+        index++;
+    }
+    else if (argument == "--indent-style")
+    {
+        if (index + 1 >= args.Length
+            || args[index + 1] != "space" && args[index + 1] != "tab")
+        {
+            Console.Error.WriteLine("--indent-style requires 'space' or 'tab'.");
+            return 2;
+        }
+
+        useTabsOverride = args[index + 1] == "tab";
+        index++;
+    }
     else if (argument == "--include" || argument == "--exclude")
     {
         if (index + 1 >= args.Length
@@ -95,9 +122,11 @@ if (stdinMode)
     }
 
     string source = Console.In.ReadToEnd();
-    FormatOptions stdinOptions = lineWidthOverride.HasValue
-        ? new FormatOptions { LineWidth = lineWidthOverride.Value }
-        : new FormatOptions();
+    FormatOptions stdinOptions = ApplyCommandLineOverrides(
+        new FormatOptions(),
+        lineWidthOverride,
+        indentSizeOverride,
+        useTabsOverride);
     FormatResult result = CSharpFormatter.Format(source, stdinOptions);
     if (result.HasSyntaxErrors)
     {
@@ -122,7 +151,7 @@ if (stdinMode)
 
 if (paths.Count == 0)
 {
-    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--quiet] [--jobs <count>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
+    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--quiet] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
     return 2;
 }
 
@@ -189,10 +218,11 @@ Parallel.For(
                 options = config.Options;
             }
 
-            if (lineWidthOverride.HasValue)
-            {
-                options = (options ?? new FormatOptions()) with { LineWidth = lineWidthOverride.Value };
-            }
+            options = ApplyCommandLineOverrides(
+                options ?? new FormatOptions(),
+                lineWidthOverride,
+                indentSizeOverride,
+                useTabsOverride);
 
             string source = File.ReadAllText(path);
             FormatResult result = CSharpFormatter.Format(source, options);
@@ -252,6 +282,20 @@ for (int index = 0; index < inputPaths.Count; index++)
 }
 
 return failures > 0 ? 1 : checkOnly && changedFiles > 0 ? 2 : 0;
+
+static FormatOptions ApplyCommandLineOverrides(
+    FormatOptions options,
+    int? lineWidth,
+    int? indentSize,
+    bool? useTabs)
+{
+    return options with
+    {
+        LineWidth = lineWidth ?? options.LineWidth,
+        IndentSize = indentSize ?? options.IndentSize,
+        UseTabs = useTabs ?? options.UseTabs
+    };
+}
 
 static string[] DiscoverFiles(
     string root,

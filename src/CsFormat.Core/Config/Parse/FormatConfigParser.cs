@@ -70,7 +70,7 @@ public static class FormatConfigParser
                 return Invalid("The format setting must be an object.");
             }
 
-            string? formatError = CheckProperties(format, "indentation", "lineEnding", "lineWidth", "blankLinesBetweenMembers", "finalNewline", "spacing", "braces", "wrapping");
+            string? formatError = CheckProperties(format, "indentation", "lineEnding", "lineWidth", "blankLinesBetweenMembers", "finalNewline", "spacing", "braces", "wrapping", "blocks");
             if (formatError != null)
             {
                 return Invalid(formatError);
@@ -364,6 +364,42 @@ public static class FormatConfigParser
                         Assignments = assignments
                     }
                 };
+            }
+
+            if (format.TryGetProperty("blocks", out JsonElement blocks))
+            {
+                if (blocks.ValueKind != JsonValueKind.Object)
+                {
+                    return Invalid("The blocks setting must be an object.");
+                }
+
+                string? blocksError = CheckProperties(blocks, "simpleBlocks");
+                if (blocksError != null)
+                {
+                    return Invalid(blocksError);
+                }
+
+                if (blocks.TryGetProperty("simpleBlocks", out JsonElement simpleBlocks))
+                {
+                    if (simpleBlocks.ValueKind != JsonValueKind.String)
+                    {
+                        return Invalid("blocks.simpleBlocks must be a string.");
+                    }
+
+                    string? style = simpleBlocks.GetString();
+                    if (style == "singleLine")
+                    {
+                        options = options with { SimpleBlocks = SimpleBlockStyle.SingleLine };
+                    }
+                    else if (style == "multiLine")
+                    {
+                        options = options with { SimpleBlocks = SimpleBlockStyle.MultiLine };
+                    }
+                    else
+                    {
+                        return Invalid("blocks.simpleBlocks must be 'singleLine' or 'multiLine'.");
+                    }
+                }
             }
 
             return new FormatConfigResult(options, null);

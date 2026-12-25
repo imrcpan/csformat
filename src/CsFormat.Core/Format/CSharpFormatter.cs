@@ -35,6 +35,8 @@ public sealed record FormatOptions
 
     public BraceOptions Braces { get; init; } = new();
 
+    public SimpleBlockStyle SimpleBlocks { get; init; } = SimpleBlockStyle.MultiLine;
+
     public WrappingOptions Wrapping { get; init; } = new();
 }
 
@@ -213,6 +215,13 @@ public static class CSharpFormatter
             return;
         }
 
+        if (options.SimpleBlocks == SimpleBlockStyle.SingleLine
+            && TryGetSimpleBlock(previous, next, out bool emptyBlock))
+        {
+            output.Append(emptyBlock ? string.Empty : " ");
+            return;
+        }
+
         if (previous.IsKind(SyntaxKind.SemicolonToken)
             && (previous.Parent is LocalDeclarationStatementSyntax
                 || previous.Parent is ExpressionStatementSyntax
@@ -227,6 +236,13 @@ public static class CSharpFormatter
         if (previous.IsKind(SyntaxKind.CloseBraceToken) && IsBranchKeyword(next))
         {
             output.Append(' ');
+            return;
+        }
+
+        if (previous.IsKind(SyntaxKind.CloseBraceToken) && IsStatementStart(next))
+        {
+            output.Append(GetNewLine(gap, options.NewLine));
+            AppendIndent(output, indentation, depth);
             return;
         }
 
@@ -521,6 +537,47 @@ public static class CSharpFormatter
         return token.IsKind(SyntaxKind.ElseKeyword)
             || token.IsKind(SyntaxKind.CatchKeyword)
             || token.IsKind(SyntaxKind.FinallyKeyword);
+    }
+
+    private static bool IsStatementStart(SyntaxToken token)
+    {
+        return token.IsKind(SyntaxKind.IfKeyword)
+            || token.IsKind(SyntaxKind.ForKeyword)
+            || token.IsKind(SyntaxKind.ForEachKeyword)
+            || token.IsKind(SyntaxKind.WhileKeyword)
+            || token.IsKind(SyntaxKind.DoKeyword)
+            || token.IsKind(SyntaxKind.SwitchKeyword)
+            || token.IsKind(SyntaxKind.TryKeyword)
+            || token.IsKind(SyntaxKind.UsingKeyword)
+            || token.IsKind(SyntaxKind.LockKeyword)
+            || token.IsKind(SyntaxKind.FixedKeyword)
+            || token.IsKind(SyntaxKind.ReturnKeyword)
+            || token.IsKind(SyntaxKind.ThrowKeyword)
+            || token.IsKind(SyntaxKind.BreakKeyword)
+            || token.IsKind(SyntaxKind.ContinueKeyword)
+            || token.IsKind(SyntaxKind.CaseKeyword)
+            || token.IsKind(SyntaxKind.DefaultKeyword);
+    }
+
+    private static bool TryGetSimpleBlock(SyntaxToken previous, SyntaxToken next, out bool emptyBlock)
+    {
+        emptyBlock = false;
+        BlockSyntax? previousBlock = previous.Parent?.AncestorsAndSelf().OfType<BlockSyntax>().FirstOrDefault();
+        BlockSyntax? nextBlock = next.Parent?.AncestorsAndSelf().OfType<BlockSyntax>().FirstOrDefault();
+        if (previousBlock == null || nextBlock != previousBlock || previousBlock.Statements.Count > 1)
+        {
+            return false;
+        }
+
+        bool startsBlock = previous.IsKind(SyntaxKind.OpenBraceToken) && previous.Parent == previousBlock;
+        bool endsBlock = next.IsKind(SyntaxKind.CloseBraceToken) && next.Parent == previousBlock;
+        if (!startsBlock && !endsBlock)
+        {
+            return false;
+        }
+
+        emptyBlock = startsBlock && endsBlock;
+        return true;
     }
 
     private static bool IsBlockBrace(SyntaxToken token)

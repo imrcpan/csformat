@@ -71,6 +71,15 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_UsesConfiguredSimpleBlockLayout()
+    {
+        const string source = "class C{void M(){if(true){return;}if(false){}}}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions { SimpleBlocks = SimpleBlockStyle.SingleLine });
+
+        Assert.Contains("if (true) { return; }\n        if (false) {}", result.Text);
+    }
+
+    [Fact]
     public void Format_UsesIndependentControlFlowBracePlacement()
     {
         const string source = "class C{void M(){int x=0;if(x>0){x++;}for(int i=0;i<1;i++){x++;}switch(x){case 0:break;}}}";
@@ -328,6 +337,7 @@ public sealed class CSharpFormatterTests
                 "finalNewline": false,
                 "spacing": { "spaceAfterComma": false, "spaceAfterCast": false, "spacesWithinParentheses": true, "spacesWithinBrackets": true, "spacesWithinAttributes": true },
                 "braces": { "types": "nextLine", "methods": "sameLine", "lambdas": "nextLine", "anonymousMethods": "nextLine", "ifStatements": "nextLine", "loops": "sameLine", "switchStatements": "nextLine" },
+                "blocks": { "simpleBlocks": "singleLine" },
                 "wrapping": {
                   "arguments": "wrapWhenNeeded",
                   "parameters": "preserve",
@@ -364,6 +374,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(BracePlacement.NextLine, result.Options.Braces.IfStatements);
         Assert.Equal(BracePlacement.SameLine, result.Options.Braces.Loops);
         Assert.Equal(BracePlacement.NextLine, result.Options.Braces.SwitchStatements);
+        Assert.Equal(SimpleBlockStyle.SingleLine, result.Options.SimpleBlocks);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Arguments);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.Parameters);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ObjectInitializer);

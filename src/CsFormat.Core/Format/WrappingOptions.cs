@@ -7,6 +7,12 @@ public enum ListWrapStyle
     WrapWhenNeeded
 }
 
+public enum SimpleBlockStyle
+{
+    SingleLine,
+    MultiLine
+}
+
 public sealed record WrappingOptions
 {
     public ListWrapStyle Arguments { get; init; }

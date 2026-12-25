@@ -9,7 +9,16 @@ Usage:
 csformat
 ```
 
-To apply your own style, place ".csformat" in the root dir of the repo.
+To apply your own style, place `.csformat` in the root dir of the repo.
+
+Such as:
+
+```
+.git
+.csformat
+YourProject.slnx
+YourProject.Example/Example.cs
+```
 
 # License
 

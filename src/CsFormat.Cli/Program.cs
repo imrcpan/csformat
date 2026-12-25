@@ -64,11 +64,7 @@ foreach (string path in paths)
 
     try
     {
-        string[] discoveredPaths = Directory
-            .EnumerateFiles(path, "*.cs", SearchOption.AllDirectories)
-            .Where(filePath => includeGenerated || !IsGenerated(filePath))
-            .Order(StringComparer.Ordinal)
-            .ToArray();
+        string[] discoveredPaths = DiscoverFiles(path, includeGenerated);
         inputPaths.AddRange(discoveredPaths);
     }
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
@@ -141,6 +137,44 @@ foreach (string path in inputPaths)
 }
 
 return failures > 0 ? 1 : checkOnly && changedFiles > 0 ? 2 : 0;
+
+static string[] DiscoverFiles(string root, bool includeGenerated)
+{
+    var pending = new Stack<string>();
+    var files = new List<string>();
+    pending.Push(root);
+
+    while (pending.Count > 0)
+    {
+        string directory = pending.Pop();
+        files.AddRange(
+            Directory.EnumerateFiles(directory, "*.cs", SearchOption.TopDirectoryOnly)
+                .Where(filePath => includeGenerated || !IsGenerated(filePath)));
+
+        foreach (string child in Directory.EnumerateDirectories(
+            directory,
+            "*",
+            new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint }))
+        {
+            if (!IsExcludedDirectory(child))
+            {
+                pending.Push(child);
+            }
+        }
+    }
+
+    return files.Order(StringComparer.Ordinal).ToArray();
+}
+
+static bool IsExcludedDirectory(string path)
+{
+    string directoryName = Path.GetFileName(path);
+    return directoryName.Equals("bin", StringComparison.OrdinalIgnoreCase)
+        || directoryName.Equals("obj", StringComparison.OrdinalIgnoreCase)
+        || directoryName.Equals(".git", StringComparison.OrdinalIgnoreCase)
+        || directoryName.Equals(".nuget", StringComparison.OrdinalIgnoreCase)
+        || directoryName.Equals("node_modules", StringComparison.OrdinalIgnoreCase);
+}
 
 static bool IsGenerated(string path)
 {

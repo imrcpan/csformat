@@ -71,6 +71,32 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Parse_CombinesEditorConfigSectionsUntilRootMarker()
+    {
+        string tempRoot = Path.Combine(Path.GetTempPath(), $"csformat-{Guid.NewGuid():N}");
+        string root = Path.Combine(tempRoot, "Project");
+        string nested = Path.Combine(root, "Nested");
+        Directory.CreateDirectory(nested);
+        try
+        {
+            File.WriteAllText(Path.Combine(tempRoot, ".editorconfig"), "[*.cs]\nindent_size = 8\n");
+            File.WriteAllText(Path.Combine(root, ".editorconfig"), "root = true\n[*.cs]\nindent_style = space\nindent_size = 2\ninsert_final_newline = true\n");
+            File.WriteAllText(Path.Combine(nested, ".editorconfig"), "[*.cs]\nindent_size = 6\n");
+
+            FormatOptions rootOptions = EditorConfigParser.Parse(Path.Combine(root, "Root.cs"));
+            FormatOptions nestedOptions = EditorConfigParser.Parse(Path.Combine(nested, "Child.cs"));
+
+            Assert.Equal(2, rootOptions.IndentSize);
+            Assert.Equal(6, nestedOptions.IndentSize);
+            Assert.True(nestedOptions.FinalNewline);
+        }
+        finally
+        {
+            Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Format_ConfiguresGenericDelimiterSpacingWithoutChangingComparisons()
     {
         const string source = "class C<T>{System.Collections.Generic.List<T> Values;bool M(int x,int y){return x<y;}}";
@@ -423,9 +449,18 @@ public sealed class CSharpFormatterTests
             }
             """;
 
-        FormatConfigResult result = FormatConfigParser.Parse(text);
+        FormatConfigResult result = FormatConfigParser.Parse(
+            text,
+            defaults: new FormatOptions
+            {
+                IndentSize = 6,
+                UseTabs = true,
+                LineWidth = 120,
+                SpaceAroundOperators = false
+            });
 
         Assert.True(result.IsValid);
+        Assert.False(result.Options!.SpaceAroundOperators);
         Assert.Equal(["src/**/*.cs"], result.Files!.Include);
         Assert.Equal(["src/Generated/**"], result.Files.Exclude);
         Assert.Equal(["src/Generated/**"], result.Overrides![0].Include);

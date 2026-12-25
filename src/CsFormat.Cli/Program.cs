@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using CsFormat.Core.Config.Parse;
 using CsFormat.Core.Format;
 
-var configCache = new ConcurrentDictionary<string, FormatConfigResult>(StringComparer.Ordinal);
+var configCache = new ConcurrentDictionary<(string Path, FormatOptions Defaults, bool Strict), FormatConfigResult>();
 bool checkOnly = false;
 bool diffOnly = false;
 bool stdinMode = false;
@@ -154,14 +154,15 @@ Parallel.For(
         string path = inputPaths[index];
         try
         {
-            FormatOptions? options = null;
+            FormatOptions editorOptions = EditorConfigParser.Parse(path);
+            FormatOptions? options = editorOptions;
             string? configPath = FindConfigPath(path);
             if (configPath != null)
             {
                 string fullConfigPath = Path.GetFullPath(configPath);
                 FormatConfigResult config = configCache.GetOrAdd(
-                    fullConfigPath,
-                    key => FormatConfigParser.Parse(File.ReadAllText(key), strictConfig));
+                    (fullConfigPath, editorOptions, strictConfig),
+                    key => FormatConfigParser.Parse(File.ReadAllText(key.Path), key.Strict, key.Defaults));
                 if (!config.IsValid)
                 {
                     failed[index] = true;
@@ -453,7 +454,7 @@ static string GetRange(int start, int count)
 
 static bool MatchesConfiguredFiles(
     string sourcePath,
-    ConcurrentDictionary<string, FormatConfigResult> configCache,
+    ConcurrentDictionary<(string Path, FormatOptions Defaults, bool Strict), FormatConfigResult> configCache,
     bool strictConfig,
     HashSet<string> reportedWarnings,
     HashSet<string> reportedErrors)
@@ -468,9 +469,10 @@ static bool MatchesConfiguredFiles(
     FormatConfigResult config;
     try
     {
+        FormatOptions editorOptions = EditorConfigParser.Parse(sourcePath);
         config = configCache.GetOrAdd(
-            fullConfigPath,
-            key => FormatConfigParser.Parse(File.ReadAllText(key), strictConfig));
+            (fullConfigPath, editorOptions, strictConfig),
+            key => FormatConfigParser.Parse(File.ReadAllText(key.Path), key.Strict, key.Defaults));
         if (!strictConfig && config.Warnings != null)
         {
             foreach (string warning in config.Warnings)

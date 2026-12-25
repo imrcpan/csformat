@@ -19,7 +19,10 @@ public sealed record FormatConfigResult(
 
 public static class FormatConfigParser
 {
-    public static FormatConfigResult Parse(string text, bool strict = false)
+    public static FormatConfigResult Parse(
+        string text,
+        bool strict = false,
+        FormatOptions? defaults = null)
     {
         ArgumentNullException.ThrowIfNull(text);
 
@@ -155,7 +158,7 @@ public static class FormatConfigParser
                 }
             }
 
-            FormatOptions options = new();
+            FormatOptions options = defaults ?? new();
             if (!root.TryGetProperty("format", out JsonElement format))
             {
                 return new FormatConfigResult(options, null, files, overrides, warnings);

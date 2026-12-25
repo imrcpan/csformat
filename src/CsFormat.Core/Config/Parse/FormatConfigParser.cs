@@ -40,7 +40,11 @@ public static class FormatConfigParser
         }
         catch (JsonException exception)
         {
-            return new FormatConfigResult(null, exception.Message);
+            long line = (exception.LineNumber ?? 0) + 1;
+            long column = (exception.BytePositionInLine ?? 0) + 1;
+            return new FormatConfigResult(
+                null,
+                $"Invalid JSONC at line {line}, column {column}: {exception.Message}");
         }
 
         using (document)
@@ -57,7 +61,10 @@ public static class FormatConfigParser
                 || !version.TryGetInt32(out int versionNumber)
                 || versionNumber != 1)
             {
-                return Invalid("The configuration must specify version 1.");
+                string location = TryFindVersionLocation(text, out long line, out long column)
+                    ? $"line {line}, column {column}"
+                    : "line 1, column 1";
+                return Invalid($"The configuration must specify version 1 ({location}).");
             }
 
             string? rootError = CheckProperties(root, strict, warnings, "$schema", "version", "baseStyle", "files", "format", "overrides");
@@ -555,6 +562,54 @@ public static class FormatConfigParser
             }
 
             return new FormatConfigResult(options, null, files, overrides, warnings);
+        }
+    }
+
+    private static bool TryFindVersionLocation(string text, out long line, out long column)
+    {
+        byte[] utf8 = System.Text.Encoding.UTF8.GetBytes(text);
+        var reader = new Utf8JsonReader(
+            utf8,
+            new JsonReaderOptions
+            {
+                AllowTrailingCommas = true,
+                CommentHandling = JsonCommentHandling.Skip,
+                MaxDepth = 32
+            });
+
+        while (reader.Read())
+        {
+            if (reader.TokenType == JsonTokenType.PropertyName
+                && reader.CurrentDepth == 1
+                && reader.ValueTextEquals("version"u8)
+                && reader.Read())
+            {
+                GetLocation(utf8, reader.TokenStartIndex, out line, out column);
+                return true;
+            }
+        }
+
+        line = 0;
+        column = 0;
+        return false;
+    }
+
+    private static void GetLocation(byte[] utf8, long byteOffset, out long line, out long column)
+    {
+        line = 1;
+        column = 1;
+        int limit = (int)Math.Clamp(byteOffset, 0, utf8.Length);
+        for (int index = 0; index < limit; index++)
+        {
+            if (utf8[index] == (byte)'\n')
+            {
+                line++;
+                column = 1;
+            }
+            else
+            {
+                column++;
+            }
         }
     }
 

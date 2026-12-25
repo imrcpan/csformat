@@ -506,6 +506,19 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Parse_ReportsLocationsForMalformedJsonAndUnsupportedVersions()
+    {
+        FormatConfigResult malformed = FormatConfigParser.Parse("{\n  \"version\": 1,\n  \"format\": {\n}");
+        FormatConfigResult unsupported = FormatConfigParser.Parse("{\n  \"version\": 2\n}");
+
+        Assert.False(malformed.IsValid);
+        Assert.Contains("line", malformed.Error);
+        Assert.Contains("column", malformed.Error);
+        Assert.False(unsupported.IsValid);
+        Assert.Contains("line 2, column 14", unsupported.Error);
+    }
+
+    [Fact]
     public void Parse_WarnsOnUnknownSettingsUnlessStrictModeIsEnabled()
     {
         const string text = "{ \"version\": 1, \"format\": { \"unknownRule\": true } }";

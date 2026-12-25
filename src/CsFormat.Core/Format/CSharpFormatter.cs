@@ -570,10 +570,17 @@ public static class CSharpFormatter
                 return options.Accessors;
             }
 
-            if (owner is BaseMethodDeclarationSyntax
-                || owner is LocalFunctionStatementSyntax
-                || owner is LambdaExpressionSyntax
-                || owner is AnonymousMethodExpressionSyntax)
+            if (owner is LambdaExpressionSyntax)
+            {
+                return options.Lambdas;
+            }
+
+            if (owner is AnonymousMethodExpressionSyntax)
+            {
+                return options.AnonymousMethods;
+            }
+
+            if (owner is BaseMethodDeclarationSyntax || owner is LocalFunctionStatementSyntax)
             {
                 return options.Methods;
             }

@@ -20,4 +20,8 @@ public sealed record BraceOptions
     public BracePlacement Initializers { get; init; } = BracePlacement.SameLine;
 
     public BracePlacement Namespaces { get; init; } = BracePlacement.SameLine;
+
+    public BracePlacement Lambdas { get; init; } = BracePlacement.SameLine;
+
+    public BracePlacement AnonymousMethods { get; init; } = BracePlacement.SameLine;
 }

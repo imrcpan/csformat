@@ -71,6 +71,26 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_UsesIndependentLambdaBracePlacement()
+    {
+        const string source = "class C{void M(){Action run=()=>{return;};Action callback=delegate{return;};}}";
+        var options = new FormatOptions
+        {
+            Braces = new BraceOptions
+            {
+                Methods = BracePlacement.SameLine,
+                Lambdas = BracePlacement.NextLine,
+                AnonymousMethods = BracePlacement.NextLine
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("run = () =>\n        {", result.Text);
+        Assert.Contains("callback = delegate\n        {", result.Text);
+    }
+
+    [Fact]
     public void Format_AddsConfiguredBlankLinesBetweenMembers()
     {
         const string source = "class C{void A(){}void B(){}}";
@@ -285,7 +305,7 @@ public sealed class CSharpFormatterTests
                 "blankLinesBetweenMembers": 1,
                 "finalNewline": false,
                 "spacing": { "spaceAfterComma": false, "spaceAfterCast": false, "spacesWithinParentheses": true, "spacesWithinBrackets": true, "spacesWithinAttributes": true },
-                "braces": { "types": "nextLine", "methods": "sameLine" },
+                "braces": { "types": "nextLine", "methods": "sameLine", "lambdas": "nextLine", "anonymousMethods": "nextLine" },
                 "wrapping": {
                   "arguments": "wrapWhenNeeded",
                   "parameters": "preserve",
@@ -317,6 +337,8 @@ public sealed class CSharpFormatterTests
         Assert.True(result.Options.SpacesWithinAttributes);
         Assert.Equal(BracePlacement.NextLine, result.Options.Braces.Types);
         Assert.Equal(BracePlacement.SameLine, result.Options.Braces.Methods);
+        Assert.Equal(BracePlacement.NextLine, result.Options.Braces.Lambdas);
+        Assert.Equal(BracePlacement.NextLine, result.Options.Braces.AnonymousMethods);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Arguments);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.Parameters);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ObjectInitializer);

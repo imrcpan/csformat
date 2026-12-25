@@ -242,7 +242,9 @@ public static class FormatConfigParser
                     "accessors",
                     "controlBlocks",
                     "initializers",
-                    "namespaces");
+                    "namespaces",
+                    "lambdas",
+                    "anonymousMethods");
                 if (bracesError != null)
                 {
                     return Invalid(bracesError);
@@ -255,13 +257,17 @@ public static class FormatConfigParser
                 BracePlacement controlBlocks = braces.ControlBlocks;
                 BracePlacement initializers = braces.Initializers;
                 BracePlacement namespaces = braces.Namespaces;
+                BracePlacement lambdas = braces.Lambdas;
+                BracePlacement anonymousMethods = braces.AnonymousMethods;
 
                 if (!ReadBrace(bracesElement, "types", ref types, out string? error)
                     || !ReadBrace(bracesElement, "methods", ref methods, out error)
                     || !ReadBrace(bracesElement, "accessors", ref accessors, out error)
                     || !ReadBrace(bracesElement, "controlBlocks", ref controlBlocks, out error)
                     || !ReadBrace(bracesElement, "initializers", ref initializers, out error)
-                    || !ReadBrace(bracesElement, "namespaces", ref namespaces, out error))
+                    || !ReadBrace(bracesElement, "namespaces", ref namespaces, out error)
+                    || !ReadBrace(bracesElement, "lambdas", ref lambdas, out error)
+                    || !ReadBrace(bracesElement, "anonymousMethods", ref anonymousMethods, out error))
                 {
                     return Invalid(error!);
                 }
@@ -275,7 +281,9 @@ public static class FormatConfigParser
                         Accessors = accessors,
                         ControlBlocks = controlBlocks,
                         Initializers = initializers,
-                        Namespaces = namespaces
+                        Namespaces = namespaces,
+                        Lambdas = lambdas,
+                        AnonymousMethods = anonymousMethods
                     }
                 };
             }

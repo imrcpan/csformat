@@ -3,6 +3,7 @@ using CsFormat.Core.Config.Parse;
 using CsFormat.Core.Format;
 
 var configCache = new ConcurrentDictionary<(string Path, FormatOptions Defaults, bool Strict), FormatConfigResult>();
+var configPathsCache = new ConcurrentDictionary<string, string[]>(StringComparer.Ordinal);
 bool checkOnly = false;
 bool diffOnly = false;
 bool stdinMode = false;
@@ -215,7 +216,7 @@ var reportedConfigWarnings = new HashSet<string>(StringComparer.Ordinal);
 var reportedConfigErrors = new HashSet<string>(StringComparer.Ordinal);
 inputPaths = inputPaths
     .Distinct(StringComparer.Ordinal)
-    .Where(path => MatchesConfiguredFiles(path, configCache, strictConfig, reportedConfigWarnings, reportedConfigErrors))
+    .Where(path => MatchesConfiguredFiles(path, configCache, configPathsCache, strictConfig, reportedConfigWarnings, reportedConfigErrors))
     .Order(StringComparer.Ordinal)
     .ToList();
 var outputTexts = new string?[inputPaths.Count];
@@ -235,12 +236,12 @@ Parallel.For(
         {
             FormatOptions editorOptions = EditorConfigParser.Parse(path);
             FormatOptions? options = editorOptions;
-            string? configPath = FindConfigPath(path);
-            if (configPath != null)
+            foreach (string configPath in FindConfigPaths(path, configPathsCache))
             {
                 string fullConfigPath = Path.GetFullPath(configPath);
+                FormatOptions defaults = options ?? editorOptions;
                 FormatConfigResult config = configCache.GetOrAdd(
-                    (fullConfigPath, editorOptions, strictConfig),
+                    (fullConfigPath, defaults, strictConfig),
                     key => FormatConfigParser.Parse(File.ReadAllText(key.Path), key.Strict, key.Defaults));
                 if (!config.IsValid)
                 {
@@ -563,79 +564,70 @@ static string GetRange(int start, int count)
 static bool MatchesConfiguredFiles(
     string sourcePath,
     ConcurrentDictionary<(string Path, FormatOptions Defaults, bool Strict), FormatConfigResult> configCache,
+    ConcurrentDictionary<string, string[]> configPathsCache,
     bool strictConfig,
     HashSet<string> reportedWarnings,
     HashSet<string> reportedErrors)
 {
-    string? configPath = FindConfigPath(sourcePath);
-    if (configPath == null)
-    {
-        return true;
-    }
-
-    string fullConfigPath = Path.GetFullPath(configPath);
-    FormatConfigResult config;
+    List<(string Path, FormatConfigResult Config)> configs;
     try
     {
         FormatOptions editorOptions = EditorConfigParser.Parse(sourcePath);
-        config = configCache.GetOrAdd(
-            (fullConfigPath, editorOptions, strictConfig),
-            key => FormatConfigParser.Parse(File.ReadAllText(key.Path), key.Strict, key.Defaults));
-        if (!strictConfig && config.Warnings != null)
-        {
-            foreach (string warning in config.Warnings)
-            {
-                string diagnostic = $"{fullConfigPath}: warning: {warning}";
-                if (reportedWarnings.Add(diagnostic))
-                {
-                    Console.Error.WriteLine(diagnostic);
-                }
-            }
-        }
+        configs = LoadConfigChain(sourcePath, editorOptions, configCache, configPathsCache, strictConfig);
     }
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
     {
         return true;
     }
 
-    if (!config.IsValid)
-    {
-        string diagnostic = $"{fullConfigPath}: {config.Error}";
-        if (reportedErrors.Add(diagnostic))
-        {
-            Console.Error.WriteLine(diagnostic);
-        }
-
-        return true;
-    }
-
-    if (config.Files == null && config.Overrides == null)
-    {
-        return true;
-    }
-
-    string configRoot = Path.GetDirectoryName(fullConfigPath)!;
-    string relativePath = Path.GetRelativePath(configRoot, Path.GetFullPath(sourcePath))
-        .Replace(Path.DirectorySeparatorChar, '/');
-    if (config.Files != null)
-    {
-        bool included = config.Files.Include.Count == 0
-            || config.Files.Include.Any(pattern => MatchesGlob(pattern, relativePath));
-        bool excluded = config.Files.Exclude.Any(pattern => MatchesGlob(pattern, relativePath));
-        if (!included || excluded)
-        {
-            return false;
-        }
-    }
-
     bool enabled = true;
-    if (config.Overrides != null)
+    foreach ((string configPath, FormatConfigResult config) in configs)
     {
-        foreach (FormatOverride formatOverride in config.Overrides)
+        if (!strictConfig && config.Warnings != null)
         {
-            if (formatOverride.Include.Any(pattern => MatchesGlob(pattern, relativePath)))
+            foreach (string warning in config.Warnings)
             {
-                enabled = formatOverride.Enabled;
+                string diagnostic = $"{configPath}: warning: {warning}";
+                if (reportedWarnings.Add(diagnostic))
+                {
+                    Console.Error.WriteLine(diagnostic);
+                }
+            }
+        }
+
+        if (!config.IsValid)
+        {
+            string diagnostic = $"{configPath}: {config.Error}";
+            if (reportedErrors.Add(diagnostic))
+            {
+                Console.Error.WriteLine(diagnostic);
+            }
+
+            return true;
+        }
+
+        string configRoot = Path.GetDirectoryName(configPath)!;
+        string relativePath = Path.GetRelativePath(configRoot, Path.GetFullPath(sourcePath))
+            .Replace(Path.DirectorySeparatorChar, '/');
+        if (config.Files != null)
+        {
+            bool included = config.Files.Include.Count == 0
+                || config.Files.Include.Any(pattern => MatchesGlob(pattern, relativePath));
+            bool excluded = config.Files.Exclude.Any(pattern => MatchesGlob(pattern, relativePath));
+            if (!included || excluded)
+            {
+                return false;
+            }
+        }
+
+        if (config.Overrides != null)
+        {
+            foreach (FormatOverride formatOverride in config.Overrides)
+            {
+                if (formatOverride.Include.Any(pattern => MatchesGlob(pattern, relativePath)))
+                {
+                    enabled = formatOverride.Enabled;
+                }
             }
         }
     }
@@ -643,21 +635,62 @@ static bool MatchesConfiguredFiles(
     return enabled;
 }
 
-static string? FindConfigPath(string sourcePath)
+static List<(string Path, FormatConfigResult Config)> LoadConfigChain(
+    string sourcePath,
+    FormatOptions editorOptions,
+    ConcurrentDictionary<(string Path, FormatOptions Defaults, bool Strict), FormatConfigResult> configCache,
+    ConcurrentDictionary<string, string[]> configPathsCache,
+    bool strictConfig)
 {
-    string fullPath = Path.GetFullPath(sourcePath);
-    string? directory = Path.GetDirectoryName(fullPath);
-
-    while (!string.IsNullOrEmpty(directory))
+    var configs = new List<(string Path, FormatConfigResult Config)>();
+    FormatOptions defaults = editorOptions;
+    foreach (string configPath in FindConfigPaths(sourcePath, configPathsCache))
     {
-        string configPath = Path.Combine(directory, ".csformat");
-        if (File.Exists(configPath))
+        string fullConfigPath = Path.GetFullPath(configPath);
+        FormatConfigResult config = configCache.GetOrAdd(
+            (fullConfigPath, defaults, strictConfig),
+            key => FormatConfigParser.Parse(File.ReadAllText(key.Path), key.Strict, key.Defaults));
+        configs.Add((fullConfigPath, config));
+        if (!config.IsValid)
         {
-            return configPath;
+            break;
         }
 
-        directory = Directory.GetParent(directory)?.FullName;
+        defaults = config.Options!;
     }
 
-    return null;
+    return configs;
+}
+
+static string[] FindConfigPaths(string sourcePath, ConcurrentDictionary<string, string[]> configPathsCache)
+{
+    string directory = Path.GetDirectoryName(Path.GetFullPath(sourcePath))!;
+    return GetConfigPaths(directory, configPathsCache);
+}
+
+static string[] GetConfigPaths(
+    string directory,
+    ConcurrentDictionary<string, string[]> configPathsCache)
+{
+    return configPathsCache.GetOrAdd(directory, currentDirectory =>
+    {
+        string[] inheritedPaths = Directory.GetParent(currentDirectory) is DirectoryInfo parent
+            ? GetConfigPaths(parent.FullName, configPathsCache)
+            : [];
+        string configPath = Path.Combine(currentDirectory, ".csformat");
+        if (!File.Exists(configPath))
+        {
+            return inheritedPaths;
+        }
+
+        if (FormatConfigParser.HasRootMarker(File.ReadAllText(configPath)))
+        {
+            return [configPath];
+        }
+
+        var configPaths = new string[inheritedPaths.Length + 1];
+        inheritedPaths.CopyTo(configPaths, 0);
+        configPaths[^1] = configPath;
+        return configPaths;
+    });
 }

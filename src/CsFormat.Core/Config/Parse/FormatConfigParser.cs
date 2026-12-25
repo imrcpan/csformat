@@ -12,7 +12,8 @@ public sealed record FormatConfigResult(
     string? Error,
     FormatFilePatterns? Files = null,
     IReadOnlyList<FormatOverride>? Overrides = null,
-    IReadOnlyList<string>? Warnings = null)
+    IReadOnlyList<string>? Warnings = null,
+    bool StopsInheritance = false)
 {
     public bool IsValid => Options != null;
 }
@@ -67,10 +68,21 @@ public static class FormatConfigParser
                 return Invalid($"The configuration must specify version 1 ({location}).");
             }
 
-            string? rootError = CheckProperties(root, strict, warnings, "$schema", "version", "baseStyle", "files", "format", "overrides");
+            string? rootError = CheckProperties(root, strict, warnings, "$schema", "version", "root", "baseStyle", "files", "format", "overrides");
             if (rootError != null)
             {
                 return Invalid(rootError);
+            }
+
+            bool stopsInheritance = false;
+            if (root.TryGetProperty("root", out JsonElement rootMarker))
+            {
+                if (rootMarker.ValueKind != JsonValueKind.True && rootMarker.ValueKind != JsonValueKind.False)
+                {
+                    return Invalid("root must be a boolean.");
+                }
+
+                stopsInheritance = rootMarker.GetBoolean();
             }
 
             if (root.TryGetProperty("baseStyle", out JsonElement baseStyle)
@@ -168,7 +180,7 @@ public static class FormatConfigParser
             FormatOptions options = defaults ?? new();
             if (!root.TryGetProperty("format", out JsonElement format))
             {
-                return new FormatConfigResult(options, null, files, overrides, warnings);
+                return new FormatConfigResult(options, null, files, overrides, warnings, stopsInheritance);
             }
 
             if (format.ValueKind != JsonValueKind.Object)
@@ -572,7 +584,32 @@ public static class FormatConfigParser
                 }
             }
 
-            return new FormatConfigResult(options, null, files, overrides, warnings);
+            return new FormatConfigResult(options, null, files, overrides, warnings, stopsInheritance);
+        }
+    }
+
+    public static bool HasRootMarker(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(
+                text,
+                new JsonDocumentOptions
+                {
+                    AllowTrailingCommas = true,
+                    CommentHandling = JsonCommentHandling.Skip,
+                    MaxDepth = 32
+                });
+            JsonElement root = document.RootElement;
+            return root.ValueKind == JsonValueKind.Object
+                && root.TryGetProperty("root", out JsonElement rootMarker)
+                && rootMarker.ValueKind == JsonValueKind.True;
+        }
+        catch (JsonException)
+        {
+            return false;
         }
     }
 

@@ -446,12 +446,30 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Parse_InheritsParentOptionsUntilRootMarker()
+    {
+        FormatConfigResult parent = FormatConfigParser.Parse(
+            "{ \"version\": 1, \"format\": { \"lineWidth\": 72, \"indentation\": { \"size\": 2 } } }");
+        FormatConfigResult child = FormatConfigParser.Parse(
+            "{ \"version\": 1, \"root\": true, \"format\": { \"finalNewline\": false } }",
+            defaults: parent.Options);
+
+        Assert.True(parent.IsValid);
+        Assert.True(child.IsValid);
+        Assert.Equal(72, child.Options!.LineWidth);
+        Assert.Equal(2, child.Options.IndentSize);
+        Assert.False(child.Options.FinalNewline);
+        Assert.True(child.StopsInheritance);
+    }
+
+    [Fact]
     public void Parse_ReadsJsoncAndSupportedFormatOptions()
     {
         const string text = """
             {
               // Project formatting defaults.
               "version": 1,
+              "root": true,
               "files": { "include": ["src/**/*.cs"], "exclude": ["src/Generated/**"] },
               "overrides": [{ "include": ["src/Generated/**"], "format": { "enabled": false } }],
               "format": {
@@ -489,6 +507,8 @@ public sealed class CSharpFormatterTests
             });
 
         Assert.True(result.IsValid);
+        Assert.True(result.StopsInheritance);
+        Assert.True(FormatConfigParser.HasRootMarker(text));
         Assert.False(result.Options!.SpaceAroundOperators);
         Assert.Equal(["src/**/*.cs"], result.Files!.Include);
         Assert.Equal(["src/Generated/**"], result.Files.Exclude);

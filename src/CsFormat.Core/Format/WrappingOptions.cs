@@ -24,4 +24,6 @@ public sealed record WrappingOptions
     public ListWrapStyle ConditionalExpressions { get; init; }
 
     public ListWrapStyle SwitchExpressions { get; init; }
+
+    public ListWrapStyle Assignments { get; init; }
 }

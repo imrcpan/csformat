@@ -268,7 +268,8 @@ public static class FormatConfigParser
                     "fluentCalls",
                     "binaryExpressions",
                     "conditionalExpressions",
-                    "switchExpressions");
+                    "switchExpressions",
+                    "assignments");
                 if (wrappingError != null)
                 {
                     return Invalid(wrappingError);
@@ -282,6 +283,7 @@ public static class FormatConfigParser
                 ListWrapStyle binaryExpressions = options.Wrapping.BinaryExpressions;
                 ListWrapStyle conditionalExpressions = options.Wrapping.ConditionalExpressions;
                 ListWrapStyle switchExpressions = options.Wrapping.SwitchExpressions;
+                ListWrapStyle assignments = options.Wrapping.Assignments;
                 if (!ReadListWrap(wrappingElement, "arguments", ref arguments, out string? error)
                     || !ReadListWrap(wrappingElement, "parameters", ref parameters, out error)
                     || !ReadListWrap(wrappingElement, "objectInitializer", ref objectInitializer, out error)
@@ -289,7 +291,8 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "fluentCalls", ref fluentCalls, out error)
                     || !ReadListWrap(wrappingElement, "binaryExpressions", ref binaryExpressions, out error)
                     || !ReadListWrap(wrappingElement, "conditionalExpressions", ref conditionalExpressions, out error)
-                    || !ReadListWrap(wrappingElement, "switchExpressions", ref switchExpressions, out error))
+                    || !ReadListWrap(wrappingElement, "switchExpressions", ref switchExpressions, out error)
+                    || !ReadListWrap(wrappingElement, "assignments", ref assignments, out error))
                 {
                     return Invalid(error!);
                 }
@@ -305,7 +308,8 @@ public static class FormatConfigParser
                         FluentCalls = fluentCalls,
                         BinaryExpressions = binaryExpressions,
                         ConditionalExpressions = conditionalExpressions,
-                        SwitchExpressions = switchExpressions
+                        SwitchExpressions = switchExpressions,
+                        Assignments = assignments
                     }
                 };
             }

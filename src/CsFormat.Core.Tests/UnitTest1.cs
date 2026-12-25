@@ -71,6 +71,22 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_WrapsLongAssignmentsByLineWidth()
+    {
+        const string source = "class C{void M(){result=first+second+third;}}";
+        var options = new FormatOptions
+        {
+            LineWidth = 30,
+            Wrapping = new WrappingOptions { Assignments = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("result\n", result.Text);
+        Assert.Contains("= first", result.Text);
+    }
+
+    [Fact]
     public void Format_WrapsLongConditionalExpressionsByLineWidth()
     {
         const string source = "class C{void M(){var value=condition?first:second;}}";
@@ -214,7 +230,8 @@ public sealed class CSharpFormatterTests
                   "fluentCalls": "wrapWhenNeeded",
                   "binaryExpressions": "wrapWhenNeeded",
                   "conditionalExpressions": "wrapWhenNeeded",
-                  "switchExpressions": "onePerLine"
+                  "switchExpressions": "onePerLine",
+                  "assignments": "wrapWhenNeeded"
                 }
               }
             }
@@ -239,6 +256,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.BinaryExpressions);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.ConditionalExpressions);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.SwitchExpressions);
+        Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Assignments);
     }
 
     [Fact]

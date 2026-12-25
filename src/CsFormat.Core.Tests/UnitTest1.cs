@@ -80,6 +80,38 @@ public sealed class CSharpFormatterTests
     }
 
     [Theory]
+    [InlineData(null, "}\n        while (ready)")]
+    [InlineData(false, "} while (ready)")]
+    [InlineData(true, "}\n        while (ready)")]
+    public void Format_ControlsNewLineBeforeDoWhileKeyword(bool? newLineBeforeWhile, string expected)
+    {
+        const string source = "class C{void M(){do{}while(ready);}}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            NewLineBeforeWhile = newLineBeforeWhile
+        });
+
+        Assert.Contains(expected, result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, new FormatOptions
+        {
+            NewLineBeforeWhile = newLineBeforeWhile
+        }).Text);
+    }
+
+    [Fact]
+    public void Format_ControlsNewLineBeforeDoWhileAfterEmbeddedStatement()
+    {
+        const string source = "class C{void M(){do Call(); while(ready);}}";
+        FormatResult defaultLayout = CSharpFormatter.Format(source);
+        FormatResult sameLine = CSharpFormatter.Format(source, new FormatOptions { NewLineBeforeWhile = false });
+        FormatResult nextLine = CSharpFormatter.Format(source, new FormatOptions { NewLineBeforeWhile = true });
+
+        Assert.Contains("Call();\n        while (ready);", defaultLayout.Text);
+        Assert.Contains("Call(); while (ready);", sameLine.Text);
+        Assert.Contains("Call();\n        while (ready);", nextLine.Text);
+    }
+
+    [Theory]
     [InlineData(OperatorSpacingStyle.BeforeAndAfter, "left + right")]
     [InlineData(OperatorSpacingStyle.Before, "left +right")]
     [InlineData(OperatorSpacingStyle.After, "left+ right")]
@@ -229,7 +261,7 @@ public sealed class CSharpFormatterTests
             File.WriteAllText(Path.Combine(tempRoot, ".editorconfig"), "[*.cs]\nindent_size = 8\n");
             File.WriteAllText(
                 Path.Combine(root, ".editorconfig"),
-                "root = true\n[*.cs]\nindent_style = space\nindent_size = 2\ntab_width = 8\ninsert_final_newline = true\ncsharp_new_line_before_open_brace = types, methods\ncsharp_new_line_before_else = true\ncsharp_new_line_before_catch = false\ncsharp_new_line_before_finally = true\ncsharp_space_after_comma = false\ncsharp_space_after_cast = false\ncsharp_space_after_keywords_in_control_flow_statements = false\ncsharp_space_around_binary_operators = before\n[*.{cs,csx}]\nindent_size = 5\n[File[0-9].cs]\nindent_size = 3\n[File[!0-9].cs]\nindent_size = 4\n");
+                "root = true\n[*.cs]\nindent_style = space\nindent_size = 2\ntab_width = 8\ninsert_final_newline = true\ncsharp_new_line_before_open_brace = types, methods\ncsharp_new_line_before_else = true\ncsharp_new_line_before_catch = false\ncsharp_new_line_before_finally = true\ncsharp_new_line_before_while = false\ncsharp_space_after_comma = false\ncsharp_space_after_cast = false\ncsharp_space_after_keywords_in_control_flow_statements = false\ncsharp_space_around_binary_operators = before\n[*.{cs,csx}]\nindent_size = 5\n[File[0-9].cs]\nindent_size = 3\n[File[!0-9].cs]\nindent_size = 4\n");
             File.WriteAllText(Path.Combine(nested, ".editorconfig"), "[*.cs]\nindent_size = 6\n");
 
             FormatOptions rootOptions = EditorConfigParser.Parse(Path.Combine(root, "Root.cs"));
@@ -255,6 +287,7 @@ public sealed class CSharpFormatterTests
             Assert.Equal<bool?>(true, rootOptions.NewLineBeforeElse);
             Assert.Equal<bool?>(false, rootOptions.NewLineBeforeCatch);
             Assert.Equal<bool?>(true, rootOptions.NewLineBeforeFinally);
+            Assert.Equal<bool?>(false, rootOptions.NewLineBeforeWhile);
             Assert.False(rootOptions.SpaceAfterComma);
             Assert.False(rootOptions.SpaceAfterCast);
             Assert.False(rootOptions.SpaceAfterControlKeyword);
@@ -694,7 +727,7 @@ public sealed class CSharpFormatterTests
                 "lineWidth": 72,
                 "blankLinesBetweenMembers": 1,
                 "finalNewline": false,
-                "newLines": { "beforeElse": true, "beforeCatch": false, "beforeFinally": true },
+                "newLines": { "beforeElse": true, "beforeCatch": false, "beforeFinally": true, "beforeWhile": false },
                 "spacing": { "spaceAfterComma": false, "spaceAfterCast": false, "binaryOperatorSpacing": "after", "spacesWithinParentheses": true, "spacesWithinBrackets": true, "spacesWithinAttributes": true, "spacesWithinGenericDelimiters": true, "spaceBeforeLineComment": false, "spaceAroundBlockComments": false },
                 "braces": { "types": "nextLine", "methods": "sameLine", "lambdas": "nextLine", "anonymousMethods": "nextLine", "ifStatements": "nextLine", "loops": "sameLine", "switchStatements": "nextLine" },
                 "blocks": { "simpleBlocks": "singleLine", "simpleEmbeddedStatements": "nextLine" },
@@ -741,6 +774,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal<bool?>(true, result.Options.NewLineBeforeElse);
         Assert.Equal<bool?>(false, result.Options.NewLineBeforeCatch);
         Assert.Equal<bool?>(true, result.Options.NewLineBeforeFinally);
+        Assert.Equal<bool?>(false, result.Options.NewLineBeforeWhile);
         Assert.False(result.Options.SpaceAfterComma);
         Assert.False(result.Options.SpaceAfterCast);
         Assert.Equal(OperatorSpacingStyle.After, result.Options.BinaryOperatorSpacing);

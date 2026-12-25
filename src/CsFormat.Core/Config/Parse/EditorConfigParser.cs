@@ -181,6 +181,11 @@ public static class EditorConfigParser
         {
             return options with { NewLineBeforeFinally = newLineBeforeFinally };
         }
+        else if (key.Equals("csharp_new_line_before_while", StringComparison.OrdinalIgnoreCase)
+            && bool.TryParse(value, out bool newLineBeforeWhile))
+        {
+            return options with { NewLineBeforeWhile = newLineBeforeWhile };
+        }
         else if (key.Equals("csharp_space_around_binary_operators", StringComparison.OrdinalIgnoreCase))
         {
             return ApplyBinaryOperatorSpacing(options, value);

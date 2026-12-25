@@ -524,7 +524,7 @@ public static class FormatConfigParser
                     return Invalid("The newLines setting must be an object.");
                 }
 
-                string? newLinesError = CheckProperties(newLines, strict, warnings, "beforeElse", "beforeCatch", "beforeFinally");
+                string? newLinesError = CheckProperties(newLines, strict, warnings, "beforeElse", "beforeCatch", "beforeFinally", "beforeWhile");
                 if (newLinesError != null)
                 {
                     return Invalid(newLinesError);
@@ -533,9 +533,11 @@ public static class FormatConfigParser
                 bool? newLineBeforeElse = options.NewLineBeforeElse;
                 bool? newLineBeforeCatch = options.NewLineBeforeCatch;
                 bool? newLineBeforeFinally = options.NewLineBeforeFinally;
+                bool? newLineBeforeWhile = options.NewLineBeforeWhile;
                 if (!ReadOptionalBoolean(newLines, "beforeElse", ref newLineBeforeElse, out newLinesError)
                     || !ReadOptionalBoolean(newLines, "beforeCatch", ref newLineBeforeCatch, out newLinesError)
-                    || !ReadOptionalBoolean(newLines, "beforeFinally", ref newLineBeforeFinally, out newLinesError))
+                    || !ReadOptionalBoolean(newLines, "beforeFinally", ref newLineBeforeFinally, out newLinesError)
+                    || !ReadOptionalBoolean(newLines, "beforeWhile", ref newLineBeforeWhile, out newLinesError))
                 {
                     return Invalid($"newLines.{newLinesError}");
                 }
@@ -544,7 +546,8 @@ public static class FormatConfigParser
                 {
                     NewLineBeforeElse = newLineBeforeElse,
                     NewLineBeforeCatch = newLineBeforeCatch,
-                    NewLineBeforeFinally = newLineBeforeFinally
+                    NewLineBeforeFinally = newLineBeforeFinally,
+                    NewLineBeforeWhile = newLineBeforeWhile
                 };
             }
 

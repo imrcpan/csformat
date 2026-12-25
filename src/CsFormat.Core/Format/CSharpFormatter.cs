@@ -21,6 +21,8 @@ public sealed record FormatOptions
 
     public bool? NewLineBeforeFinally { get; init; }
 
+    public bool? NewLineBeforeWhile { get; init; }
+
     public int LineWidth { get; init; }
 
     public int BlankLinesBetweenMembers { get; init; }
@@ -755,8 +757,22 @@ public static class CSharpFormatter
             SyntaxKind.ElseKeyword => options.NewLineBeforeElse,
             SyntaxKind.CatchKeyword => options.NewLineBeforeCatch,
             SyntaxKind.FinallyKeyword => options.NewLineBeforeFinally,
+            SyntaxKind.WhileKeyword when IsDoWhileKeyword(token) => options.NewLineBeforeWhile,
             _ => null
         };
+    }
+
+    private static bool IsDoWhileKeyword(SyntaxToken token)
+    {
+        for (SyntaxNode? node = token.Parent; node != null; node = node.Parent)
+        {
+            if (node is DoStatementSyntax doStatement)
+            {
+                return doStatement.WhileKeyword == token;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsStatementStart(SyntaxToken token)

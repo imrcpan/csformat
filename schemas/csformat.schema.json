@@ -111,7 +111,8 @@
           "properties": {
             "beforeElse": { "type": "boolean" },
             "beforeCatch": { "type": "boolean" },
-            "beforeFinally": { "type": "boolean" }
+            "beforeFinally": { "type": "boolean" },
+            "beforeWhile": { "type": "boolean" }
           }
         },
         "spacing": {

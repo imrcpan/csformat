@@ -111,17 +111,18 @@ public static class CSharpFormatter
             return;
         }
 
-        if (previous.IsKind(SyntaxKind.OpenParenToken) && GetListWrapStyle(previous, options) == ListWrapStyle.OnePerLine)
+        if ((previous.IsKind(SyntaxKind.OpenParenToken) || previous.IsKind(SyntaxKind.OpenBraceToken))
+            && GetListWrapStyle(previous, options) == ListWrapStyle.OnePerLine)
         {
             output.Append(GetNewLine(gap, options.NewLine));
-            AppendIndent(output, indentation, depth + 1);
+            AppendIndent(output, indentation, depth + GetListIndentExtra(previous));
             return;
         }
 
         if (previous.IsKind(SyntaxKind.CommaToken) && GetListWrapStyle(previous, options) == ListWrapStyle.OnePerLine)
         {
             output.Append(GetNewLine(gap, options.NewLine));
-            AppendIndent(output, indentation, depth + 1);
+            AppendIndent(output, indentation, depth + GetListIndentExtra(previous));
             return;
         }
 
@@ -231,7 +232,25 @@ public static class CSharpFormatter
             return options.Wrapping.Parameters;
         }
 
+        if (parent is InitializerExpressionSyntax initializer)
+        {
+            if (initializer.IsKind(SyntaxKind.ObjectInitializerExpression))
+            {
+                return options.Wrapping.ObjectInitializer;
+            }
+
+            if (initializer.IsKind(SyntaxKind.CollectionInitializerExpression))
+            {
+                return options.Wrapping.CollectionInitializer;
+            }
+        }
+
         return ListWrapStyle.Preserve;
+    }
+
+    private static int GetListIndentExtra(SyntaxToken token)
+    {
+        return token.Parent is InitializerExpressionSyntax ? 0 : 1;
     }
 
     private static bool IsBranchKeyword(SyntaxToken token)
@@ -248,7 +267,8 @@ public static class CSharpFormatter
             || parent is BaseTypeDeclarationSyntax
             || parent is NamespaceDeclarationSyntax
             || parent is AccessorListSyntax
-            || parent is SwitchStatementSyntax;
+            || parent is SwitchStatementSyntax
+            || parent is InitializerExpressionSyntax;
     }
 
     private static BracePlacement GetBracePlacement(SyntaxToken token, BraceOptions options)

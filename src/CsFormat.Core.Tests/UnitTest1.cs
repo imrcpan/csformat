@@ -53,6 +53,20 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_WrapsInitializerElementsOnSeparateLines()
+    {
+        const string source = "class C{void M(){var value=new Item{A=1,B=2};}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions { ObjectInitializer = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("new Item {\n            A = 1,\n            B = 2\n        }", result.Text);
+    }
+
+    [Fact]
     public void Format_LeavesInvalidSyntaxUnchanged()
     {
         const string source = "class C{void M( {";
@@ -101,7 +115,12 @@ public sealed class CSharpFormatterTests
                 "finalNewline": false,
                 "spacing": { "spaceAfterComma": false },
                 "braces": { "types": "nextLine", "methods": "sameLine" },
-                "wrapping": { "arguments": "onePerLine", "parameters": "preserve" }
+                "wrapping": {
+                  "arguments": "onePerLine",
+                  "parameters": "preserve",
+                  "objectInitializer": "onePerLine",
+                  "collectionInitializer": "preserve"
+                }
               }
             }
             """;
@@ -118,6 +137,8 @@ public sealed class CSharpFormatterTests
         Assert.Equal(BracePlacement.SameLine, result.Options.Braces.Methods);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.Arguments);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.Parameters);
+        Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ObjectInitializer);
+        Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.CollectionInitializer);
     }
 
     [Fact]

@@ -247,7 +247,12 @@ public static class FormatConfigParser
                     return Invalid("The wrapping setting must be an object.");
                 }
 
-                string? wrappingError = CheckProperties(wrappingElement, "arguments", "parameters");
+                string? wrappingError = CheckProperties(
+                    wrappingElement,
+                    "arguments",
+                    "parameters",
+                    "objectInitializer",
+                    "collectionInitializer");
                 if (wrappingError != null)
                 {
                     return Invalid(wrappingError);
@@ -255,8 +260,12 @@ public static class FormatConfigParser
 
                 ListWrapStyle arguments = options.Wrapping.Arguments;
                 ListWrapStyle parameters = options.Wrapping.Parameters;
+                ListWrapStyle objectInitializer = options.Wrapping.ObjectInitializer;
+                ListWrapStyle collectionInitializer = options.Wrapping.CollectionInitializer;
                 if (!ReadListWrap(wrappingElement, "arguments", ref arguments, out string? error)
-                    || !ReadListWrap(wrappingElement, "parameters", ref parameters, out error))
+                    || !ReadListWrap(wrappingElement, "parameters", ref parameters, out error)
+                    || !ReadListWrap(wrappingElement, "objectInitializer", ref objectInitializer, out error)
+                    || !ReadListWrap(wrappingElement, "collectionInitializer", ref collectionInitializer, out error))
                 {
                     return Invalid(error!);
                 }
@@ -266,7 +275,9 @@ public static class FormatConfigParser
                     Wrapping = options.Wrapping with
                     {
                         Arguments = arguments,
-                        Parameters = parameters
+                        Parameters = parameters,
+                        ObjectInitializer = objectInitializer,
+                        CollectionInitializer = collectionInitializer
                     }
                 };
             }

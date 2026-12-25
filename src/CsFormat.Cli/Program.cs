@@ -222,6 +222,7 @@ var outputTexts = new string?[inputPaths.Count];
 var diagnostics = new string?[inputPaths.Count];
 var failed = new bool[inputPaths.Count];
 var changed = new bool[inputPaths.Count];
+int configurationFailures = 0;
 
 Parallel.For(
     0,
@@ -243,6 +244,7 @@ Parallel.For(
                     key => FormatConfigParser.Parse(File.ReadAllText(key.Path), key.Strict, key.Defaults));
                 if (!config.IsValid)
                 {
+                    System.Threading.Interlocked.Increment(ref configurationFailures);
                     failed[index] = true;
                     return;
                 }
@@ -316,7 +318,7 @@ for (int index = 0; index < inputPaths.Count; index++)
     }
 }
 
-return failures > 0 ? 1 : checkOnly && changedFiles > 0 ? 2 : 0;
+return configurationFailures > 0 ? 3 : failures > 0 ? 1 : checkOnly && changedFiles > 0 ? 2 : 0;
 
 static FormatOptions ApplyCommandLineOverrides(
     FormatOptions options,

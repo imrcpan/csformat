@@ -111,6 +111,7 @@
           "properties": {
             "spaceAfterComma": { "type": "boolean" },
             "spaceAroundOperators": { "type": "boolean" },
+            "binaryOperatorSpacing": { "enum": ["beforeAndAfter", "before", "after", "none"] },
             "spaceAfterControlKeyword": { "type": "boolean" },
             "spaceAfterCast": { "type": "boolean" },
             "spaceBeforeLineComment": { "type": "boolean" },

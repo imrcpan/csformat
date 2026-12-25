@@ -166,6 +166,10 @@ public static class EditorConfigParser
         {
             return ApplyBracePlacement(options, value);
         }
+        else if (key.Equals("csharp_space_around_binary_operators", StringComparison.OrdinalIgnoreCase))
+        {
+            return ApplyBinaryOperatorSpacing(options, value);
+        }
         else if (key.Equals("csharp_space_after_comma", StringComparison.OrdinalIgnoreCase)
             && bool.TryParse(value, out bool spaceAfterComma))
         {
@@ -193,6 +197,31 @@ public static class EditorConfigParser
             {
                 return options with { LineWidth = lineWidth };
             }
+        }
+
+        return options;
+    }
+
+    private static FormatOptions ApplyBinaryOperatorSpacing(FormatOptions options, string value)
+    {
+        if (value.Equals("before_and_after", StringComparison.OrdinalIgnoreCase))
+        {
+            return options with { BinaryOperatorSpacing = OperatorSpacingStyle.BeforeAndAfter };
+        }
+
+        if (value.Equals("before", StringComparison.OrdinalIgnoreCase))
+        {
+            return options with { BinaryOperatorSpacing = OperatorSpacingStyle.Before };
+        }
+
+        if (value.Equals("after", StringComparison.OrdinalIgnoreCase))
+        {
+            return options with { BinaryOperatorSpacing = OperatorSpacingStyle.After };
+        }
+
+        if (value.Equals("none", StringComparison.OrdinalIgnoreCase))
+        {
+            return options with { BinaryOperatorSpacing = OperatorSpacingStyle.None };
         }
 
         return options;

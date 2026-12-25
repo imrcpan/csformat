@@ -25,6 +25,8 @@ public sealed record FormatOptions
 
     public bool SpaceAroundOperators { get; init; } = true;
 
+    public OperatorSpacingStyle? BinaryOperatorSpacing { get; init; }
+
     public bool SpaceAfterControlKeyword { get; init; } = true;
 
     public bool SpaceAfterCast { get; init; } = true;
@@ -953,6 +955,22 @@ public static class CSharpFormatter
             return options.SpacesWithinGenericDelimiters ? " " : string.Empty;
         }
 
+        bool previousBinaryOperator = IsBinaryOperator(previous);
+        bool nextBinaryOperator = IsBinaryOperator(next);
+        OperatorSpacingStyle? binaryOperatorSpacing = options.BinaryOperatorSpacing;
+        if (binaryOperatorSpacing != null && (previousBinaryOperator || nextBinaryOperator))
+        {
+            bool addSpace = binaryOperatorSpacing.Value switch
+            {
+                OperatorSpacingStyle.BeforeAndAfter => true,
+                OperatorSpacingStyle.Before => nextBinaryOperator,
+                OperatorSpacingStyle.After => previousBinaryOperator,
+                OperatorSpacingStyle.None => false,
+                _ => options.SpaceAroundOperators
+            };
+            return addSpace ? " " : string.Empty;
+        }
+
         if (options.SpaceAroundOperators && (IsOperator(previous) || IsOperator(next)))
         {
             return " ";
@@ -1011,10 +1029,15 @@ public static class CSharpFormatter
             || token.IsKind(SyntaxKind.FixedKeyword);
     }
 
+    private static bool IsBinaryOperator(SyntaxToken token)
+    {
+        return token.Parent is BinaryExpressionSyntax binary && binary.OperatorToken == token;
+    }
+
     private static bool IsOperator(SyntaxToken token)
     {
         SyntaxNode? parent = token.Parent;
-        if (parent is BinaryExpressionSyntax binary && binary.OperatorToken == token)
+        if (IsBinaryOperator(token))
         {
             return true;
         }

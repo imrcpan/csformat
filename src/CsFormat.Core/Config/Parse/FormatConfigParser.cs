@@ -318,6 +318,7 @@ public static class FormatConfigParser
                     warnings,
                     "spaceAfterComma",
                     "spaceAroundOperators",
+                    "binaryOperatorSpacing",
                     "spaceAfterControlKeyword",
                     "spaceAfterCast",
                     "spaceBeforeLineComment",
@@ -333,6 +334,7 @@ public static class FormatConfigParser
 
                 bool spaceAfterComma = options.SpaceAfterComma;
                 bool spaceAroundOperators = options.SpaceAroundOperators;
+                OperatorSpacingStyle? binaryOperatorSpacing = options.BinaryOperatorSpacing;
                 bool spaceAfterControlKeyword = options.SpaceAfterControlKeyword;
                 bool spaceAfterCast = options.SpaceAfterCast;
                 bool spaceBeforeLineComment = options.SpaceBeforeLineComment;
@@ -344,6 +346,7 @@ public static class FormatConfigParser
 
                 if (!ReadBoolean(spacing, "spaceAfterComma", ref spaceAfterComma, out string? error)
                     || !ReadBoolean(spacing, "spaceAroundOperators", ref spaceAroundOperators, out error)
+                    || !ReadOperatorSpacing(spacing, "binaryOperatorSpacing", ref binaryOperatorSpacing, out error)
                     || !ReadBoolean(spacing, "spaceAfterControlKeyword", ref spaceAfterControlKeyword, out error)
                     || !ReadBoolean(spacing, "spaceAfterCast", ref spaceAfterCast, out error)
                     || !ReadBoolean(spacing, "spaceBeforeLineComment", ref spaceBeforeLineComment, out error)
@@ -360,6 +363,7 @@ public static class FormatConfigParser
                 {
                     SpaceAfterComma = spaceAfterComma,
                     SpaceAroundOperators = spaceAroundOperators,
+                    BinaryOperatorSpacing = binaryOperatorSpacing,
                     SpaceAfterControlKeyword = spaceAfterControlKeyword,
                     SpaceAfterCast = spaceAfterCast,
                     SpaceBeforeLineComment = spaceBeforeLineComment,
@@ -692,6 +696,53 @@ public static class FormatConfigParser
         }
 
         return true;
+    }
+
+    private static bool ReadOperatorSpacing(
+        JsonElement parent,
+        string name,
+        ref OperatorSpacingStyle? style,
+        out string? error)
+    {
+        error = null;
+        if (!parent.TryGetProperty(name, out JsonElement element))
+        {
+            return true;
+        }
+
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            error = $"spacing.{name} must be a string.";
+            return false;
+        }
+
+        string? value = element.GetString();
+        if (value == "beforeAndAfter")
+        {
+            style = OperatorSpacingStyle.BeforeAndAfter;
+            return true;
+        }
+
+        if (value == "before")
+        {
+            style = OperatorSpacingStyle.Before;
+            return true;
+        }
+
+        if (value == "after")
+        {
+            style = OperatorSpacingStyle.After;
+            return true;
+        }
+
+        if (value == "none")
+        {
+            style = OperatorSpacingStyle.None;
+            return true;
+        }
+
+        error = $"spacing.{name} must be 'beforeAndAfter', 'before', 'after', or 'none'.";
+        return false;
     }
 
     private static bool ReadListWrap(

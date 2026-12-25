@@ -71,6 +71,17 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_NormalizesSpacingAroundInlineBlockComments()
+    {
+        const string source = "class C{void M(){Call();/* note */Call();}}";
+        FormatResult spaced = CSharpFormatter.Format(source);
+        FormatResult preserved = CSharpFormatter.Format(source, new FormatOptions { SpaceAroundBlockComments = false });
+
+        Assert.Contains("Call(); /* note */ Call();", spaced.Text);
+        Assert.Contains("Call();/* note */Call();", preserved.Text);
+    }
+
+    [Fact]
     public void Format_NormalizesSpaceBeforeLineComments()
     {
         const string source = "class C{void M(){Call();// note\nCall();}}";
@@ -346,7 +357,7 @@ public sealed class CSharpFormatterTests
                 "lineWidth": 72,
                 "blankLinesBetweenMembers": 1,
                 "finalNewline": false,
-                "spacing": { "spaceAfterComma": false, "spaceAfterCast": false, "spacesWithinParentheses": true, "spacesWithinBrackets": true, "spacesWithinAttributes": true, "spaceBeforeLineComment": false },
+                "spacing": { "spaceAfterComma": false, "spaceAfterCast": false, "spacesWithinParentheses": true, "spacesWithinBrackets": true, "spacesWithinAttributes": true, "spaceBeforeLineComment": false, "spaceAroundBlockComments": false },
                 "braces": { "types": "nextLine", "methods": "sameLine", "lambdas": "nextLine", "anonymousMethods": "nextLine", "ifStatements": "nextLine", "loops": "sameLine", "switchStatements": "nextLine" },
                 "blocks": { "simpleBlocks": "singleLine" },
                 "wrapping": {
@@ -379,6 +390,7 @@ public sealed class CSharpFormatterTests
         Assert.True(result.Options.SpacesWithinBrackets);
         Assert.True(result.Options.SpacesWithinAttributes);
         Assert.False(result.Options.SpaceBeforeLineComment);
+        Assert.False(result.Options.SpaceAroundBlockComments);
         Assert.Equal(BracePlacement.NextLine, result.Options.Braces.Types);
         Assert.Equal(BracePlacement.SameLine, result.Options.Braces.Methods);
         Assert.Equal(BracePlacement.NextLine, result.Options.Braces.Lambdas);

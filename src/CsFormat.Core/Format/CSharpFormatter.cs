@@ -35,6 +35,8 @@ public sealed record FormatOptions
 
     public bool SpaceBeforeLineComment { get; init; } = true;
 
+    public bool SpaceAroundBlockComments { get; init; } = true;
+
     public BraceOptions Braces { get; init; } = new();
 
     public SimpleBlockStyle SimpleBlocks { get; init; } = SimpleBlockStyle.MultiLine;
@@ -138,7 +140,8 @@ public static class CSharpFormatter
         FormatOptions options,
         string source)
     {
-        if (TryAppendLineCommentGap(output, gap, previous, options))
+        if (TryAppendLineCommentGap(output, gap, previous, options)
+            || TryAppendBlockCommentGap(output, gap, previous, next, options))
         {
             return;
         }
@@ -874,6 +877,68 @@ public static class CSharpFormatter
         }
 
         return parent is ArrowExpressionClauseSyntax arrow && arrow.ArrowToken == token;
+    }
+
+    private static bool TryAppendBlockCommentGap(
+        StringBuilder output,
+        string gap,
+        SyntaxToken previous,
+        SyntaxToken next,
+        FormatOptions options)
+    {
+        if (!options.SpaceAroundBlockComments)
+        {
+            return false;
+        }
+
+        int commentStart = 0;
+        while (commentStart < gap.Length && (gap[commentStart] == ' ' || gap[commentStart] == '\t'))
+        {
+            commentStart++;
+        }
+
+        if (commentStart + 1 >= gap.Length
+            || gap[commentStart] != '/'
+            || gap[commentStart + 1] != '*')
+        {
+            return false;
+        }
+
+        int commentEnd = gap.IndexOf("*/", commentStart + 2, StringComparison.Ordinal);
+        if (commentEnd < 0)
+        {
+            return false;
+        }
+
+        commentEnd += 2;
+        for (int index = commentStart; index < commentEnd; index++)
+        {
+            if (gap[index] == '\r' || gap[index] == '\n')
+            {
+                return false;
+            }
+        }
+
+        for (int index = commentEnd; index < gap.Length; index++)
+        {
+            if (gap[index] != ' ' && gap[index] != '\t')
+            {
+                return false;
+            }
+        }
+
+        if (previous.RawKind != 0)
+        {
+            output.Append(' ');
+        }
+
+        output.Append(gap.AsSpan(commentStart, commentEnd - commentStart));
+        if (!next.IsKind(SyntaxKind.EndOfFileToken))
+        {
+            output.Append(' ');
+        }
+
+        return true;
     }
 
     private static bool TryAppendLineCommentGap(

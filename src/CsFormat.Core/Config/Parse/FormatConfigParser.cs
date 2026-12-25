@@ -190,6 +190,7 @@ public static class FormatConfigParser
                     "spaceAfterControlKeyword",
                     "spaceAfterCast",
                     "spaceBeforeLineComment",
+                    "spaceAroundBlockComments",
                     "spacesWithinParentheses",
                     "spacesWithinBrackets",
                     "spacesWithinAttributes");
@@ -203,6 +204,7 @@ public static class FormatConfigParser
                 bool spaceAfterControlKeyword = options.SpaceAfterControlKeyword;
                 bool spaceAfterCast = options.SpaceAfterCast;
                 bool spaceBeforeLineComment = options.SpaceBeforeLineComment;
+                bool spaceAroundBlockComments = options.SpaceAroundBlockComments;
                 bool spacesWithinParentheses = options.SpacesWithinParentheses;
                 bool spacesWithinBrackets = options.SpacesWithinBrackets;
                 bool spacesWithinAttributes = options.SpacesWithinAttributes;
@@ -212,6 +214,7 @@ public static class FormatConfigParser
                     || !ReadBoolean(spacing, "spaceAfterControlKeyword", ref spaceAfterControlKeyword, out error)
                     || !ReadBoolean(spacing, "spaceAfterCast", ref spaceAfterCast, out error)
                     || !ReadBoolean(spacing, "spaceBeforeLineComment", ref spaceBeforeLineComment, out error)
+                    || !ReadBoolean(spacing, "spaceAroundBlockComments", ref spaceAroundBlockComments, out error)
                     || !ReadBoolean(spacing, "spacesWithinParentheses", ref spacesWithinParentheses, out error)
                     || !ReadBoolean(spacing, "spacesWithinBrackets", ref spacesWithinBrackets, out error)
                     || !ReadBoolean(spacing, "spacesWithinAttributes", ref spacesWithinAttributes, out error))
@@ -226,6 +229,7 @@ public static class FormatConfigParser
                     SpaceAfterControlKeyword = spaceAfterControlKeyword,
                     SpaceAfterCast = spaceAfterCast,
                     SpaceBeforeLineComment = spaceBeforeLineComment,
+                    SpaceAroundBlockComments = spaceAroundBlockComments,
                     SpacesWithinParentheses = spacesWithinParentheses,
                     SpacesWithinBrackets = spacesWithinBrackets,
                     SpacesWithinAttributes = spacesWithinAttributes

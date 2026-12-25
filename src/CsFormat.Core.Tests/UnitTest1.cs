@@ -71,6 +71,18 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_PreservesPreprocessorDirectivesAndDisabledText()
+    {
+        const string source = "#if false\nnot valid {{{\n#else\nclass C{void M(){}}\n#endif\n";
+
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.Contains("#if false\nnot valid {{{\n#else\n", result.Text);
+        Assert.Contains("class C {\n    void M() {\n    }", result.Text);
+        Assert.Contains("#endif\n", result.Text);
+    }
+
+    [Fact]
     public void Format_NormalizesSpacingAroundInlineBlockComments()
     {
         const string source = "class C{void M(){Call();/* note */Call();}}";

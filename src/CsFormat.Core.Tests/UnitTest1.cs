@@ -46,6 +46,17 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_ControlsFinalNewline()
+    {
+        FormatResult withNewline = CSharpFormatter.Format("class C{}", new FormatOptions { FinalNewline = true });
+        FormatResult withoutNewline = CSharpFormatter.Format("class C{}", new FormatOptions { FinalNewline = false });
+
+        Assert.EndsWith("\n", withNewline.Text);
+        Assert.False(withoutNewline.Text.EndsWith('\n'));
+        Assert.True(withoutNewline.HasChanges);
+    }
+
+    [Fact]
     public void Format_UsesConfiguredIndentationAndLineEnding()
     {
         const string source = "class C{\nvoid M(){\nint x=1;\n}\n}";
@@ -68,6 +79,7 @@ public sealed class CSharpFormatterTests
               "format": {
                 "indentation": { "style": "tab", "size": 2 },
                 "lineEnding": "preserve",
+                "finalNewline": false,
                 "spacing": { "spaceAfterComma": false },
                 "braces": { "types": "nextLine", "methods": "sameLine" }
               }
@@ -80,6 +92,7 @@ public sealed class CSharpFormatterTests
         Assert.True(result.Options!.UseTabs);
         Assert.Equal(2, result.Options.IndentSize);
         Assert.Null(result.Options.NewLine);
+        Assert.False(result.Options.FinalNewline);
         Assert.False(result.Options.SpaceAfterComma);
         Assert.Equal(BracePlacement.NextLine, result.Options.Braces.Types);
         Assert.Equal(BracePlacement.SameLine, result.Options.Braces.Methods);

@@ -70,7 +70,7 @@ public static class FormatConfigParser
                 return Invalid("The format setting must be an object.");
             }
 
-            string? formatError = CheckProperties(format, "indentation", "lineEnding", "spacing", "braces");
+            string? formatError = CheckProperties(format, "indentation", "lineEnding", "finalNewline", "spacing", "braces");
             if (formatError != null)
             {
                 return Invalid(formatError);
@@ -118,6 +118,16 @@ public static class FormatConfigParser
                 }
 
                 options = options with { UseTabs = useTabs, IndentSize = indentSize };
+            }
+
+            if (format.TryGetProperty("finalNewline", out JsonElement finalNewline))
+            {
+                if (finalNewline.ValueKind != JsonValueKind.True && finalNewline.ValueKind != JsonValueKind.False)
+                {
+                    return Invalid("finalNewline must be a boolean.");
+                }
+
+                options = options with { FinalNewline = finalNewline.GetBoolean() };
             }
 
             if (format.TryGetProperty("lineEnding", out JsonElement lineEnding))

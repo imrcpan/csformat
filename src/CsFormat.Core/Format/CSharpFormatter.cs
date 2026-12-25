@@ -13,6 +13,8 @@ public sealed record FormatOptions
 
     public string? NewLine { get; init; }
 
+    public bool FinalNewline { get; init; } = true;
+
     public bool SpaceAfterComma { get; init; } = true;
 
     public bool SpaceAroundOperators { get; init; } = true;
@@ -84,6 +86,11 @@ public static class CSharpFormatter
         }
 
         string formatted = output.ToString();
+        if (formatOptions.FinalNewline && formatted.Length > 0 && formatted[^1] != '\n' && formatted[^1] != '\r')
+        {
+            formatted += GetNewLine(source, formatOptions.NewLine);
+        }
+
         return new FormatResult(formatted, formatted != source, HasSyntaxErrors: false);
     }
 

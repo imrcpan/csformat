@@ -363,6 +363,7 @@ public sealed class CSharpFormatterTests
             {
               // Project formatting defaults.
               "version": 1,
+              "files": { "include": ["src/**/*.cs"], "exclude": ["src/Generated/**"] },
               "format": {
                 "indentation": { "style": "tab", "size": 2 },
                 "lineEnding": "preserve",
@@ -390,6 +391,8 @@ public sealed class CSharpFormatterTests
         FormatConfigResult result = FormatConfigParser.Parse(text);
 
         Assert.True(result.IsValid);
+        Assert.Equal(["src/**/*.cs"], result.Files!.Include);
+        Assert.Equal(["src/Generated/**"], result.Files.Exclude);
         Assert.True(result.Options!.UseTabs);
         Assert.Equal(2, result.Options.IndentSize);
         Assert.Null(result.Options.NewLine);

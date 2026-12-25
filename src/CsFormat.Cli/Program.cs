@@ -128,7 +128,11 @@ foreach (string path in paths)
     }
 }
 
-inputPaths = inputPaths.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+inputPaths = inputPaths
+    .Distinct(StringComparer.Ordinal)
+    .Where(path => MatchesConfiguredFiles(path, configCache))
+    .Order(StringComparer.Ordinal)
+    .ToList();
 var outputTexts = new string?[inputPaths.Count];
 var diagnostics = new string?[inputPaths.Count];
 var failed = new bool[inputPaths.Count];
@@ -439,6 +443,43 @@ static bool HasFinalNewline(string text)
 static string GetRange(int start, int count)
 {
     return count == 0 ? $"{start - 1},0" : $"{start},{count}";
+}
+
+static bool MatchesConfiguredFiles(
+    string sourcePath,
+    ConcurrentDictionary<string, FormatConfigResult> configCache)
+{
+    string? configPath = FindConfigPath(sourcePath);
+    if (configPath == null)
+    {
+        return true;
+    }
+
+    string fullConfigPath = Path.GetFullPath(configPath);
+    FormatConfigResult config;
+    try
+    {
+        config = configCache.GetOrAdd(
+            fullConfigPath,
+            key => FormatConfigParser.Parse(File.ReadAllText(key)));
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+    {
+        return true;
+    }
+
+    if (!config.IsValid || config.Files == null)
+    {
+        return true;
+    }
+
+    string configRoot = Path.GetDirectoryName(fullConfigPath)!;
+    string relativePath = Path.GetRelativePath(configRoot, Path.GetFullPath(sourcePath))
+        .Replace(Path.DirectorySeparatorChar, '/');
+    bool included = config.Files.Include.Count == 0
+        || config.Files.Include.Any(pattern => MatchesGlob(pattern, relativePath));
+    bool excluded = config.Files.Exclude.Any(pattern => MatchesGlob(pattern, relativePath));
+    return included && !excluded;
 }
 
 static string? FindConfigPath(string sourcePath)

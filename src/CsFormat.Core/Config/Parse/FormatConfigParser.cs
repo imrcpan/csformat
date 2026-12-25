@@ -3,7 +3,9 @@ using CsFormat.Core.Format;
 
 namespace CsFormat.Core.Config.Parse;
 
-public sealed record FormatConfigResult(FormatOptions? Options, string? Error)
+public sealed record FormatFilePatterns(IReadOnlyList<string> Include, IReadOnlyList<string> Exclude);
+
+public sealed record FormatConfigResult(FormatOptions? Options, string? Error, FormatFilePatterns? Files = null)
 {
     public bool IsValid => Options != null;
 }
@@ -47,7 +49,7 @@ public static class FormatConfigParser
                 return Invalid("The configuration must specify version 1.");
             }
 
-            string? rootError = CheckProperties(root, "$schema", "version", "baseStyle", "format");
+            string? rootError = CheckProperties(root, "$schema", "version", "baseStyle", "files", "format");
             if (rootError != null)
             {
                 return Invalid(rootError);
@@ -59,10 +61,35 @@ public static class FormatConfigParser
                 return Invalid("Only the default baseStyle is currently supported.");
             }
 
+            FormatFilePatterns? files = null;
+            if (root.TryGetProperty("files", out JsonElement filesElement))
+            {
+                if (filesElement.ValueKind != JsonValueKind.Object)
+                {
+                    return Invalid("The files setting must be an object.");
+                }
+
+                string? filesError = CheckProperties(filesElement, "include", "exclude");
+                if (filesError != null)
+                {
+                    return Invalid(filesError);
+                }
+
+                var include = new List<string>();
+                var exclude = new List<string>();
+                if (!ReadPatterns(filesElement, "include", include, out string? error)
+                    || !ReadPatterns(filesElement, "exclude", exclude, out error))
+                {
+                    return Invalid(error!);
+                }
+
+                files = new FormatFilePatterns(include, exclude);
+            }
+
             FormatOptions options = new();
             if (!root.TryGetProperty("format", out JsonElement format))
             {
-                return new FormatConfigResult(options, null);
+                return new FormatConfigResult(options, null, files);
             }
 
             if (format.ValueKind != JsonValueKind.Object)
@@ -410,8 +437,40 @@ public static class FormatConfigParser
                 }
             }
 
-            return new FormatConfigResult(options, null);
+            return new FormatConfigResult(options, null, files);
         }
+    }
+
+    private static bool ReadPatterns(
+        JsonElement parent,
+        string name,
+        List<string> patterns,
+        out string? error)
+    {
+        error = null;
+        if (!parent.TryGetProperty(name, out JsonElement element))
+        {
+            return true;
+        }
+
+        if (element.ValueKind != JsonValueKind.Array)
+        {
+            error = $"files.{name} must be an array of non-empty strings.";
+            return false;
+        }
+
+        foreach (JsonElement pattern in element.EnumerateArray())
+        {
+            if (pattern.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(pattern.GetString()))
+            {
+                error = $"files.{name} must be an array of non-empty strings.";
+                return false;
+            }
+
+            patterns.Add(pattern.GetString()!);
+        }
+
+        return true;
     }
 
     private static bool ReadListWrap(

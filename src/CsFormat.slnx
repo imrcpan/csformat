@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="CsFormat.Core/CsFormat.Core.csproj" />
+  <Project Path="CsFormat.Cli/CsFormat.Cli.csproj" />
+  <Project Path="CsFormat.Core.Tests/CsFormat.Core.Tests.csproj" />
+</Solution>

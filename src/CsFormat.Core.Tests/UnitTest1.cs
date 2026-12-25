@@ -99,7 +99,7 @@ public sealed class CSharpFormatterTests
             File.WriteAllText(Path.Combine(tempRoot, ".editorconfig"), "[*.cs]\nindent_size = 8\n");
             File.WriteAllText(
                 Path.Combine(root, ".editorconfig"),
-                "root = true\n[*.cs]\nindent_style = space\nindent_size = 2\ntab_width = 8\ninsert_final_newline = true\ncsharp_new_line_before_open_brace = types, methods\n[*.{cs,csx}]\nindent_size = 5\n[File[0-9].cs]\nindent_size = 3\n[File[!0-9].cs]\nindent_size = 4\n");
+                "root = true\n[*.cs]\nindent_style = space\nindent_size = 2\ntab_width = 8\ninsert_final_newline = true\ncsharp_new_line_before_open_brace = types, methods\ncsharp_space_after_comma = false\ncsharp_space_after_cast = false\ncsharp_space_after_keywords_in_control_flow_statements = false\n[*.{cs,csx}]\nindent_size = 5\n[File[0-9].cs]\nindent_size = 3\n[File[!0-9].cs]\nindent_size = 4\n");
             File.WriteAllText(Path.Combine(nested, ".editorconfig"), "[*.cs]\nindent_size = 6\n");
 
             FormatOptions rootOptions = EditorConfigParser.Parse(Path.Combine(root, "Root.cs"));
@@ -122,6 +122,9 @@ public sealed class CSharpFormatterTests
             Assert.Equal(BracePlacement.NextLine, rootOptions.Braces.Methods);
             Assert.Equal(BracePlacement.SameLine, rootOptions.Braces.ControlBlocks);
             Assert.Equal(BracePlacement.SameLine, rootOptions.Braces.IfStatements);
+            Assert.False(rootOptions.SpaceAfterComma);
+            Assert.False(rootOptions.SpaceAfterCast);
+            Assert.False(rootOptions.SpaceAfterControlKeyword);
         }
         finally
         {

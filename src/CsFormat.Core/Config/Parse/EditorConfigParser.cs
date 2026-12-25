@@ -166,6 +166,21 @@ public static class EditorConfigParser
         {
             return ApplyBracePlacement(options, value);
         }
+        else if (key.Equals("csharp_space_after_comma", StringComparison.OrdinalIgnoreCase)
+            && bool.TryParse(value, out bool spaceAfterComma))
+        {
+            return options with { SpaceAfterComma = spaceAfterComma };
+        }
+        else if (key.Equals("csharp_space_after_cast", StringComparison.OrdinalIgnoreCase)
+            && bool.TryParse(value, out bool spaceAfterCast))
+        {
+            return options with { SpaceAfterCast = spaceAfterCast };
+        }
+        else if (key.Equals("csharp_space_after_keywords_in_control_flow_statements", StringComparison.OrdinalIgnoreCase)
+            && bool.TryParse(value, out bool spaceAfterControlKeyword))
+        {
+            return options with { SpaceAfterControlKeyword = spaceAfterControlKeyword };
+        }
         else if (key.Equals("max_line_length", StringComparison.OrdinalIgnoreCase))
         {
             if (value.Equals("off", StringComparison.OrdinalIgnoreCase))

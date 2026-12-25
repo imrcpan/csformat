@@ -5,8 +5,12 @@ var configCache = new Dictionary<string, FormatConfigResult>(StringComparer.Ordi
 bool checkOnly = args.Contains("--check", StringComparer.Ordinal);
 bool diffOnly = args.Contains("--diff", StringComparer.Ordinal);
 bool stdinMode = args.Contains("--stdin", StringComparer.Ordinal);
+bool includeGenerated = args.Contains("--include-generated", StringComparer.Ordinal);
 string[] paths = args
-    .Where(argument => argument != "--check" && argument != "--diff" && argument != "--stdin")
+    .Where(argument => argument != "--check"
+        && argument != "--diff"
+        && argument != "--stdin"
+        && argument != "--include-generated")
     .ToArray();
 
 if (stdinMode)
@@ -42,7 +46,7 @@ if (stdinMode)
 
 if (paths.Length == 0)
 {
-    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--stdin | <file.cs|directory> [...]]");
+    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--include-generated] [--stdin | <file.cs|directory> [...]]");
     return 2;
 }
 
@@ -62,6 +66,7 @@ foreach (string path in paths)
     {
         string[] discoveredPaths = Directory
             .EnumerateFiles(path, "*.cs", SearchOption.AllDirectories)
+            .Where(filePath => includeGenerated || !IsGenerated(filePath))
             .Order(StringComparer.Ordinal)
             .ToArray();
         inputPaths.AddRange(discoveredPaths);
@@ -136,6 +141,14 @@ foreach (string path in inputPaths)
 }
 
 return failures > 0 ? 1 : checkOnly && changedFiles > 0 ? 2 : 0;
+
+static bool IsGenerated(string path)
+{
+    string fileName = Path.GetFileName(path);
+    return fileName.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase)
+        || fileName.EndsWith(".generated.cs", StringComparison.OrdinalIgnoreCase)
+        || fileName.EndsWith(".designer.cs", StringComparison.OrdinalIgnoreCase);
+}
 
 static void WriteDiff(string path, string original, string formatted)
 {

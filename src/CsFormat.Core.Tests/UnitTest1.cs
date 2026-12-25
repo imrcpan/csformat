@@ -16,6 +16,7 @@ public sealed class CSharpFormatterTests
         Assert.Contains("Call(x, 2)", result.Text);
         Assert.Contains("if (x > 0)", result.Text);
         Assert.Contains("x += 1", result.Text);
+        Assert.Contains("x += 1;\n        }", result.Text);
         Assert.Equal(result.Text, CSharpFormatter.Format(result.Text).Text);
 
         var braceOptions = new FormatOptions

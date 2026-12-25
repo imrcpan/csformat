@@ -9,15 +9,15 @@ public enum BracePlacement
 
 public sealed record BraceOptions
 {
-    public BracePlacement Types { get; init; }
+    public BracePlacement Types { get; init; } = BracePlacement.SameLine;
 
-    public BracePlacement Methods { get; init; }
+    public BracePlacement Methods { get; init; } = BracePlacement.SameLine;
 
-    public BracePlacement Accessors { get; init; }
+    public BracePlacement Accessors { get; init; } = BracePlacement.SameLine;
 
-    public BracePlacement ControlBlocks { get; init; }
+    public BracePlacement ControlBlocks { get; init; } = BracePlacement.SameLine;
 
-    public BracePlacement Initializers { get; init; }
+    public BracePlacement Initializers { get; init; } = BracePlacement.SameLine;
 
-    public BracePlacement Namespaces { get; init; }
+    public BracePlacement Namespaces { get; init; } = BracePlacement.SameLine;
 }

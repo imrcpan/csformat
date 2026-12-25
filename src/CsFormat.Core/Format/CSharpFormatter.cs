@@ -97,6 +97,23 @@ public static class CSharpFormatter
             return;
         }
 
+        if (previous.IsKind(SyntaxKind.SemicolonToken)
+            && (previous.Parent is LocalDeclarationStatementSyntax
+                || previous.Parent is ExpressionStatementSyntax
+                || previous.Parent is ReturnStatementSyntax
+                || previous.Parent is ThrowStatementSyntax))
+        {
+            output.Append(GetNewLine(gap, options.NewLine));
+            AppendIndent(output, indentation, depth);
+            return;
+        }
+
+        if (previous.IsKind(SyntaxKind.CloseBraceToken) && IsBranchKeyword(next))
+        {
+            output.Append(' ');
+            return;
+        }
+
         if (previous.IsKind(SyntaxKind.OpenBraceToken)
             && IsBlockBrace(previous)
             && !next.IsKind(SyntaxKind.CloseBraceToken))
@@ -164,6 +181,13 @@ public static class CSharpFormatter
         {
             AppendIndent(output, indentation, depth);
         }
+    }
+
+    private static bool IsBranchKeyword(SyntaxToken token)
+    {
+        return token.IsKind(SyntaxKind.ElseKeyword)
+            || token.IsKind(SyntaxKind.CatchKeyword)
+            || token.IsKind(SyntaxKind.FinallyKeyword);
     }
 
     private static bool IsBlockBrace(SyntaxToken token)

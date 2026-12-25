@@ -83,9 +83,15 @@ are in the language of the file. The keys are English.
 
 This rule applies to the C# part.
 
-Do not use `is {}` or `is not {}`; use `some == null` and `some != null` instead. Explicit is better than implicit. You should use `==` to compare equality. If you need to compare reference equality, you should also use `==` to express it clearly instead of using `is`.
+Do not use `is {}` or `is not {}`; use `some == null` and `some != null`
+instead. Explicit is better than implicit. You should use `==` to compare
+equality. If you need to compare reference equality, you should also use
+`==` to express it clearly instead of using `is`.
 
-Avoid overuse of pattern matching; however, well-applied pattern matching is encouraged. For instance, using it in a construct like `return some switch {}` is explicitly encouraged, as it enhances readability in such scenarios.
+Avoid overuse of pattern matching; however, well-applied pattern matching
+is encouraged. For instance, using it in a construct like `return some
+switch {}` is explicitly encouraged, as it enhances readability
+in such scenarios.
 
 ## 4. Naming
 
@@ -100,3 +106,45 @@ For example:
 - You can usually use "conn" instead of "connection".
 - You can usually use "cancel" instead of "cancellationToken".
 
+## 5. AOT Compliance
+
+This project is fully AOT-compiled. The following are strictly prohibited:
+
+- Any method that bypasses AOT compilation
+- Runtime reflection of any kind
+- Namespace-based reflection symbol preservation directives
+- Dynamic code generation at runtime
+
+All code must be statically analyzable and AOT-compatible.
+
+## 6. Project File Structure
+
+All `.csproj` files must explicitly include the following properties in the
+first `<PropertyGroup>`, in this exact order:
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <RootNamespace></RootNamespace>
+        <TargetFramework></TargetFramework>
+        <LangVersion></LangVersion>
+        <OutputType></OutputType>
+        <Nullable></Nullable>
+        <IsAotCompatible></IsAotCompatible>
+        <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+        <!-- other properties below -->
+    </PropertyGroup>
+
+    <!-- other elements -->
+
+</Project>
+```
+
+Additional properties may follow after `EnableTrimAnalyzer`.
+
+`PublishAot` is set only for the `Release` configuration
+(`<PropertyGroup Condition="'$(Configuration)' == 'Release'">`).
+Debug builds and runs use the JIT, so that development stays fast.
+Code still has to be AOT-compatible: `IsAotCompatible` and `EnableTrimAnalyzer`
+report any violation in every configuration.

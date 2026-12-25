@@ -1,11 +1,13 @@
+using System.Collections.Concurrent;
 using CsFormat.Core.Config.Parse;
 using CsFormat.Core.Format;
 
-var configCache = new Dictionary<string, FormatConfigResult>(StringComparer.Ordinal);
+var configCache = new ConcurrentDictionary<string, FormatConfigResult>(StringComparer.Ordinal);
 bool checkOnly = false;
 bool diffOnly = false;
 bool stdinMode = false;
 bool includeGenerated = false;
+int workerCount = 1;
 var includePatterns = new List<string>();
 var excludePatterns = new List<string>();
 var paths = new List<string>();
@@ -28,6 +30,18 @@ for (int index = 0; index < args.Length; index++)
     else if (argument == "--include-generated")
     {
         includeGenerated = true;
+    }
+    else if (argument == "--jobs")
+    {
+        if (index + 1 >= args.Length
+            || !int.TryParse(args[index + 1], out workerCount)
+            || workerCount < 1)
+        {
+            Console.Error.WriteLine("--jobs requires a positive worker count.");
+            return 2;
+        }
+
+        index++;
     }
     else if (argument == "--include" || argument == "--exclude")
     {
@@ -68,7 +82,7 @@ if (stdinMode)
     {
         if (diffOnly)
         {
-            WriteDiff("stdin", source, result.Text);
+            Console.WriteLine(CreateDiff("stdin", source, result.Text));
         }
         else if (!checkOnly)
         {
@@ -81,7 +95,7 @@ if (stdinMode)
 
 if (paths.Count == 0)
 {
-    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--include <glob>] [--exclude <glob>] [--include-generated] [--stdin | <file.cs|directory> [...]]");
+    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--jobs <count>] [--include <glob>] [--exclude <glob>] [--include-generated] [--stdin | <file.cs|directory> [...]]");
     return 2;
 }
 
@@ -109,65 +123,93 @@ foreach (string path in paths)
     }
 }
 
-foreach (string path in inputPaths)
-{
-    try
+inputPaths = inputPaths.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+var outputTexts = new string?[inputPaths.Count];
+var diagnostics = new string?[inputPaths.Count];
+var failed = new bool[inputPaths.Count];
+var changed = new bool[inputPaths.Count];
+
+Parallel.For(
+    0,
+    inputPaths.Count,
+    new ParallelOptions { MaxDegreeOfParallelism = workerCount },
+    index =>
     {
-        FormatOptions? options = null;
-        string? configPath = FindConfigPath(path);
-        if (configPath != null)
+        string path = inputPaths[index];
+        try
         {
-            string fullConfigPath = Path.GetFullPath(configPath);
-            if (!configCache.TryGetValue(fullConfigPath, out FormatConfigResult? config))
+            FormatOptions? options = null;
+            string? configPath = FindConfigPath(path);
+            if (configPath != null)
             {
-                config = FormatConfigParser.Parse(File.ReadAllText(fullConfigPath));
-                configCache.Add(fullConfigPath, config);
-            }
-
-            if (!config.IsValid)
-            {
-                Console.Error.WriteLine($"{fullConfigPath}: {config.Error}");
-                failures++;
-                continue;
-            }
-
-            options = config.Options;
-        }
-
-        string source = File.ReadAllText(path);
-        FormatResult result = CSharpFormatter.Format(source, options);
-        if (result.HasSyntaxErrors)
-        {
-            Console.Error.WriteLine($"{path}: C# syntax errors; file was not changed.");
-            failures++;
-            continue;
-        }
-
-        if (result.HasChanges)
-        {
-            if (diffOnly)
-            {
-                WriteDiff(path, source, result.Text);
-            }
-            else if (!checkOnly)
-            {
-                File.WriteAllText(path, result.Text);
-            }
-
-            if (checkOnly)
-            {
-                changedFiles++;
-                if (!diffOnly)
+                string fullConfigPath = Path.GetFullPath(configPath);
+                FormatConfigResult config = configCache.GetOrAdd(
+                    fullConfigPath,
+                    key => FormatConfigParser.Parse(File.ReadAllText(key)));
+                if (!config.IsValid)
                 {
-                    Console.WriteLine(path);
+                    diagnostics[index] = $"{fullConfigPath}: {config.Error}";
+                    failed[index] = true;
+                    return;
+                }
+
+                options = config.Options;
+            }
+
+            string source = File.ReadAllText(path);
+            FormatResult result = CSharpFormatter.Format(source, options);
+            if (result.HasSyntaxErrors)
+            {
+                diagnostics[index] = $"{path}: C# syntax errors; file was not changed.";
+                failed[index] = true;
+                return;
+            }
+
+            if (result.HasChanges)
+            {
+                changed[index] = true;
+                if (diffOnly)
+                {
+                    outputTexts[index] = CreateDiff(path, source, result.Text);
+                }
+                else if (!checkOnly)
+                {
+                    File.WriteAllText(path, result.Text);
                 }
             }
         }
-    }
-    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            diagnostics[index] = $"{path}: {exception.Message}";
+            failed[index] = true;
+        }
+    });
+
+for (int index = 0; index < inputPaths.Count; index++)
+{
+    string path = inputPaths[index];
+    if (diagnostics[index] != null)
     {
-        Console.Error.WriteLine($"{path}: {exception.Message}");
+        Console.Error.WriteLine(diagnostics[index]);
+    }
+
+    if (failed[index])
+    {
         failures++;
+    }
+
+    if (changed[index] && checkOnly)
+    {
+        changedFiles++;
+        if (!diffOnly)
+        {
+            Console.WriteLine(path);
+        }
+    }
+
+    if (outputTexts[index] != null)
+    {
+        Console.WriteLine(outputTexts[index]);
     }
 }
 
@@ -317,7 +359,7 @@ static bool IsGenerated(string path)
         || fileName.EndsWith(".designer.cs", StringComparison.OrdinalIgnoreCase);
 }
 
-static void WriteDiff(string path, string original, string formatted)
+static string CreateDiff(string path, string original, string formatted)
 {
     string[] oldLines = SplitLines(original);
     string[] newLines = SplitLines(formatted);
@@ -348,7 +390,7 @@ static void WriteDiff(string path, string original, string formatted)
         diff.Add("\\ No newline at end of file");
     }
 
-    Console.WriteLine(string.Join(Environment.NewLine, diff));
+    return string.Join(Environment.NewLine, diff);
 }
 
 static string[] SplitLines(string text)

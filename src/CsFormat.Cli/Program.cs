@@ -184,16 +184,16 @@ if (stdinMode)
             : "stdin: already formatted.");
     }
 
-    if (result.HasChanges)
+    if (diffOnly)
     {
-        if (diffOnly)
+        if (result.HasChanges)
         {
             Console.WriteLine(CreateDiff("stdin", source, result.Text));
         }
-        else if (!checkOnly)
-        {
-            Console.Write(result.Text);
-        }
+    }
+    else if (!checkOnly)
+    {
+        Console.Write(result.Text);
     }
 
     return checkOnly && result.HasChanges ? 2 : 0;

@@ -2,22 +2,57 @@ using CsFormat.Core.Config.Parse;
 using CsFormat.Core.Format;
 
 var configCache = new Dictionary<string, FormatConfigResult>(StringComparer.Ordinal);
-bool checkOnly = args.Contains("--check", StringComparer.Ordinal);
-bool diffOnly = args.Contains("--diff", StringComparer.Ordinal);
-bool stdinMode = args.Contains("--stdin", StringComparer.Ordinal);
-bool includeGenerated = args.Contains("--include-generated", StringComparer.Ordinal);
-string[] paths = args
-    .Where(argument => argument != "--check"
-        && argument != "--diff"
-        && argument != "--stdin"
-        && argument != "--include-generated")
-    .ToArray();
+bool checkOnly = false;
+bool diffOnly = false;
+bool stdinMode = false;
+bool includeGenerated = false;
+var includePatterns = new List<string>();
+var excludePatterns = new List<string>();
+var paths = new List<string>();
+
+for (int index = 0; index < args.Length; index++)
+{
+    string argument = args[index];
+    if (argument == "--check")
+    {
+        checkOnly = true;
+    }
+    else if (argument == "--diff")
+    {
+        diffOnly = true;
+    }
+    else if (argument == "--stdin")
+    {
+        stdinMode = true;
+    }
+    else if (argument == "--include-generated")
+    {
+        includeGenerated = true;
+    }
+    else if (argument == "--include" || argument == "--exclude")
+    {
+        if (index + 1 >= args.Length
+            || string.IsNullOrWhiteSpace(args[index + 1])
+            || args[index + 1].StartsWith("--", StringComparison.Ordinal))
+        {
+            Console.Error.WriteLine($"{argument} requires a glob pattern.");
+            return 2;
+        }
+
+        List<string> patterns = argument == "--include" ? includePatterns : excludePatterns;
+        patterns.Add(args[++index]);
+    }
+    else
+    {
+        paths.Add(argument);
+    }
+}
 
 if (stdinMode)
 {
-    if (paths.Length > 0)
+    if (paths.Count > 0 || includePatterns.Count > 0 || excludePatterns.Count > 0)
     {
-        Console.Error.WriteLine("--stdin cannot be combined with file or directory paths.");
+        Console.Error.WriteLine("--stdin cannot be combined with paths or file filters.");
         return 2;
     }
 
@@ -44,9 +79,9 @@ if (stdinMode)
     return checkOnly && result.HasChanges ? 2 : 0;
 }
 
-if (paths.Length == 0)
+if (paths.Count == 0)
 {
-    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--include-generated] [--stdin | <file.cs|directory> [...]]");
+    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--include <glob>] [--exclude <glob>] [--include-generated] [--stdin | <file.cs|directory> [...]]");
     return 2;
 }
 
@@ -64,7 +99,7 @@ foreach (string path in paths)
 
     try
     {
-        string[] discoveredPaths = DiscoverFiles(path, includeGenerated);
+        string[] discoveredPaths = DiscoverFiles(path, includeGenerated, includePatterns, excludePatterns);
         inputPaths.AddRange(discoveredPaths);
     }
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
@@ -138,7 +173,11 @@ foreach (string path in inputPaths)
 
 return failures > 0 ? 1 : checkOnly && changedFiles > 0 ? 2 : 0;
 
-static string[] DiscoverFiles(string root, bool includeGenerated)
+static string[] DiscoverFiles(
+    string root,
+    bool includeGenerated,
+    IReadOnlyList<string> includePatterns,
+    IReadOnlyList<string> excludePatterns)
 {
     var pending = new Stack<string>();
     var files = new List<string>();
@@ -149,7 +188,8 @@ static string[] DiscoverFiles(string root, bool includeGenerated)
         string directory = pending.Pop();
         files.AddRange(
             Directory.EnumerateFiles(directory, "*.cs", SearchOption.TopDirectoryOnly)
-                .Where(filePath => includeGenerated || !IsGenerated(filePath)));
+                .Where(filePath => includeGenerated || !IsGenerated(filePath))
+                .Where(filePath => MatchesFilePatterns(root, filePath, includePatterns, excludePatterns)));
 
         foreach (string child in Directory.EnumerateDirectories(
             directory,
@@ -164,6 +204,99 @@ static string[] DiscoverFiles(string root, bool includeGenerated)
     }
 
     return files.Order(StringComparer.Ordinal).ToArray();
+}
+
+static bool MatchesFilePatterns(
+    string root,
+    string filePath,
+    IReadOnlyList<string> includePatterns,
+    IReadOnlyList<string> excludePatterns)
+{
+    string relativePath = Path.GetRelativePath(root, filePath)
+        .Replace(Path.DirectorySeparatorChar, '/');
+    bool included = includePatterns.Count == 0
+        || includePatterns.Any(pattern => MatchesGlob(pattern, relativePath));
+    bool excluded = excludePatterns.Any(pattern => MatchesGlob(pattern, relativePath));
+    return included && !excluded;
+}
+
+static bool MatchesGlob(string pattern, string relativePath)
+{
+    string[] patternParts = pattern.Replace('\\', '/').TrimStart('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+    string[] pathParts = relativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+    var current = new bool[pathParts.Length + 1];
+    current[0] = true;
+
+    foreach (string patternPart in patternParts)
+    {
+        var next = new bool[pathParts.Length + 1];
+        if (patternPart == "**")
+        {
+            for (int pathIndex = 0; pathIndex <= pathParts.Length; pathIndex++)
+            {
+                if (current[pathIndex])
+                {
+                    for (int matchIndex = pathIndex; matchIndex <= pathParts.Length; matchIndex++)
+                    {
+                        next[matchIndex] = true;
+                    }
+                }
+            }
+        }
+        else
+        {
+            for (int pathIndex = 0; pathIndex < pathParts.Length; pathIndex++)
+            {
+                if (current[pathIndex] && MatchesSegment(patternPart, pathParts[pathIndex]))
+                {
+                    next[pathIndex + 1] = true;
+                }
+            }
+        }
+
+        current = next;
+    }
+
+    return current[pathParts.Length];
+}
+
+static bool MatchesSegment(string pattern, string value)
+{
+    int patternIndex = 0;
+    int valueIndex = 0;
+    int starIndex = -1;
+    int retryIndex = 0;
+
+    while (valueIndex < value.Length)
+    {
+        if (patternIndex < pattern.Length
+            && (pattern[patternIndex] == '?' || pattern[patternIndex] == value[valueIndex]))
+        {
+            patternIndex++;
+            valueIndex++;
+        }
+        else if (patternIndex < pattern.Length && pattern[patternIndex] == '*')
+        {
+            starIndex = patternIndex++;
+            retryIndex = valueIndex;
+        }
+        else if (starIndex >= 0)
+        {
+            patternIndex = starIndex + 1;
+            valueIndex = ++retryIndex;
+        }
+        else
+        {
+            return false;
+        }
+    }
+
+    while (patternIndex < pattern.Length && pattern[patternIndex] == '*')
+    {
+        patternIndex++;
+    }
+
+    return patternIndex == pattern.Length;
 }
 
 static bool IsExcludedDirectory(string path)

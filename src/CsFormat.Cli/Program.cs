@@ -10,6 +10,7 @@ bool stdinMode = false;
 bool includeGenerated = false;
 bool strictConfig = false;
 bool quiet = false;
+bool verbose = false;
 int workerCount = 1;
 int? lineWidthOverride = null;
 int? indentSizeOverride = null;
@@ -47,6 +48,10 @@ for (int index = 0; index < args.Length; index++)
     else if (argument == "--quiet")
     {
         quiet = true;
+    }
+    else if (argument == "--verbose")
+    {
+        verbose = true;
     }
     else if (argument == "--final-newline")
     {
@@ -167,6 +172,13 @@ if (stdinMode)
         return 1;
     }
 
+    if (verbose && !quiet)
+    {
+        Console.Error.WriteLine(result.HasChanges
+            ? "stdin: formatting changes are needed."
+            : "stdin: already formatted.");
+    }
+
     if (result.HasChanges)
     {
         if (diffOnly)
@@ -184,7 +196,7 @@ if (stdinMode)
 
 if (paths.Count == 0)
 {
-    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--quiet] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
+    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
     return 2;
 }
 
@@ -304,10 +316,10 @@ for (int index = 0; index < inputPaths.Count; index++)
         failures++;
     }
 
-    if (changed[index] && checkOnly)
+    if (changed[index])
     {
         changedFiles++;
-        if (!diffOnly && !quiet)
+        if (checkOnly && !diffOnly && !quiet)
         {
             Console.WriteLine(path);
         }
@@ -317,6 +329,11 @@ for (int index = 0; index < inputPaths.Count; index++)
     {
         Console.WriteLine(outputTexts[index]);
     }
+}
+
+if (verbose && !quiet)
+{
+    Console.Error.WriteLine($"Processed {inputPaths.Count} files; {changedFiles} had formatting changes; {failures} failed.");
 }
 
 return configurationFailures > 0 ? 3 : failures > 0 ? 1 : checkOnly && changedFiles > 0 ? 2 : 0;

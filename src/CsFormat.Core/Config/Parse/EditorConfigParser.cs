@@ -162,6 +162,10 @@ public static class EditorConfigParser
         {
             return options with { FinalNewline = finalNewline };
         }
+        else if (key.Equals("csharp_new_line_before_open_brace", StringComparison.OrdinalIgnoreCase))
+        {
+            return ApplyBracePlacement(options, value);
+        }
         else if (key.Equals("max_line_length", StringComparison.OrdinalIgnoreCase))
         {
             if (value.Equals("off", StringComparison.OrdinalIgnoreCase))
@@ -177,6 +181,87 @@ public static class EditorConfigParser
         }
 
         return options;
+    }
+
+    private static FormatOptions ApplyBracePlacement(FormatOptions options, string value)
+    {
+        if (value.Equals("all", StringComparison.OrdinalIgnoreCase))
+        {
+            return options with { Braces = CreateBraceOptions(BracePlacement.NextLine) };
+        }
+
+        if (value.Equals("none", StringComparison.OrdinalIgnoreCase))
+        {
+            return options with { Braces = CreateBraceOptions(BracePlacement.SameLine) };
+        }
+
+        BraceOptions braces = CreateBraceOptions(BracePlacement.SameLine);
+        bool matched = false;
+        foreach (string rawCategory in value.Split(','))
+        {
+            switch (rawCategory.Trim().ToLowerInvariant())
+            {
+                case "types":
+                    braces = braces with { Types = BracePlacement.NextLine };
+                    matched = true;
+                    break;
+                case "methods":
+                case "local_functions":
+                    braces = braces with { Methods = BracePlacement.NextLine };
+                    matched = true;
+                    break;
+                case "properties":
+                case "accessors":
+                case "events":
+                case "indexers":
+                    braces = braces with { Accessors = BracePlacement.NextLine };
+                    matched = true;
+                    break;
+                case "control_blocks":
+                    braces = braces with
+                    {
+                        ControlBlocks = BracePlacement.NextLine,
+                        IfStatements = BracePlacement.NextLine,
+                        Loops = BracePlacement.NextLine,
+                        SwitchStatements = BracePlacement.NextLine
+                    };
+                    matched = true;
+                    break;
+                case "lambdas":
+                    braces = braces with { Lambdas = BracePlacement.NextLine };
+                    matched = true;
+                    break;
+                case "anonymous_methods":
+                    braces = braces with { AnonymousMethods = BracePlacement.NextLine };
+                    matched = true;
+                    break;
+                case "anonymous_types":
+                case "object_collection_array_initializers":
+                    braces = braces with { Initializers = BracePlacement.NextLine };
+                    matched = true;
+                    break;
+            }
+        }
+
+        return matched ? options with { Braces = braces } : options;
+    }
+
+    private static BraceOptions CreateBraceOptions(BracePlacement placement)
+    {
+        return new BraceOptions
+        {
+            Types = placement,
+            Methods = placement,
+            Accessors = placement,
+            ControlBlocks = placement,
+            Initializers = placement,
+            Namespaces = placement,
+            Lambdas = placement,
+            AnonymousMethods = placement,
+            IfStatements = placement,
+            Loops = placement,
+            SwitchStatements = placement
+        };
     }
 
     private static bool MatchesGlob(string pattern, string path)

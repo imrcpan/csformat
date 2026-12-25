@@ -29,6 +29,8 @@ public sealed record FormatOptions
 
     public bool SpacesWithinBrackets { get; init; }
 
+    public bool SpacesWithinAttributes { get; init; }
+
     public BraceOptions Braces { get; init; } = new();
 
     public WrappingOptions Wrapping { get; init; } = new();
@@ -596,7 +598,7 @@ public static class CSharpFormatter
 
         if (next.IsKind(SyntaxKind.CloseBracketToken))
         {
-            return options.SpacesWithinBrackets && !previous.IsKind(SyntaxKind.OpenBracketToken)
+            return GetBracketSpacing(previous, options) && !previous.IsKind(SyntaxKind.OpenBracketToken)
                 ? " "
                 : string.Empty;
         }
@@ -617,7 +619,7 @@ public static class CSharpFormatter
 
         if (previous.IsKind(SyntaxKind.OpenBracketToken))
         {
-            return options.SpacesWithinBrackets && !next.IsKind(SyntaxKind.CloseBracketToken)
+            return GetBracketSpacing(previous, options) && !next.IsKind(SyntaxKind.CloseBracketToken)
                 ? " "
                 : string.Empty;
         }
@@ -659,6 +661,14 @@ public static class CSharpFormatter
         }
 
         return null;
+    }
+
+    private static bool GetBracketSpacing(SyntaxToken token, FormatOptions options)
+    {
+        return token.Parent != null
+            && token.Parent.AncestorsAndSelf().OfType<AttributeListSyntax>().Any()
+            ? options.SpacesWithinAttributes
+            : options.SpacesWithinBrackets;
     }
 
     private static bool IsControlKeyword(SyntaxToken token)

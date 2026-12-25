@@ -71,6 +71,17 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_ControlsSpacesWithinAttributes()
+    {
+        const string source = "[Obsolete] class C{}";
+        FormatResult compact = CSharpFormatter.Format(source);
+        FormatResult spaced = CSharpFormatter.Format(source, new FormatOptions { SpacesWithinAttributes = true });
+
+        Assert.Contains("[Obsolete]", compact.Text);
+        Assert.Contains("[ Obsolete ]", spaced.Text);
+    }
+
+    [Fact]
     public void Format_ControlsSpacesWithinBrackets()
     {
         const string source = "class C{void M(){var value=array[index];}}";
@@ -253,7 +264,7 @@ public sealed class CSharpFormatterTests
                 "lineEnding": "preserve",
                 "lineWidth": 72,
                 "finalNewline": false,
-                "spacing": { "spaceAfterComma": false, "spaceAfterCast": false, "spacesWithinParentheses": true, "spacesWithinBrackets": true },
+                "spacing": { "spaceAfterComma": false, "spaceAfterCast": false, "spacesWithinParentheses": true, "spacesWithinBrackets": true, "spacesWithinAttributes": true },
                 "braces": { "types": "nextLine", "methods": "sameLine" },
                 "wrapping": {
                   "arguments": "wrapWhenNeeded",
@@ -282,6 +293,7 @@ public sealed class CSharpFormatterTests
         Assert.False(result.Options.SpaceAfterCast);
         Assert.True(result.Options.SpacesWithinParentheses);
         Assert.True(result.Options.SpacesWithinBrackets);
+        Assert.True(result.Options.SpacesWithinAttributes);
         Assert.Equal(BracePlacement.NextLine, result.Options.Braces.Types);
         Assert.Equal(BracePlacement.SameLine, result.Options.Braces.Methods);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Arguments);

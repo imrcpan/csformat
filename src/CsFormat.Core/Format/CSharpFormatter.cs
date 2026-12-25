@@ -476,13 +476,18 @@ public static class CSharpFormatter
     private static bool ShouldWrapBinaryExpression(SyntaxToken token, string source, FormatOptions options)
     {
         SyntaxNode? parentNode = token.Parent;
-        if (options.Wrapping.BinaryExpressions != ListWrapStyle.WrapWhenNeeded || parentNode == null)
-        {
-            return false;
-        }
-
         if (parentNode is BinaryExpressionSyntax expression && expression.OperatorToken == token)
         {
+            if (options.Wrapping.BinaryExpressions == ListWrapStyle.OnePerLine)
+            {
+                return true;
+            }
+
+            if (options.Wrapping.BinaryExpressions != ListWrapStyle.WrapWhenNeeded)
+            {
+                return false;
+            }
+
             SyntaxNode root = expression;
             while (root.Parent is BinaryExpressionSyntax parent
                 && (parent.Left == root || parent.Right == root))
@@ -498,7 +503,8 @@ public static class CSharpFormatter
 
     private static bool ShouldWrapFluentChain(SyntaxToken token, string source, FormatOptions options)
     {
-        if (options.Wrapping.FluentCalls != ListWrapStyle.WrapWhenNeeded
+        ListWrapStyle style = options.Wrapping.FluentCalls;
+        if (style == ListWrapStyle.Preserve
             || token.Parent is not MemberAccessExpressionSyntax access
             || access.Expression is not InvocationExpressionSyntax)
         {
@@ -531,7 +537,10 @@ public static class CSharpFormatter
             }
         }
 
-        return invocationCount > 1 && ExceedsWidth(chain, source, options.LineWidth, options.TabWidth);
+        return invocationCount > 1
+            && (style == ListWrapStyle.OnePerLine
+                || style == ListWrapStyle.WrapWhenNeeded
+                    && ExceedsWidth(chain, source, options.LineWidth, options.TabWidth));
     }
 
     private static bool ExceedsWidth(SyntaxNode node, string source, int lineWidth, int tabWidth)

@@ -367,6 +367,22 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_WrapsBinaryExpressionsOneOperatorPerLine()
+    {
+        const string source = "class C{void M(){var value=alpha+beta+gamma;}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions { BinaryExpressions = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("alpha\n", result.Text);
+        Assert.Contains("+ beta\n", result.Text);
+        Assert.Contains("+ gamma", result.Text);
+    }
+
+    [Fact]
     public void Format_WrapsLongFluentChainsByLineWidth()
     {
         const string source = "class C{void M(){service.Start().Then().Finish();}}";
@@ -383,6 +399,24 @@ public sealed class CSharpFormatterTests
         Assert.Contains("Start()\n", narrow.Text);
         Assert.Contains(".Then()", narrow.Text);
         Assert.Contains("service.Start().Then().Finish()", wide.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsFluentCallsOnePerLine()
+    {
+        const string source = "class C{void M(){service.Start().Then().Finish();}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions { FluentCalls = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult chain = CSharpFormatter.Format(source, options);
+        FormatResult singleCall = CSharpFormatter.Format("class C{void M(){service.Start();}}", options);
+
+        Assert.Contains("Start()\n", chain.Text);
+        Assert.Contains(".Then()\n", chain.Text);
+        Assert.Contains(".Finish()", chain.Text);
+        Assert.Contains("service.Start()", singleCall.Text);
     }
 
     [Fact]

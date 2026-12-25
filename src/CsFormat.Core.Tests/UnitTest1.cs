@@ -71,6 +71,17 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_ControlsSpacingAfterCasts()
+    {
+        const string source = "class C{void M(){var value=(int)input;}}";
+        FormatResult spaced = CSharpFormatter.Format(source);
+        FormatResult compact = CSharpFormatter.Format(source, new FormatOptions { SpaceAfterCast = false });
+
+        Assert.Contains("(int) input", spaced.Text);
+        Assert.Contains("(int)input", compact.Text);
+    }
+
+    [Fact]
     public void Format_WrapsLongAssignmentsByLineWidth()
     {
         const string source = "class C{void M(){result=first+second+third;}}";
@@ -220,7 +231,7 @@ public sealed class CSharpFormatterTests
                 "lineEnding": "preserve",
                 "lineWidth": 72,
                 "finalNewline": false,
-                "spacing": { "spaceAfterComma": false },
+                "spacing": { "spaceAfterComma": false, "spaceAfterCast": false },
                 "braces": { "types": "nextLine", "methods": "sameLine" },
                 "wrapping": {
                   "arguments": "wrapWhenNeeded",
@@ -246,6 +257,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(72, result.Options.LineWidth);
         Assert.False(result.Options.FinalNewline);
         Assert.False(result.Options.SpaceAfterComma);
+        Assert.False(result.Options.SpaceAfterCast);
         Assert.Equal(BracePlacement.NextLine, result.Options.Braces.Types);
         Assert.Equal(BracePlacement.SameLine, result.Options.Braces.Methods);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Arguments);

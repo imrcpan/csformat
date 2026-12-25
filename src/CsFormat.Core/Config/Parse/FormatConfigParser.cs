@@ -175,7 +175,8 @@ public static class FormatConfigParser
                     spacing,
                     "spaceAfterComma",
                     "spaceAroundOperators",
-                    "spaceAfterControlKeyword");
+                    "spaceAfterControlKeyword",
+                    "spaceAfterCast");
                 if (spacingError != null)
                 {
                     return Invalid(spacingError);
@@ -184,10 +185,12 @@ public static class FormatConfigParser
                 bool spaceAfterComma = options.SpaceAfterComma;
                 bool spaceAroundOperators = options.SpaceAroundOperators;
                 bool spaceAfterControlKeyword = options.SpaceAfterControlKeyword;
+                bool spaceAfterCast = options.SpaceAfterCast;
 
                 if (!ReadBoolean(spacing, "spaceAfterComma", ref spaceAfterComma, out string? error)
                     || !ReadBoolean(spacing, "spaceAroundOperators", ref spaceAroundOperators, out error)
-                    || !ReadBoolean(spacing, "spaceAfterControlKeyword", ref spaceAfterControlKeyword, out error))
+                    || !ReadBoolean(spacing, "spaceAfterControlKeyword", ref spaceAfterControlKeyword, out error)
+                    || !ReadBoolean(spacing, "spaceAfterCast", ref spaceAfterCast, out error))
                 {
                     return Invalid(error!);
                 }
@@ -196,7 +199,8 @@ public static class FormatConfigParser
                 {
                     SpaceAfterComma = spaceAfterComma,
                     SpaceAroundOperators = spaceAroundOperators,
-                    SpaceAfterControlKeyword = spaceAfterControlKeyword
+                    SpaceAfterControlKeyword = spaceAfterControlKeyword,
+                    SpaceAfterCast = spaceAfterCast
                 };
             }
 

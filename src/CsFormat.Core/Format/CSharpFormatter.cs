@@ -23,6 +23,8 @@ public sealed record FormatOptions
 
     public bool SpaceAfterControlKeyword { get; init; } = true;
 
+    public bool SpaceAfterCast { get; init; } = true;
+
     public BraceOptions Braces { get; init; } = new();
 
     public WrappingOptions Wrapping { get; init; } = new();
@@ -600,6 +602,13 @@ public static class CSharpFormatter
         if (previous.IsKind(SyntaxKind.CommaToken))
         {
             return options.SpaceAfterComma ? " " : string.Empty;
+        }
+
+        if (previous.IsKind(SyntaxKind.CloseParenToken)
+            && previous.Parent is CastExpressionSyntax cast
+            && cast.CloseParenToken == previous)
+        {
+            return options.SpaceAfterCast ? " " : string.Empty;
         }
 
         if (previous.IsKind(SyntaxKind.SwitchKeyword)

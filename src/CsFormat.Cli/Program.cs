@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using CsFormat.Cli;
 using CsFormat.Core.Config.Parse;
 using CsFormat.Core.Format;
 
@@ -188,7 +189,7 @@ if (stdinMode)
     {
         if (result.HasChanges)
         {
-            Console.WriteLine(CreateDiff("stdin", source, result.Text));
+            Console.Write(UnifiedDiff.Create("stdin", source, result.Text));
         }
     }
     else if (!checkOnly)
@@ -293,7 +294,7 @@ Parallel.For(
                 changed[index] = true;
                 if (diffOnly)
                 {
-                    outputTexts[index] = CreateDiff(path, source, result.Text);
+                    outputTexts[index] = UnifiedDiff.Create(path, source, result.Text);
                 }
                 else if (!checkOnly)
                 {
@@ -332,7 +333,7 @@ for (int index = 0; index < inputPaths.Count; index++)
 
     if (outputTexts[index] != null)
     {
-        Console.WriteLine(outputTexts[index]);
+        Console.Write(outputTexts[index]);
     }
 }
 
@@ -504,83 +505,6 @@ static bool IsGenerated(string path)
     return fileName.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase)
         || fileName.EndsWith(".generated.cs", StringComparison.OrdinalIgnoreCase)
         || fileName.EndsWith(".designer.cs", StringComparison.OrdinalIgnoreCase);
-}
-
-static string CreateDiff(string path, string original, string formatted)
-{
-    string[] oldLines = SplitLines(original);
-    string[] newLines = SplitLines(formatted);
-    var diff = new List<string>
-    {
-        $"--- a/{path}",
-        $"+++ b/{path}",
-        $"@@ -{GetRange(1, oldLines.Length)} +{GetRange(1, newLines.Length)} @@"
-    };
-
-    foreach (string line in oldLines)
-    {
-        diff.Add($"-{line}");
-    }
-
-    if (oldLines.Length > 0 && !HasFinalNewline(original))
-    {
-        diff.Add("\\ No newline at end of file");
-    }
-
-    foreach (string line in newLines)
-    {
-        diff.Add($"+{line}");
-    }
-
-    if (newLines.Length > 0 && !HasFinalNewline(formatted))
-    {
-        diff.Add("\\ No newline at end of file");
-    }
-
-    return string.Join(Environment.NewLine, diff);
-}
-
-static string[] SplitLines(string text)
-{
-    if (text.Length == 0)
-    {
-        return [];
-    }
-
-    var lines = new List<string>();
-    int lineStart = 0;
-    for (int index = 0; index < text.Length; index++)
-    {
-        if (text[index] != '\r' && text[index] != '\n')
-        {
-            continue;
-        }
-
-        lines.Add(text[lineStart..index]);
-        if (text[index] == '\r' && index + 1 < text.Length && text[index + 1] == '\n')
-        {
-            index++;
-        }
-
-        lineStart = index + 1;
-    }
-
-    if (lineStart < text.Length)
-    {
-        lines.Add(text[lineStart..]);
-    }
-
-    return lines.ToArray();
-}
-
-static bool HasFinalNewline(string text)
-{
-    return text.Length > 0 && (text[^1] == '\r' || text[^1] == '\n');
-}
-
-static string GetRange(int start, int count)
-{
-    return count == 0 ? $"{start - 1},0" : $"{start},{count}";
 }
 
 static bool MatchesConfiguredFiles(

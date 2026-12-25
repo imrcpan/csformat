@@ -25,6 +25,8 @@ public sealed record FormatOptions
 
     public bool SpaceAfterCast { get; init; } = true;
 
+    public bool SpacesWithinParentheses { get; init; }
+
     public BraceOptions Braces { get; init; } = new();
 
     public WrappingOptions Wrapping { get; init; } = new();
@@ -583,18 +585,29 @@ public static class CSharpFormatter
             return null;
         }
 
+        if (next.IsKind(SyntaxKind.CloseParenToken))
+        {
+            return options.SpacesWithinParentheses && !previous.IsKind(SyntaxKind.OpenParenToken)
+                ? " "
+                : string.Empty;
+        }
+
         if (next.IsKind(SyntaxKind.CommaToken)
             || next.IsKind(SyntaxKind.SemicolonToken)
-            || next.IsKind(SyntaxKind.CloseParenToken)
             || next.IsKind(SyntaxKind.CloseBracketToken)
             || next.IsKind(SyntaxKind.DotToken))
         {
             return string.Empty;
         }
 
-        if (previous.IsKind(SyntaxKind.OpenParenToken)
-            || previous.IsKind(SyntaxKind.OpenBracketToken)
-            || previous.IsKind(SyntaxKind.DotToken))
+        if (previous.IsKind(SyntaxKind.OpenParenToken))
+        {
+            return options.SpacesWithinParentheses && !next.IsKind(SyntaxKind.CloseParenToken)
+                ? " "
+                : string.Empty;
+        }
+
+        if (previous.IsKind(SyntaxKind.OpenBracketToken) || previous.IsKind(SyntaxKind.DotToken))
         {
             return string.Empty;
         }

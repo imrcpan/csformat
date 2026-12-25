@@ -71,6 +71,17 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_ControlsSpacesWithinParentheses()
+    {
+        const string source = "class C{void M(){Call(value);}}";
+        FormatResult compact = CSharpFormatter.Format(source);
+        FormatResult spaced = CSharpFormatter.Format(source, new FormatOptions { SpacesWithinParentheses = true });
+
+        Assert.Contains("Call(value)", compact.Text);
+        Assert.Contains("Call( value )", spaced.Text);
+    }
+
+    [Fact]
     public void Format_ControlsSpacingAfterCasts()
     {
         const string source = "class C{void M(){var value=(int)input;}}";
@@ -231,7 +242,7 @@ public sealed class CSharpFormatterTests
                 "lineEnding": "preserve",
                 "lineWidth": 72,
                 "finalNewline": false,
-                "spacing": { "spaceAfterComma": false, "spaceAfterCast": false },
+                "spacing": { "spaceAfterComma": false, "spaceAfterCast": false, "spacesWithinParentheses": true },
                 "braces": { "types": "nextLine", "methods": "sameLine" },
                 "wrapping": {
                   "arguments": "wrapWhenNeeded",
@@ -258,6 +269,7 @@ public sealed class CSharpFormatterTests
         Assert.False(result.Options.FinalNewline);
         Assert.False(result.Options.SpaceAfterComma);
         Assert.False(result.Options.SpaceAfterCast);
+        Assert.True(result.Options.SpacesWithinParentheses);
         Assert.Equal(BracePlacement.NextLine, result.Options.Braces.Types);
         Assert.Equal(BracePlacement.SameLine, result.Options.Braces.Methods);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Arguments);

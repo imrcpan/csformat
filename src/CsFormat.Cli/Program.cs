@@ -3,11 +3,12 @@ using CsFormat.Core.Format;
 
 var configCache = new Dictionary<string, FormatConfigResult>(StringComparer.Ordinal);
 bool checkOnly = args.Contains("--check", StringComparer.Ordinal);
-string[] paths = args.Where(argument => argument != "--check").ToArray();
+bool diffOnly = args.Contains("--diff", StringComparer.Ordinal);
+string[] paths = args.Where(argument => argument != "--check" && argument != "--diff").ToArray();
 
 if (paths.Length == 0)
 {
-    Console.Error.WriteLine("Usage: csformat [--check] <file.cs> [...]");
+    Console.Error.WriteLine("Usage: csformat [--check] [--diff] <file.cs|directory> [...]");
     return 2;
 }
 
@@ -74,14 +75,22 @@ foreach (string path in inputPaths)
 
         if (result.HasChanges)
         {
-            if (checkOnly)
+            if (diffOnly)
             {
-                Console.WriteLine(path);
-                changedFiles++;
+                WriteDiff(path, source, result.Text);
             }
-            else
+            else if (!checkOnly)
             {
                 File.WriteAllText(path, result.Text);
+            }
+
+            if (checkOnly)
+            {
+                changedFiles++;
+                if (!diffOnly)
+                {
+                    Console.WriteLine(path);
+                }
             }
         }
     }
@@ -93,6 +102,83 @@ foreach (string path in inputPaths)
 }
 
 return failures > 0 ? 1 : checkOnly && changedFiles > 0 ? 2 : 0;
+
+static void WriteDiff(string path, string original, string formatted)
+{
+    string[] oldLines = SplitLines(original);
+    string[] newLines = SplitLines(formatted);
+    var diff = new List<string>
+    {
+        $"--- a/{path}",
+        $"+++ b/{path}",
+        $"@@ -{GetRange(1, oldLines.Length)} +{GetRange(1, newLines.Length)} @@"
+    };
+
+    foreach (string line in oldLines)
+    {
+        diff.Add($"-{line}");
+    }
+
+    if (oldLines.Length > 0 && !HasFinalNewline(original))
+    {
+        diff.Add("\\ No newline at end of file");
+    }
+
+    foreach (string line in newLines)
+    {
+        diff.Add($"+{line}");
+    }
+
+    if (newLines.Length > 0 && !HasFinalNewline(formatted))
+    {
+        diff.Add("\\ No newline at end of file");
+    }
+
+    Console.WriteLine(string.Join(Environment.NewLine, diff));
+}
+
+static string[] SplitLines(string text)
+{
+    if (text.Length == 0)
+    {
+        return [];
+    }
+
+    var lines = new List<string>();
+    int lineStart = 0;
+    for (int index = 0; index < text.Length; index++)
+    {
+        if (text[index] != '\r' && text[index] != '\n')
+        {
+            continue;
+        }
+
+        lines.Add(text[lineStart..index]);
+        if (text[index] == '\r' && index + 1 < text.Length && text[index + 1] == '\n')
+        {
+            index++;
+        }
+
+        lineStart = index + 1;
+    }
+
+    if (lineStart < text.Length)
+    {
+        lines.Add(text[lineStart..]);
+    }
+
+    return lines.ToArray();
+}
+
+static bool HasFinalNewline(string text)
+{
+    return text.Length > 0 && (text[^1] == '\r' || text[^1] == '\n');
+}
+
+static string GetRange(int start, int count)
+{
+    return count == 0 ? $"{start - 1},0" : $"{start},{count}";
+}
 
 static string? FindConfigPath(string sourcePath)
 {

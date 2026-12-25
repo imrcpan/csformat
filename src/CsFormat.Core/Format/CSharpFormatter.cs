@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace CsFormat.Core.Format;
 
@@ -11,6 +12,12 @@ public sealed record FormatOptions
     public bool UseTabs { get; init; }
 
     public string NewLine { get; init; } = "\n";
+
+    public bool SpaceAfterComma { get; init; } = true;
+
+    public bool SpaceAroundOperators { get; init; } = true;
+
+    public bool SpaceAfterControlKeyword { get; init; } = true;
 }
 
 public sealed record FormatResult(string Text, bool HasChanges);
@@ -30,80 +37,197 @@ public static class CSharpFormatter
         var parseOptions = CSharpParseOptions.Default
             .WithLanguageVersion(LanguageVersion.Latest);
         var tree = CSharpSyntaxTree.ParseText(source, parseOptions);
-        var root = tree.GetRoot();
+        var tokens = tree.GetRoot().DescendantTokens(descendIntoTrivia: false).ToArray();
         var output = new StringBuilder(source.Length);
+        int previousEnd = 0;
         int depth = 0;
-        bool lineStart = true;
+        SyntaxToken previous = default;
 
-        foreach (var token in root.DescendantTokens(descendIntoTrivia: false))
+        foreach (SyntaxToken token in tokens)
         {
+            int gapLength = token.SpanStart - previousEnd;
+            if (gapLength >= 0)
+            {
+                string gap = source.Substring(previousEnd, gapLength);
+                int tokenDepth = token.IsKind(SyntaxKind.CloseBraceToken)
+                    ? Math.Max(0, depth - 1)
+                    : depth;
+                AppendGap(output, gap, previous, token, tokenDepth, indentation, formatOptions);
+            }
+
+            if (token.IsKind(SyntaxKind.EndOfFileToken))
+            {
+                break;
+            }
+
             if (token.IsKind(SyntaxKind.CloseBraceToken))
             {
                 depth = Math.Max(0, depth - 1);
             }
 
-            bool isEndOfFile = token.IsKind(SyntaxKind.EndOfFileToken);
-            AppendTrivia(output, token.LeadingTrivia, formatOptions.NewLine, indentation, depth, isEndOfFile, ref lineStart);
-
-            if (!isEndOfFile)
-            {
-                if (lineStart)
-                {
-                    AppendIndent(output, indentation, depth);
-                }
-
-                output.Append(token.Text);
-                lineStart = false;
-            }
+            output.Append(token.Text);
 
             if (token.IsKind(SyntaxKind.OpenBraceToken))
             {
                 depth++;
             }
 
-            AppendTrivia(output, token.TrailingTrivia, formatOptions.NewLine, indentation, depth, isEndOfFile, ref lineStart);
+            previousEnd = token.Span.End;
+            previous = token;
         }
 
         string formatted = output.ToString();
         return new FormatResult(formatted, formatted != source);
     }
 
-    private static void AppendTrivia(
+    private static void AppendGap(
         StringBuilder output,
-        SyntaxTriviaList triviaList,
-        string newLine,
-        string indentation,
+        string gap,
+        SyntaxToken previous,
+        SyntaxToken next,
         int depth,
-        bool isEndOfFile,
-        ref bool lineStart)
+        string indentation,
+        FormatOptions options)
     {
-        foreach (var trivia in triviaList)
+        if (!IsWhitespace(gap))
         {
-            if (trivia.IsKind(SyntaxKind.EndOfLineTrivia))
+            output.Append(gap);
+            return;
+        }
+
+        if (gap.IndexOfAny(['\r', '\n']) < 0)
+        {
+            string? spacing = SpacingBetween(previous, next, options);
+            output.Append(spacing ?? gap);
+            return;
+        }
+
+        bool lineStart = false;
+        for (int index = 0; index < gap.Length; index++)
+        {
+            char character = gap[index];
+            if (character == '\r' || character == '\n')
             {
-                output.Append(newLine);
+                if (character == '\r' && index + 1 < gap.Length && gap[index + 1] == '\n')
+                {
+                    index++;
+                }
+
+                output.Append(options.NewLine);
                 lineStart = true;
                 continue;
             }
 
-            if (trivia.IsKind(SyntaxKind.WhitespaceTrivia))
+            if (!lineStart)
             {
-                if (!lineStart)
-                {
-                    output.Append(trivia.ToFullString());
-                }
-
-                continue;
+                output.Append(character);
             }
-
-            if (lineStart && !isEndOfFile)
-            {
-                AppendIndent(output, indentation, depth);
-                lineStart = false;
-            }
-
-            output.Append(trivia.ToFullString());
         }
+
+        if (lineStart)
+        {
+            AppendIndent(output, indentation, depth);
+        }
+    }
+
+    private static string? SpacingBetween(SyntaxToken previous, SyntaxToken next, FormatOptions options)
+    {
+        if (previous.RawKind == 0)
+        {
+            return string.Empty;
+        }
+
+        if (next.IsKind(SyntaxKind.EndOfFileToken))
+        {
+            return null;
+        }
+
+        if (next.IsKind(SyntaxKind.CommaToken)
+            || next.IsKind(SyntaxKind.SemicolonToken)
+            || next.IsKind(SyntaxKind.CloseParenToken)
+            || next.IsKind(SyntaxKind.CloseBracketToken)
+            || next.IsKind(SyntaxKind.DotToken))
+        {
+            return string.Empty;
+        }
+
+        if (previous.IsKind(SyntaxKind.OpenParenToken)
+            || previous.IsKind(SyntaxKind.OpenBracketToken)
+            || previous.IsKind(SyntaxKind.DotToken))
+        {
+            return string.Empty;
+        }
+
+        if (previous.IsKind(SyntaxKind.CommaToken))
+        {
+            return options.SpaceAfterComma ? " " : string.Empty;
+        }
+
+        if (options.SpaceAfterControlKeyword
+            && IsControlKeyword(previous)
+            && next.IsKind(SyntaxKind.OpenParenToken))
+        {
+            return " ";
+        }
+
+        if (options.SpaceAroundOperators && (IsOperator(previous) || IsOperator(next)))
+        {
+            return " ";
+        }
+
+        return null;
+    }
+
+    private static bool IsControlKeyword(SyntaxToken token)
+    {
+        return token.IsKind(SyntaxKind.IfKeyword)
+            || token.IsKind(SyntaxKind.ForKeyword)
+            || token.IsKind(SyntaxKind.ForEachKeyword)
+            || token.IsKind(SyntaxKind.WhileKeyword)
+            || token.IsKind(SyntaxKind.SwitchKeyword)
+            || token.IsKind(SyntaxKind.CatchKeyword)
+            || token.IsKind(SyntaxKind.UsingKeyword)
+            || token.IsKind(SyntaxKind.LockKeyword)
+            || token.IsKind(SyntaxKind.FixedKeyword);
+    }
+
+    private static bool IsOperator(SyntaxToken token)
+    {
+        SyntaxNode? parent = token.Parent;
+        if (parent is BinaryExpressionSyntax binary && binary.OperatorToken == token)
+        {
+            return true;
+        }
+
+        if (parent is AssignmentExpressionSyntax assignment && assignment.OperatorToken == token)
+        {
+            return true;
+        }
+
+        if (parent is EqualsValueClauseSyntax equalsValue && equalsValue.EqualsToken == token)
+        {
+            return true;
+        }
+
+        if (parent is LambdaExpressionSyntax lambda && lambda.ArrowToken == token)
+        {
+            return true;
+        }
+
+        return parent is ArrowExpressionClauseSyntax arrow && arrow.ArrowToken == token;
+    }
+
+    private static bool IsWhitespace(string text)
+    {
+        foreach (char character in text)
+        {
+            if (character != ' ' && character != '\t' && character != '\r' && character != '\n')
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static void AppendIndent(StringBuilder output, string indentation, int depth)

@@ -216,6 +216,15 @@ public static class EditorConfigParser
                     && path[pathIndex] != '/'
                     && Match(patternIndex + 1, pathIndex + 1);
             }
+            else if (pattern[patternIndex] == '['
+                && TryMatchCharacterClass(pattern, patternIndex, path, pathIndex, out int nextPattern))
+            {
+                result = pathIndex < path.Length
+                    && path[pathIndex] != '/'
+                    && nextPattern > patternIndex
+                    && IsCharacterClassMatch(pattern, patternIndex, nextPattern, path[pathIndex])
+                    && Match(nextPattern + 1, pathIndex + 1);
+            }
             else
             {
                 result = pathIndex < path.Length
@@ -226,5 +235,42 @@ public static class EditorConfigParser
             memo[key] = result;
             return result;
         }
+    }
+
+    private static bool TryMatchCharacterClass(
+        string pattern,
+        int patternIndex,
+        string path,
+        int pathIndex,
+        out int nextPattern)
+    {
+        nextPattern = pattern.IndexOf(']', patternIndex + 1);
+        return nextPattern > patternIndex + 1 && pathIndex < path.Length;
+    }
+
+    private static bool IsCharacterClassMatch(string pattern, int patternIndex, int nextPattern, char value)
+    {
+        int contentStart = patternIndex + 1;
+        bool negated = pattern[contentStart] == '!' || pattern[contentStart] == '^';
+        if (negated)
+        {
+            contentStart++;
+        }
+
+        bool matched = false;
+        for (int index = contentStart; index < nextPattern; index++)
+        {
+            if (index + 2 < nextPattern && pattern[index + 1] == '-')
+            {
+                matched |= value >= pattern[index] && value <= pattern[index + 2];
+                index += 2;
+            }
+            else
+            {
+                matched |= value == pattern[index];
+            }
+        }
+
+        return negated ? !matched : matched;
     }
 }

@@ -80,14 +80,20 @@ public sealed class CSharpFormatterTests
         try
         {
             File.WriteAllText(Path.Combine(tempRoot, ".editorconfig"), "[*.cs]\nindent_size = 8\n");
-            File.WriteAllText(Path.Combine(root, ".editorconfig"), "root = true\n[*.cs]\nindent_style = space\nindent_size = 2\ninsert_final_newline = true\n");
+            File.WriteAllText(
+                Path.Combine(root, ".editorconfig"),
+                "root = true\n[*.cs]\nindent_style = space\nindent_size = 2\ninsert_final_newline = true\n[File[0-9].cs]\nindent_size = 3\n[File[!0-9].cs]\nindent_size = 4\n");
             File.WriteAllText(Path.Combine(nested, ".editorconfig"), "[*.cs]\nindent_size = 6\n");
 
             FormatOptions rootOptions = EditorConfigParser.Parse(Path.Combine(root, "Root.cs"));
             FormatOptions nestedOptions = EditorConfigParser.Parse(Path.Combine(nested, "Child.cs"));
+            FormatOptions rangeOptions = EditorConfigParser.Parse(Path.Combine(root, "File7.cs"));
+            FormatOptions negatedOptions = EditorConfigParser.Parse(Path.Combine(root, "Filex.cs"));
 
             Assert.Equal(2, rootOptions.IndentSize);
             Assert.Equal(6, nestedOptions.IndentSize);
+            Assert.Equal(3, rangeOptions.IndentSize);
+            Assert.Equal(4, negatedOptions.IndentSize);
             Assert.True(nestedOptions.FinalNewline);
         }
         finally

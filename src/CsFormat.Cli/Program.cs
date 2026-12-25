@@ -10,6 +10,7 @@ bool includeGenerated = false;
 bool strictConfig = false;
 bool quiet = false;
 int workerCount = 1;
+int? lineWidthOverride = null;
 var includePatterns = new List<string>();
 var excludePatterns = new List<string>();
 var paths = new List<string>();
@@ -53,6 +54,19 @@ for (int index = 0; index < args.Length; index++)
 
         index++;
     }
+    else if (argument == "--line-width")
+    {
+        if (index + 1 >= args.Length
+            || !int.TryParse(args[index + 1], out int lineWidth)
+            || lineWidth < 0)
+        {
+            Console.Error.WriteLine("--line-width requires a non-negative column count.");
+            return 2;
+        }
+
+        lineWidthOverride = lineWidth;
+        index++;
+    }
     else if (argument == "--include" || argument == "--exclude")
     {
         if (index + 1 >= args.Length
@@ -81,7 +95,10 @@ if (stdinMode)
     }
 
     string source = Console.In.ReadToEnd();
-    FormatResult result = CSharpFormatter.Format(source);
+    FormatOptions stdinOptions = lineWidthOverride.HasValue
+        ? new FormatOptions { LineWidth = lineWidthOverride.Value }
+        : new FormatOptions();
+    FormatResult result = CSharpFormatter.Format(source, stdinOptions);
     if (result.HasSyntaxErrors)
     {
         Console.Error.WriteLine("stdin: C# syntax errors; input was not formatted.");
@@ -105,7 +122,7 @@ if (stdinMode)
 
 if (paths.Count == 0)
 {
-    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--quiet] [--jobs <count>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
+    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--quiet] [--jobs <count>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
     return 2;
 }
 
@@ -170,6 +187,11 @@ Parallel.For(
                 }
 
                 options = config.Options;
+            }
+
+            if (lineWidthOverride.HasValue)
+            {
+                options = (options ?? new FormatOptions()) with { LineWidth = lineWidthOverride.Value };
             }
 
             string source = File.ReadAllText(path);

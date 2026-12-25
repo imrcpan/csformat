@@ -2,16 +2,19 @@ using CsFormat.Core.Config.Parse;
 using CsFormat.Core.Format;
 
 var configCache = new Dictionary<string, FormatConfigResult>(StringComparer.Ordinal);
+bool checkOnly = args.Contains("--check", StringComparer.Ordinal);
+string[] paths = args.Where(argument => argument != "--check").ToArray();
 
-if (args.Length == 0)
+if (paths.Length == 0)
 {
-    Console.Error.WriteLine("Usage: csformat <file.cs> [...]");
+    Console.Error.WriteLine("Usage: csformat [--check] <file.cs> [...]");
     return 2;
 }
 
 int failures = 0;
+int changedFiles = 0;
 
-foreach (string path in args)
+foreach (string path in paths)
 {
     try
     {
@@ -47,7 +50,15 @@ foreach (string path in args)
 
         if (result.HasChanges)
         {
-            File.WriteAllText(path, result.Text);
+            if (checkOnly)
+            {
+                Console.WriteLine(path);
+                changedFiles++;
+            }
+            else
+            {
+                File.WriteAllText(path, result.Text);
+            }
         }
     }
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
@@ -57,7 +68,7 @@ foreach (string path in args)
     }
 }
 
-return failures == 0 ? 0 : 1;
+return failures > 0 ? 1 : checkOnly && changedFiles > 0 ? 2 : 0;
 
 static string? FindConfigPath(string sourcePath)
 {

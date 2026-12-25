@@ -11,14 +11,15 @@ public sealed record FormatConfigResult(
     FormatOptions? Options,
     string? Error,
     FormatFilePatterns? Files = null,
-    IReadOnlyList<FormatOverride>? Overrides = null)
+    IReadOnlyList<FormatOverride>? Overrides = null,
+    IReadOnlyList<string>? Warnings = null)
 {
     public bool IsValid => Options != null;
 }
 
 public static class FormatConfigParser
 {
-    public static FormatConfigResult Parse(string text)
+    public static FormatConfigResult Parse(string text, bool strict = false)
     {
         ArgumentNullException.ThrowIfNull(text);
 
@@ -41,6 +42,7 @@ public static class FormatConfigParser
 
         using (document)
         {
+            var warnings = new List<string>();
             JsonElement root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
@@ -55,7 +57,7 @@ public static class FormatConfigParser
                 return Invalid("The configuration must specify version 1.");
             }
 
-            string? rootError = CheckProperties(root, "$schema", "version", "baseStyle", "files", "format", "overrides");
+            string? rootError = CheckProperties(root, strict, warnings, "$schema", "version", "baseStyle", "files", "format", "overrides");
             if (rootError != null)
             {
                 return Invalid(rootError);
@@ -75,7 +77,7 @@ public static class FormatConfigParser
                     return Invalid("The files setting must be an object.");
                 }
 
-                string? filesError = CheckProperties(filesElement, "include", "exclude");
+                string? filesError = CheckProperties(filesElement, strict, warnings, "include", "exclude");
                 if (filesError != null)
                 {
                     return Invalid(filesError);
@@ -108,7 +110,7 @@ public static class FormatConfigParser
                         return Invalid($"overrides[{overrideIndex}] must be an object.");
                     }
 
-                    string? overrideError = CheckProperties(overrideElement, "include", "format");
+                    string? overrideError = CheckProperties(overrideElement, strict, warnings, "include", "format");
                     if (overrideError != null)
                     {
                         return Invalid(overrideError);
@@ -136,7 +138,7 @@ public static class FormatConfigParser
                         return Invalid($"overrides[{overrideIndex}].format must be an object.");
                     }
 
-                    string? overrideFormatError = CheckProperties(overrideFormat, "enabled");
+                    string? overrideFormatError = CheckProperties(overrideFormat, strict, warnings, "enabled");
                     if (overrideFormatError != null)
                     {
                         return Invalid(overrideFormatError);
@@ -156,7 +158,7 @@ public static class FormatConfigParser
             FormatOptions options = new();
             if (!root.TryGetProperty("format", out JsonElement format))
             {
-                return new FormatConfigResult(options, null, files, overrides);
+                return new FormatConfigResult(options, null, files, overrides, warnings);
             }
 
             if (format.ValueKind != JsonValueKind.Object)
@@ -164,7 +166,7 @@ public static class FormatConfigParser
                 return Invalid("The format setting must be an object.");
             }
 
-            string? formatError = CheckProperties(format, "indentation", "lineEnding", "lineWidth", "blankLinesBetweenMembers", "finalNewline", "spacing", "braces", "wrapping", "blocks");
+            string? formatError = CheckProperties(format, strict, warnings, "indentation", "lineEnding", "lineWidth", "blankLinesBetweenMembers", "finalNewline", "spacing", "braces", "wrapping", "blocks");
             if (formatError != null)
             {
                 return Invalid(formatError);
@@ -177,7 +179,7 @@ public static class FormatConfigParser
                     return Invalid("The indentation setting must be an object.");
                 }
 
-                string? indentationError = CheckProperties(indentation, "style", "size");
+                string? indentationError = CheckProperties(indentation, strict, warnings, "style", "size");
                 if (indentationError != null)
                 {
                     return Invalid(indentationError);
@@ -279,6 +281,8 @@ public static class FormatConfigParser
 
                 string? spacingError = CheckProperties(
                     spacing,
+                    strict,
+                    warnings,
                     "spaceAfterComma",
                     "spaceAroundOperators",
                     "spaceAfterControlKeyword",
@@ -343,6 +347,8 @@ public static class FormatConfigParser
 
                 string? bracesError = CheckProperties(
                     bracesElement,
+                    strict,
+                    warnings,
                     "types",
                     "methods",
                     "accessors",
@@ -419,6 +425,8 @@ public static class FormatConfigParser
 
                 string? wrappingError = CheckProperties(
                     wrappingElement,
+                    strict,
+                    warnings,
                     "arguments",
                     "parameters",
                     "objectInitializer",
@@ -479,7 +487,7 @@ public static class FormatConfigParser
                     return Invalid("The blocks setting must be an object.");
                 }
 
-                string? blocksError = CheckProperties(blocks, "simpleBlocks", "simpleEmbeddedStatements");
+                string? blocksError = CheckProperties(blocks, strict, warnings, "simpleBlocks", "simpleEmbeddedStatements");
                 if (blocksError != null)
                 {
                     return Invalid(blocksError);
@@ -543,7 +551,7 @@ public static class FormatConfigParser
                 }
             }
 
-            return new FormatConfigResult(options, null, files, overrides);
+            return new FormatConfigResult(options, null, files, overrides, warnings);
         }
     }
 
@@ -680,7 +688,11 @@ public static class FormatConfigParser
         return true;
     }
 
-    private static string? CheckProperties(JsonElement element, params string[] supported)
+    private static string? CheckProperties(
+        JsonElement element,
+        bool strict,
+        List<string> warnings,
+        params string[] supported)
     {
         foreach (JsonProperty property in element.EnumerateObject())
         {
@@ -696,7 +708,12 @@ public static class FormatConfigParser
 
             if (!found)
             {
-                return $"Unsupported configuration setting '{property.Name}'.";
+                if (strict)
+                {
+                    return $"Unsupported configuration setting '{property.Name}'.";
+                }
+
+                warnings.Add($"Unknown configuration setting '{property.Name}'; ignored.");
             }
         }
 

@@ -7,6 +7,7 @@ bool checkOnly = false;
 bool diffOnly = false;
 bool stdinMode = false;
 bool includeGenerated = false;
+bool strictConfig = false;
 bool quiet = false;
 int workerCount = 1;
 var includePatterns = new List<string>();
@@ -31,6 +32,10 @@ for (int index = 0; index < args.Length; index++)
     else if (argument == "--include-generated")
     {
         includeGenerated = true;
+    }
+    else if (argument == "--strict-config")
+    {
+        strictConfig = true;
     }
     else if (argument == "--quiet")
     {
@@ -69,9 +74,9 @@ for (int index = 0; index < args.Length; index++)
 
 if (stdinMode)
 {
-    if (paths.Count > 0 || includePatterns.Count > 0 || excludePatterns.Count > 0)
+    if (paths.Count > 0 || includePatterns.Count > 0 || excludePatterns.Count > 0 || strictConfig)
     {
-        Console.Error.WriteLine("--stdin cannot be combined with paths or file filters.");
+        Console.Error.WriteLine("--stdin cannot be combined with paths, file filters, or config options.");
         return 2;
     }
 
@@ -100,7 +105,7 @@ if (stdinMode)
 
 if (paths.Count == 0)
 {
-    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--quiet] [--jobs <count>] [--include <glob>] [--exclude <glob>] [--include-generated] [--stdin | <file.cs|directory> [...]]");
+    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--quiet] [--jobs <count>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
     return 2;
 }
 
@@ -128,9 +133,11 @@ foreach (string path in paths)
     }
 }
 
+var reportedConfigWarnings = new HashSet<string>(StringComparer.Ordinal);
+var reportedConfigErrors = new HashSet<string>(StringComparer.Ordinal);
 inputPaths = inputPaths
     .Distinct(StringComparer.Ordinal)
-    .Where(path => MatchesConfiguredFiles(path, configCache))
+    .Where(path => MatchesConfiguredFiles(path, configCache, strictConfig, reportedConfigWarnings, reportedConfigErrors))
     .Order(StringComparer.Ordinal)
     .ToList();
 var outputTexts = new string?[inputPaths.Count];
@@ -154,10 +161,9 @@ Parallel.For(
                 string fullConfigPath = Path.GetFullPath(configPath);
                 FormatConfigResult config = configCache.GetOrAdd(
                     fullConfigPath,
-                    key => FormatConfigParser.Parse(File.ReadAllText(key)));
+                    key => FormatConfigParser.Parse(File.ReadAllText(key), strictConfig));
                 if (!config.IsValid)
                 {
-                    diagnostics[index] = $"{fullConfigPath}: {config.Error}";
                     failed[index] = true;
                     return;
                 }
@@ -447,7 +453,10 @@ static string GetRange(int start, int count)
 
 static bool MatchesConfiguredFiles(
     string sourcePath,
-    ConcurrentDictionary<string, FormatConfigResult> configCache)
+    ConcurrentDictionary<string, FormatConfigResult> configCache,
+    bool strictConfig,
+    HashSet<string> reportedWarnings,
+    HashSet<string> reportedErrors)
 {
     string? configPath = FindConfigPath(sourcePath);
     if (configPath == null)
@@ -461,14 +470,36 @@ static bool MatchesConfiguredFiles(
     {
         config = configCache.GetOrAdd(
             fullConfigPath,
-            key => FormatConfigParser.Parse(File.ReadAllText(key)));
+            key => FormatConfigParser.Parse(File.ReadAllText(key), strictConfig));
+        if (!strictConfig && config.Warnings != null)
+        {
+            foreach (string warning in config.Warnings)
+            {
+                string diagnostic = $"{fullConfigPath}: warning: {warning}";
+                if (reportedWarnings.Add(diagnostic))
+                {
+                    Console.Error.WriteLine(diagnostic);
+                }
+            }
+        }
     }
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
     {
         return true;
     }
 
-    if (!config.IsValid || config.Files == null && config.Overrides == null)
+    if (!config.IsValid)
+    {
+        string diagnostic = $"{fullConfigPath}: {config.Error}";
+        if (reportedErrors.Add(diagnostic))
+        {
+            Console.Error.WriteLine(diagnostic);
+        }
+
+        return true;
+    }
+
+    if (config.Files == null && config.Overrides == null)
     {
         return true;
     }

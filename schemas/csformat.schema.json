@@ -4,7 +4,6 @@
   "title": "CsFormat configuration",
   "description": "Version 1 project configuration for CsFormat.",
   "type": "object",
-  "additionalProperties": false,
   "required": ["version"],
   "properties": {
     "$schema": {
@@ -42,7 +41,6 @@
     },
     "filePatterns": {
       "type": "object",
-      "additionalProperties": false,
       "properties": {
         "include": {
           "$ref": "#/$defs/patterns"
@@ -54,7 +52,6 @@
     },
     "formatOverride": {
       "type": "object",
-      "additionalProperties": false,
       "required": ["include", "format"],
       "properties": {
         "include": {
@@ -63,7 +60,6 @@
         },
         "format": {
           "type": "object",
-          "additionalProperties": false,
           "required": ["enabled"],
           "properties": {
             "enabled": {
@@ -75,11 +71,9 @@
     },
     "formatOptions": {
       "type": "object",
-      "additionalProperties": false,
       "properties": {
         "indentation": {
           "type": "object",
-          "additionalProperties": false,
           "properties": {
             "style": {
               "enum": ["space", "tab"]
@@ -106,7 +100,6 @@
         },
         "spacing": {
           "type": "object",
-          "additionalProperties": false,
           "properties": {
             "spaceAfterComma": { "type": "boolean" },
             "spaceAroundOperators": { "type": "boolean" },
@@ -122,7 +115,6 @@
         },
         "braces": {
           "type": "object",
-          "additionalProperties": false,
           "properties": {
             "types": { "$ref": "#/$defs/bracePlacement" },
             "methods": { "$ref": "#/$defs/bracePlacement" },
@@ -139,7 +131,6 @@
         },
         "wrapping": {
           "type": "object",
-          "additionalProperties": false,
           "properties": {
             "arguments": { "$ref": "#/$defs/listWrapStyle" },
             "parameters": { "$ref": "#/$defs/listWrapStyle" },
@@ -154,7 +145,6 @@
         },
         "blocks": {
           "type": "object",
-          "additionalProperties": false,
           "properties": {
             "simpleBlocks": {
               "enum": ["singleLine", "multiLine"]

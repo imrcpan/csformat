@@ -465,13 +465,16 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
-    public void Parse_RejectsUnsupportedSettings()
+    public void Parse_WarnsOnUnknownSettingsUnlessStrictModeIsEnabled()
     {
         const string text = "{ \"version\": 1, \"format\": { \"unknownRule\": true } }";
 
-        FormatConfigResult result = FormatConfigParser.Parse(text);
+        FormatConfigResult permissive = FormatConfigParser.Parse(text);
+        FormatConfigResult strict = FormatConfigParser.Parse(text, strict: true);
 
-        Assert.False(result.IsValid);
-        Assert.Contains("unknownRule", result.Error);
+        Assert.True(permissive.IsValid);
+        Assert.Contains(permissive.Warnings!, warning => warning.Contains("unknownRule", StringComparison.Ordinal));
+        Assert.False(strict.IsValid);
+        Assert.Contains("unknownRule", strict.Error);
     }
 }

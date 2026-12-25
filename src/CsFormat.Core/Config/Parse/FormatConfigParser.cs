@@ -70,7 +70,7 @@ public static class FormatConfigParser
                 return Invalid("The format setting must be an object.");
             }
 
-            string? formatError = CheckProperties(format, "indentation", "lineEnding", "finalNewline", "spacing", "braces", "wrapping");
+            string? formatError = CheckProperties(format, "indentation", "lineEnding", "lineWidth", "finalNewline", "spacing", "braces", "wrapping");
             if (formatError != null)
             {
                 return Invalid(formatError);
@@ -128,6 +128,18 @@ public static class FormatConfigParser
                 }
 
                 options = options with { FinalNewline = finalNewline.GetBoolean() };
+            }
+
+            if (format.TryGetProperty("lineWidth", out JsonElement lineWidth))
+            {
+                if (lineWidth.ValueKind != JsonValueKind.Number
+                    || !lineWidth.TryGetInt32(out int width)
+                    || width < 1)
+                {
+                    return Invalid("lineWidth must be a positive integer.");
+                }
+
+                options = options with { LineWidth = width };
             }
 
             if (format.TryGetProperty("lineEnding", out JsonElement lineEnding))
@@ -317,7 +329,13 @@ public static class FormatConfigParser
             return true;
         }
 
-        error = $"wrapping.{name} must be 'preserve' or 'onePerLine'.";
+        if (value == "wrapWhenNeeded")
+        {
+            style = ListWrapStyle.WrapWhenNeeded;
+            return true;
+        }
+
+        error = $"wrapping.{name} must be 'preserve', 'onePerLine', or 'wrapWhenNeeded'.";
         return false;
     }
 

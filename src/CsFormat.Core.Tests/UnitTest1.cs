@@ -53,6 +53,24 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_WrapsListsOnlyWhenLineWidthIsExceeded()
+    {
+        const string source = "class C{void M(){Call(alpha,beta,gamma);}}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 25,
+            Wrapping = new WrappingOptions { Arguments = ListWrapStyle.WrapWhenNeeded }
+        };
+        var wideOptions = narrowOptions with { LineWidth = 80 };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, wideOptions);
+
+        Assert.Contains("Call(\n", narrow.Text);
+        Assert.Contains("Call(alpha, beta, gamma)", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsInitializerElementsOnSeparateLines()
     {
         const string source = "class C{void M(){var value=new Item{A=1,B=2};}}";
@@ -112,11 +130,12 @@ public sealed class CSharpFormatterTests
               "format": {
                 "indentation": { "style": "tab", "size": 2 },
                 "lineEnding": "preserve",
+                "lineWidth": 72,
                 "finalNewline": false,
                 "spacing": { "spaceAfterComma": false },
                 "braces": { "types": "nextLine", "methods": "sameLine" },
                 "wrapping": {
-                  "arguments": "onePerLine",
+                  "arguments": "wrapWhenNeeded",
                   "parameters": "preserve",
                   "objectInitializer": "onePerLine",
                   "collectionInitializer": "preserve"
@@ -131,11 +150,12 @@ public sealed class CSharpFormatterTests
         Assert.True(result.Options!.UseTabs);
         Assert.Equal(2, result.Options.IndentSize);
         Assert.Null(result.Options.NewLine);
+        Assert.Equal(72, result.Options.LineWidth);
         Assert.False(result.Options.FinalNewline);
         Assert.False(result.Options.SpaceAfterComma);
         Assert.Equal(BracePlacement.NextLine, result.Options.Braces.Types);
         Assert.Equal(BracePlacement.SameLine, result.Options.Braces.Methods);
-        Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.Arguments);
+        Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Arguments);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.Parameters);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ObjectInitializer);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.CollectionInitializer);

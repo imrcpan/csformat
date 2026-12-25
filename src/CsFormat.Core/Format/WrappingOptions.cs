@@ -3,7 +3,8 @@ namespace CsFormat.Core.Format;
 public enum ListWrapStyle
 {
     Preserve,
-    OnePerLine
+    OnePerLine,
+    WrapWhenNeeded
 }
 
 public sealed record WrappingOptions

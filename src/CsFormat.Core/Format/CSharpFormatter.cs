@@ -13,6 +13,8 @@ public sealed record FormatOptions
 
     public string? NewLine { get; init; }
 
+    public int LineWidth { get; init; }
+
     public bool FinalNewline { get; init; } = true;
 
     public bool SpaceAfterComma { get; init; } = true;
@@ -63,7 +65,7 @@ public static class CSharpFormatter
                 int tokenDepth = token.IsKind(SyntaxKind.CloseBraceToken)
                     ? Math.Max(0, depth - 1)
                     : depth;
-                AppendGap(output, gap, previous, token, tokenDepth, indentation, formatOptions);
+                AppendGap(output, gap, previous, token, tokenDepth, indentation, formatOptions, source);
             }
 
             if (token.IsKind(SyntaxKind.EndOfFileToken))
@@ -103,7 +105,8 @@ public static class CSharpFormatter
         SyntaxToken next,
         int depth,
         string indentation,
-        FormatOptions options)
+        FormatOptions options,
+        string source)
     {
         if (!IsWhitespace(gap))
         {
@@ -112,21 +115,23 @@ public static class CSharpFormatter
         }
 
         if ((previous.IsKind(SyntaxKind.OpenParenToken) || previous.IsKind(SyntaxKind.OpenBraceToken))
-            && GetListWrapStyle(previous, options) == ListWrapStyle.OnePerLine)
+            && ShouldWrapList(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine));
             AppendIndent(output, indentation, depth + GetListIndentExtra(previous));
             return;
         }
 
-        if (previous.IsKind(SyntaxKind.CommaToken) && GetListWrapStyle(previous, options) == ListWrapStyle.OnePerLine)
+        if (previous.IsKind(SyntaxKind.CommaToken) && ShouldWrapList(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine));
             AppendIndent(output, indentation, depth + GetListIndentExtra(previous));
             return;
         }
 
-        if (next.IsKind(SyntaxKind.CloseParenToken) && GetListWrapStyle(next, options) == ListWrapStyle.OnePerLine)
+        if ((next.IsKind(SyntaxKind.CloseParenToken)
+                || next.IsKind(SyntaxKind.CloseBraceToken) && next.Parent is InitializerExpressionSyntax)
+            && ShouldWrapList(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine));
             AppendIndent(output, indentation, depth);
@@ -152,6 +157,7 @@ public static class CSharpFormatter
 
         if (previous.IsKind(SyntaxKind.OpenBraceToken)
             && IsBlockBrace(previous)
+            && !IsConditionalInitializer(previous, options)
             && !next.IsKind(SyntaxKind.CloseBraceToken))
         {
             output.Append(GetNewLine(gap, options.NewLine));
@@ -159,7 +165,9 @@ public static class CSharpFormatter
             return;
         }
 
-        if (next.IsKind(SyntaxKind.CloseBraceToken) && IsBlockBrace(next))
+        if (next.IsKind(SyntaxKind.CloseBraceToken)
+            && IsBlockBrace(next)
+            && !IsConditionalInitializer(next, options))
         {
             output.Append(GetNewLine(gap, options.NewLine));
             AppendIndent(output, indentation, depth);
@@ -246,6 +254,43 @@ public static class CSharpFormatter
         }
 
         return ListWrapStyle.Preserve;
+    }
+
+    private static bool IsConditionalInitializer(SyntaxToken token, FormatOptions options)
+    {
+        return token.Parent is InitializerExpressionSyntax
+            && GetListWrapStyle(token, options) == ListWrapStyle.WrapWhenNeeded;
+    }
+
+    private static bool ShouldWrapList(SyntaxToken token, string source, FormatOptions options)
+    {
+        ListWrapStyle style = GetListWrapStyle(token, options);
+        if (style == ListWrapStyle.OnePerLine)
+        {
+            return true;
+        }
+
+        if (style != ListWrapStyle.WrapWhenNeeded || options.LineWidth == 0 || token.Parent == null)
+        {
+            return false;
+        }
+
+        var span = token.Parent.Span;
+        for (int index = span.Start; index < span.End; index++)
+        {
+            if (source[index] == '\r' || source[index] == '\n')
+            {
+                return false;
+            }
+        }
+
+        int lineStart = span.Start;
+        while (lineStart > 0 && source[lineStart - 1] != '\r' && source[lineStart - 1] != '\n')
+        {
+            lineStart--;
+        }
+
+        return span.Start - lineStart + span.Length > options.LineWidth;
     }
 
     private static int GetListIndentExtra(SyntaxToken token)
@@ -457,6 +502,11 @@ public static class CSharpFormatter
         if (options.IndentSize < 1)
         {
             throw new ArgumentOutOfRangeException(nameof(options), "Indent size must be positive.");
+        }
+
+        if (options.LineWidth < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), "Line width cannot be negative.");
         }
 
         if (options.NewLine != null && options.NewLine != "\n" && options.NewLine != "\r\n")

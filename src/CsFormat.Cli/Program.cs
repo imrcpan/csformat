@@ -14,6 +14,8 @@ int? lineWidthOverride = null;
 int? indentSizeOverride = null;
 bool? useTabsOverride = null;
 bool? finalNewlineOverride = null;
+bool lineEndingOverrideSet = false;
+string? lineEndingOverride = null;
 var includePatterns = new List<string>();
 var excludePatterns = new List<string>();
 var paths = new List<string>();
@@ -78,6 +80,24 @@ for (int index = 0; index < args.Length; index++)
         lineWidthOverride = lineWidth;
         index++;
     }
+    else if (argument == "--line-ending")
+    {
+        if (index + 1 >= args.Length
+            || args[index + 1] != "preserve" && args[index + 1] != "lf" && args[index + 1] != "crlf")
+        {
+            Console.Error.WriteLine("--line-ending requires 'preserve', 'lf', or 'crlf'.");
+            return 2;
+        }
+
+        lineEndingOverride = args[index + 1] switch
+        {
+            "lf" => "\n",
+            "crlf" => "\r\n",
+            _ => null
+        };
+        lineEndingOverrideSet = true;
+        index++;
+    }
     else if (argument == "--indent-size")
     {
         if (index + 1 >= args.Length
@@ -136,7 +156,9 @@ if (stdinMode)
         lineWidthOverride,
         indentSizeOverride,
         useTabsOverride,
-        finalNewlineOverride);
+        finalNewlineOverride,
+        lineEndingOverrideSet,
+        lineEndingOverride);
     FormatResult result = CSharpFormatter.Format(source, stdinOptions);
     if (result.HasSyntaxErrors)
     {
@@ -161,7 +183,7 @@ if (stdinMode)
 
 if (paths.Count == 0)
 {
-    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--quiet] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
+    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--quiet] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
     return 2;
 }
 
@@ -233,7 +255,9 @@ Parallel.For(
                 lineWidthOverride,
                 indentSizeOverride,
                 useTabsOverride,
-                finalNewlineOverride);
+                finalNewlineOverride,
+                lineEndingOverrideSet,
+                lineEndingOverride);
 
             string source = File.ReadAllText(path);
             FormatResult result = CSharpFormatter.Format(source, options);
@@ -299,14 +323,17 @@ static FormatOptions ApplyCommandLineOverrides(
     int? lineWidth,
     int? indentSize,
     bool? useTabs,
-    bool? finalNewline)
+    bool? finalNewline,
+    bool lineEndingOverrideSet,
+    string? lineEnding)
 {
     return options with
     {
         LineWidth = lineWidth ?? options.LineWidth,
         IndentSize = indentSize ?? options.IndentSize,
         UseTabs = useTabs ?? options.UseTabs,
-        FinalNewline = finalNewline ?? options.FinalNewline
+        FinalNewline = finalNewline ?? options.FinalNewline,
+        NewLine = lineEndingOverrideSet ? lineEnding : options.NewLine
     };
 }
 

@@ -69,6 +69,74 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_IndentsNestedWrappedArgumentsBySyntaxDepth()
+    {
+        const string source = "class C{void M(){Outer(Inner(alpha,beta),gamma);}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions { Arguments = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains(
+            "        Outer(\n            Inner(\n                alpha,\n                beta\n            ),\n            gamma\n        )",
+            result.Text);
+    }
+
+    [Fact]
+    public void Format_ReindentsPreservedNestedArgumentBreaksBySyntaxDepth()
+    {
+        const string source = "class C{void M(){Outer(\nInner(\nalpha,\nbeta\n),\ngamma\n);}}";
+
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.Contains(
+            "        Outer(\n            Inner(\n                alpha,\n                beta\n            ),\n            gamma\n        );",
+            result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsNestedBinaryContinuationsBySyntaxDepth()
+    {
+        const string source = "class C{void M(){Call(alpha+beta+gamma);}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions
+            {
+                Arguments = ListWrapStyle.OnePerLine,
+                BinaryExpressions = ListWrapStyle.OnePerLine
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("Call(\n            alpha\n                + beta\n                + gamma\n        )", result.Text);
+    }
+
+    [Fact]
+    public void Format_DoesNotIndentInlineLambdaBodyAsWrappedArgument()
+    {
+        const string source = "class C{void M(){Call(()=>{Do();});}}";
+
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.Contains("Call(() => {\n            Do();\n        });", result.Text);
+    }
+
+    [Fact]
+    public void Format_IndentsIndexerAndCollectionContinuationsBySyntaxDepth()
+    {
+        const string source = "class C{void M(){var item=matrix[\nrow,\ncolumn\n];int[] values=[\nalpha,\nbeta\n];}}";
+
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.Contains("matrix[\n            row,\n            column\n        ]", result.Text);
+        Assert.Contains("values = [\n            alpha,\n            beta\n        ]", result.Text);
+    }
+
+    [Fact]
     public void Format_WrapsListsOnlyWhenLineWidthIsExceeded()
     {
         const string source = "class C{void M(){Call(alpha,beta,gamma);}}";

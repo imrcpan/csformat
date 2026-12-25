@@ -171,14 +171,14 @@ public static class CSharpFormatter
                 output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             }
 
-            AppendIndent(output, indentation, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth);
             return;
         }
 
         if (ShouldWrapConditionalExpression(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendIndent(output, indentation, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
             return;
         }
 
@@ -187,28 +187,28 @@ public static class CSharpFormatter
             || ShouldWrapSwitchExpressionEnd(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendIndent(output, indentation, depth + (next.IsKind(SyntaxKind.CloseBraceToken) ? 0 : 1));
+            AppendContinuationIndent(output, indentation, next, source, options, depth + (next.IsKind(SyntaxKind.CloseBraceToken) ? 0 : 1));
             return;
         }
 
         if (ShouldWrapAssignment(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendIndent(output, indentation, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
             return;
         }
 
         if (ShouldWrapBinaryExpression(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendIndent(output, indentation, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
             return;
         }
 
         if (next.IsKind(SyntaxKind.DotToken) && ShouldWrapFluentChain(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendIndent(output, indentation, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
             return;
         }
 
@@ -218,14 +218,14 @@ public static class CSharpFormatter
             && ShouldWrapList(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendIndent(output, indentation, depth + GetListIndentExtra(previous));
+            AppendContinuationIndent(output, indentation, next, source, options, depth);
             return;
         }
 
         if (previous.IsKind(SyntaxKind.CommaToken) && ShouldWrapList(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendIndent(output, indentation, depth + GetListIndentExtra(previous));
+            AppendContinuationIndent(output, indentation, next, source, options, depth);
             return;
         }
 
@@ -235,7 +235,7 @@ public static class CSharpFormatter
             && ShouldWrapList(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendIndent(output, indentation, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth);
             return;
         }
 
@@ -249,7 +249,7 @@ public static class CSharpFormatter
             else
             {
                 output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-                AppendIndent(output, indentation, depth + 1);
+                AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
             }
 
             return;
@@ -265,7 +265,7 @@ public static class CSharpFormatter
         if (previous.IsKind(SyntaxKind.ColonToken) && previous.Parent is SwitchLabelSyntax)
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendIndent(output, indentation, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth);
             return;
         }
 
@@ -280,7 +280,7 @@ public static class CSharpFormatter
                 || previous.Parent is YieldStatementSyntax))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendIndent(output, indentation, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth);
             return;
         }
 
@@ -293,7 +293,7 @@ public static class CSharpFormatter
         if (previous.IsKind(SyntaxKind.CloseBraceToken) && IsStatementStart(next))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendIndent(output, indentation, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth);
             return;
         }
 
@@ -303,7 +303,7 @@ public static class CSharpFormatter
             && !next.IsKind(SyntaxKind.CloseBraceToken))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendIndent(output, indentation, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth);
             return;
         }
 
@@ -312,7 +312,7 @@ public static class CSharpFormatter
             && !IsConditionalInitializer(next, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendIndent(output, indentation, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth);
             return;
         }
 
@@ -328,7 +328,7 @@ public static class CSharpFormatter
             if (placement == BracePlacement.NextLine)
             {
                 output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-                AppendIndent(output, indentation, depth);
+                AppendContinuationIndent(output, indentation, next, source, options, depth);
                 return;
             }
         }
@@ -365,7 +365,7 @@ public static class CSharpFormatter
 
         if (lineStart)
         {
-            AppendIndent(output, indentation, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth);
         }
     }
 
@@ -605,9 +605,118 @@ public static class CSharpFormatter
         return column > lineWidth;
     }
 
-    private static int GetListIndentExtra(SyntaxToken token)
+    private static int GetContinuationIndentExtra(SyntaxToken token, string source, FormatOptions options)
     {
-        return token.Parent is InitializerExpressionSyntax ? 0 : 1;
+        int indentation = 0;
+        for (SyntaxNode? node = token.Parent; node != null; node = node.Parent)
+        {
+            if (node is ArgumentListSyntax argumentList
+                && IsContinuationList(argumentList.Arguments, argumentList.OpenParenToken, token, source, options))
+            {
+                indentation++;
+            }
+            else if (node is BracketedArgumentListSyntax bracketedArgumentList
+                && IsContinuationList(bracketedArgumentList.Arguments, bracketedArgumentList.OpenBracketToken, token, source, options))
+            {
+                indentation++;
+            }
+            else if (node is ParameterListSyntax parameterList
+                && IsContinuationList(parameterList.Parameters, parameterList.OpenParenToken, token, source, options))
+            {
+                indentation++;
+            }
+            else if (node is BracketedParameterListSyntax bracketedParameterList
+                && IsContinuationList(bracketedParameterList.Parameters, bracketedParameterList.OpenBracketToken, token, source, options))
+            {
+                indentation++;
+            }
+            else if (node is AttributeArgumentListSyntax attributeArgumentList
+                && IsContinuationList(attributeArgumentList.Arguments, attributeArgumentList.OpenParenToken, token, source, options))
+            {
+                indentation++;
+            }
+            else if (node is CollectionExpressionSyntax collectionExpression
+                && IsContinuationList(collectionExpression.Elements, collectionExpression.OpenBracketToken, token, source, options))
+            {
+                indentation++;
+            }
+            else if (node is TupleExpressionSyntax tupleExpression
+                && IsContinuationList(tupleExpression.Arguments, tupleExpression.OpenParenToken, token, source, options))
+            {
+                indentation++;
+            }
+            else if (node is TypeArgumentListSyntax typeArgumentList
+                && IsContinuationList(typeArgumentList.Arguments, typeArgumentList.LessThanToken, token, source, options))
+            {
+                indentation++;
+            }
+            else if (node is TypeParameterListSyntax typeParameterList
+                && IsContinuationList(typeParameterList.Parameters, typeParameterList.LessThanToken, token, source, options))
+            {
+                indentation++;
+            }
+            else if (node is ParenthesizedExpressionSyntax parenthesizedExpression
+                && parenthesizedExpression.Expression.Span.Contains(token.Span)
+                && HasLineBreak(source, parenthesizedExpression.OpenParenToken.Span.End, parenthesizedExpression.Expression.SpanStart))
+            {
+                indentation++;
+            }
+        }
+
+        return indentation;
+    }
+
+    private static bool IsContinuationList<TNode>(
+        SeparatedSyntaxList<TNode> nodes,
+        SyntaxToken openToken,
+        SyntaxToken token,
+        string source,
+        FormatOptions options)
+        where TNode : SyntaxNode
+    {
+        int itemStart = token.SpanStart;
+        bool belongsToList = false;
+        for (int index = 0; index < nodes.Count; index++)
+        {
+            if (nodes[index].Span.Contains(token.Span))
+            {
+                itemStart = nodes[index].SpanStart;
+                belongsToList = true;
+                break;
+            }
+
+            if (index < nodes.SeparatorCount && nodes.GetSeparator(index) == token)
+            {
+                belongsToList = true;
+                break;
+            }
+        }
+
+        if (!belongsToList)
+        {
+            return false;
+        }
+
+        if (GetListWrapStyle(openToken, options) != ListWrapStyle.Preserve
+            && ShouldWrapList(openToken, source, options))
+        {
+            return true;
+        }
+
+        return HasLineBreak(source, openToken.Span.End, itemStart);
+    }
+
+    private static bool HasLineBreak(string source, int start, int end)
+    {
+        for (int index = start; index < end; index++)
+        {
+            if (source[index] == '\r' || source[index] == '\n')
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsBranchKeyword(SyntaxToken token)
@@ -1173,6 +1282,17 @@ public static class CSharpFormatter
         }
 
         return true;
+    }
+
+    private static void AppendContinuationIndent(
+        StringBuilder output,
+        string indentation,
+        SyntaxToken token,
+        string source,
+        FormatOptions options,
+        int depth)
+    {
+        AppendIndent(output, indentation, depth + GetContinuationIndentExtra(token, source, options));
     }
 
     private static void AppendIndent(StringBuilder output, string indentation, int depth)

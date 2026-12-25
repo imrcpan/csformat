@@ -207,7 +207,9 @@ public static class CSharpFormatter
             return;
         }
 
-        if ((previous.IsKind(SyntaxKind.OpenParenToken) || previous.IsKind(SyntaxKind.OpenBraceToken))
+        if ((previous.IsKind(SyntaxKind.OpenParenToken)
+                || previous.IsKind(SyntaxKind.OpenBraceToken)
+                || previous.IsKind(SyntaxKind.OpenBracketToken) && previous.Parent is CollectionExpressionSyntax)
             && ShouldWrapList(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine));
@@ -223,7 +225,8 @@ public static class CSharpFormatter
         }
 
         if ((next.IsKind(SyntaxKind.CloseParenToken)
-                || next.IsKind(SyntaxKind.CloseBraceToken) && next.Parent is InitializerExpressionSyntax)
+                || next.IsKind(SyntaxKind.CloseBraceToken) && next.Parent is InitializerExpressionSyntax
+                || next.IsKind(SyntaxKind.CloseBracketToken) && next.Parent is CollectionExpressionSyntax)
             && ShouldWrapList(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine));
@@ -361,6 +364,11 @@ public static class CSharpFormatter
         if (parent is ParameterListSyntax)
         {
             return options.Wrapping.Parameters;
+        }
+
+        if (parent is CollectionExpressionSyntax)
+        {
+            return options.Wrapping.CollectionInitializer;
         }
 
         if (parent is InitializerExpressionSyntax initializer)

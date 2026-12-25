@@ -434,6 +434,20 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_WrapsCollectionExpressionElementsOnSeparateLines()
+    {
+        const string source = "class C{int[] M(){return [1,2,3];}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions { CollectionInitializer = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("return [\n            1,\n            2,\n            3\n        ];", result.Text);
+    }
+
+    [Fact]
     public void Format_LeavesInvalidSyntaxUnchanged()
     {
         const string source = "class C{void M( {";

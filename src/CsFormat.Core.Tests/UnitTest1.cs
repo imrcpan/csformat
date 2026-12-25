@@ -232,6 +232,17 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_IndentsSwitchSectionStatements()
+    {
+        const string source = "class C{void M(int value){switch(value){case 1:Call();break;default:break;}}}";
+
+        FormatResult result = CSharpFormatter.Format(source);
+        Assert.Contains(
+            "switch (value) {\n            case 1:\n                Call();\n                break;\n            default:\n                break;\n        }",
+            result.Text);
+    }
+
+    [Fact]
     public void Format_UsesIndependentLambdaBracePlacement()
     {
         const string source = "class C{void M(){Action run=()=>{return;};Action callback=delegate{return;};}}";

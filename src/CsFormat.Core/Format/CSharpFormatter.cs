@@ -88,6 +88,7 @@ public static class CSharpFormatter
                 int tokenDepth = token.IsKind(SyntaxKind.CloseBraceToken)
                     ? Math.Max(0, depth - 1)
                     : depth;
+                tokenDepth += GetSwitchSectionIndent(token);
                 AppendGap(output, gap, previous, token, tokenDepth, indentation, formatOptions, source, sourceNewLine);
             }
 
@@ -259,11 +260,22 @@ public static class CSharpFormatter
             return;
         }
 
+        if (previous.IsKind(SyntaxKind.ColonToken) && previous.Parent is SwitchLabelSyntax)
+        {
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
+            AppendIndent(output, indentation, depth);
+            return;
+        }
+
         if (previous.IsKind(SyntaxKind.SemicolonToken)
             && (previous.Parent is LocalDeclarationStatementSyntax
                 || previous.Parent is ExpressionStatementSyntax
                 || previous.Parent is ReturnStatementSyntax
-                || previous.Parent is ThrowStatementSyntax))
+                || previous.Parent is ThrowStatementSyntax
+                || previous.Parent is BreakStatementSyntax
+                || previous.Parent is ContinueStatementSyntax
+                || previous.Parent is GotoStatementSyntax
+                || previous.Parent is YieldStatementSyntax))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendIndent(output, indentation, depth);
@@ -718,6 +730,21 @@ public static class CSharpFormatter
             || parent is AccessorListSyntax
             || parent is SwitchStatementSyntax
             || parent is InitializerExpressionSyntax;
+    }
+
+    private static int GetSwitchSectionIndent(SyntaxToken token)
+    {
+        int indentation = 0;
+        for (SyntaxNode? node = token.Parent; node != null; node = node.Parent)
+        {
+            if (node is SwitchSectionSyntax section
+                && section.Statements.Any(statement => statement.Span.Contains(token.Span)))
+            {
+                indentation++;
+            }
+        }
+
+        return indentation;
     }
 
     private static BracePlacement GetBracePlacement(SyntaxToken token, BraceOptions options)

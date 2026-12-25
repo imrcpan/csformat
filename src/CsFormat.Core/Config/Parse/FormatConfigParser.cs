@@ -287,7 +287,8 @@ public static class FormatConfigParser
                     "spaceAroundBlockComments",
                     "spacesWithinParentheses",
                     "spacesWithinBrackets",
-                    "spacesWithinAttributes");
+                    "spacesWithinAttributes",
+                    "spacesWithinGenericDelimiters");
                 if (spacingError != null)
                 {
                     return Invalid(spacingError);
@@ -302,6 +303,7 @@ public static class FormatConfigParser
                 bool spacesWithinParentheses = options.SpacesWithinParentheses;
                 bool spacesWithinBrackets = options.SpacesWithinBrackets;
                 bool spacesWithinAttributes = options.SpacesWithinAttributes;
+                bool spacesWithinGenericDelimiters = options.SpacesWithinGenericDelimiters;
 
                 if (!ReadBoolean(spacing, "spaceAfterComma", ref spaceAfterComma, out string? error)
                     || !ReadBoolean(spacing, "spaceAroundOperators", ref spaceAroundOperators, out error)
@@ -311,7 +313,8 @@ public static class FormatConfigParser
                     || !ReadBoolean(spacing, "spaceAroundBlockComments", ref spaceAroundBlockComments, out error)
                     || !ReadBoolean(spacing, "spacesWithinParentheses", ref spacesWithinParentheses, out error)
                     || !ReadBoolean(spacing, "spacesWithinBrackets", ref spacesWithinBrackets, out error)
-                    || !ReadBoolean(spacing, "spacesWithinAttributes", ref spacesWithinAttributes, out error))
+                    || !ReadBoolean(spacing, "spacesWithinAttributes", ref spacesWithinAttributes, out error)
+                    || !ReadBoolean(spacing, "spacesWithinGenericDelimiters", ref spacesWithinGenericDelimiters, out error))
                 {
                     return Invalid(error!);
                 }
@@ -326,7 +329,8 @@ public static class FormatConfigParser
                     SpaceAroundBlockComments = spaceAroundBlockComments,
                     SpacesWithinParentheses = spacesWithinParentheses,
                     SpacesWithinBrackets = spacesWithinBrackets,
-                    SpacesWithinAttributes = spacesWithinAttributes
+                    SpacesWithinAttributes = spacesWithinAttributes,
+                    SpacesWithinGenericDelimiters = spacesWithinGenericDelimiters
                 };
             }
 

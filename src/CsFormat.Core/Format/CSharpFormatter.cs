@@ -33,6 +33,8 @@ public sealed record FormatOptions
 
     public bool SpacesWithinAttributes { get; init; }
 
+    public bool SpacesWithinGenericDelimiters { get; init; }
+
     public bool SpaceBeforeLineComment { get; init; } = true;
 
     public bool SpaceAroundBlockComments { get; init; } = true;
@@ -875,12 +877,35 @@ public static class CSharpFormatter
             return " ";
         }
 
+        if (next.IsKind(SyntaxKind.LessThanToken) && IsGenericDelimiter(next))
+        {
+            return string.Empty;
+        }
+
+        if (previous.IsKind(SyntaxKind.LessThanToken) && IsGenericDelimiter(previous))
+        {
+            return options.SpacesWithinGenericDelimiters ? " " : string.Empty;
+        }
+
+        if (next.IsKind(SyntaxKind.GreaterThanToken) && IsGenericDelimiter(next))
+        {
+            return options.SpacesWithinGenericDelimiters ? " " : string.Empty;
+        }
+
         if (options.SpaceAroundOperators && (IsOperator(previous) || IsOperator(next)))
         {
             return " ";
         }
 
         return null;
+    }
+
+    private static bool IsGenericDelimiter(SyntaxToken token)
+    {
+        return token.Parent is TypeArgumentListSyntax argumentList
+                && (argumentList.LessThanToken == token || argumentList.GreaterThanToken == token)
+            || token.Parent is TypeParameterListSyntax parameterList
+                && (parameterList.LessThanToken == token || parameterList.GreaterThanToken == token);
     }
 
     private static bool GetBracketSpacing(SyntaxToken token, FormatOptions options)

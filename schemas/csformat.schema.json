@@ -116,7 +116,8 @@
             "spaceAroundBlockComments": { "type": "boolean" },
             "spacesWithinParentheses": { "type": "boolean" },
             "spacesWithinBrackets": { "type": "boolean" },
-            "spacesWithinAttributes": { "type": "boolean" }
+            "spacesWithinAttributes": { "type": "boolean" },
+            "spacesWithinGenericDelimiters": { "type": "boolean" }
           }
         },
         "braces": {

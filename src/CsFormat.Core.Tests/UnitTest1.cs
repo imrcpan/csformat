@@ -71,6 +71,23 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_ConfiguresGenericDelimiterSpacingWithoutChangingComparisons()
+    {
+        const string source = "class C<T>{System.Collections.Generic.List<T> Values;bool M(int x,int y){return x<y;}}";
+        FormatResult compact = CSharpFormatter.Format(source);
+        FormatResult spaced = CSharpFormatter.Format(source, new FormatOptions
+        {
+            SpacesWithinGenericDelimiters = true
+        });
+
+        Assert.Contains("class C<T>", compact.Text);
+        Assert.Contains("List<T> Values", compact.Text);
+        Assert.Contains("class C< T >", spaced.Text);
+        Assert.Contains("List< T > Values", spaced.Text);
+        Assert.Contains("x < y", spaced.Text);
+    }
+
+    [Fact]
     public void Format_UsesConfiguredEmbeddedStatementPlacement()
     {
         const string source = "class C{void M(){if(true)return;}}";
@@ -388,7 +405,7 @@ public sealed class CSharpFormatterTests
                 "lineWidth": 72,
                 "blankLinesBetweenMembers": 1,
                 "finalNewline": false,
-                "spacing": { "spaceAfterComma": false, "spaceAfterCast": false, "spacesWithinParentheses": true, "spacesWithinBrackets": true, "spacesWithinAttributes": true, "spaceBeforeLineComment": false, "spaceAroundBlockComments": false },
+                "spacing": { "spaceAfterComma": false, "spaceAfterCast": false, "spacesWithinParentheses": true, "spacesWithinBrackets": true, "spacesWithinAttributes": true, "spacesWithinGenericDelimiters": true, "spaceBeforeLineComment": false, "spaceAroundBlockComments": false },
                 "braces": { "types": "nextLine", "methods": "sameLine", "lambdas": "nextLine", "anonymousMethods": "nextLine", "ifStatements": "nextLine", "loops": "sameLine", "switchStatements": "nextLine" },
                 "blocks": { "simpleBlocks": "singleLine", "simpleEmbeddedStatements": "nextLine" },
                 "wrapping": {
@@ -435,6 +452,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(BracePlacement.NextLine, result.Options.Braces.SwitchStatements);
         Assert.Equal(SimpleBlockStyle.SingleLine, result.Options.SimpleBlocks);
         Assert.Equal(SimpleEmbeddedStatementPlacement.NextLine, result.Options.SimpleEmbeddedStatements);
+        Assert.True(result.Options.SpacesWithinGenericDelimiters);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Arguments);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.Parameters);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ObjectInitializer);

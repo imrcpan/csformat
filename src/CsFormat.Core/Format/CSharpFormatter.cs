@@ -33,6 +33,8 @@ public sealed record FormatOptions
 
     public bool SpacesWithinAttributes { get; init; }
 
+    public bool SpaceBeforeLineComment { get; init; } = true;
+
     public BraceOptions Braces { get; init; } = new();
 
     public SimpleBlockStyle SimpleBlocks { get; init; } = SimpleBlockStyle.MultiLine;
@@ -136,6 +138,11 @@ public static class CSharpFormatter
         FormatOptions options,
         string source)
     {
+        if (TryAppendLineCommentGap(output, gap, previous, options))
+        {
+            return;
+        }
+
         if (!IsWhitespace(gap))
         {
             output.Append(gap);
@@ -867,6 +874,35 @@ public static class CSharpFormatter
         }
 
         return parent is ArrowExpressionClauseSyntax arrow && arrow.ArrowToken == token;
+    }
+
+    private static bool TryAppendLineCommentGap(
+        StringBuilder output,
+        string gap,
+        SyntaxToken previous,
+        FormatOptions options)
+    {
+        if (!options.SpaceBeforeLineComment || previous.RawKind == 0)
+        {
+            return false;
+        }
+
+        int commentStart = 0;
+        while (commentStart < gap.Length && (gap[commentStart] == ' ' || gap[commentStart] == '\t'))
+        {
+            commentStart++;
+        }
+
+        if (commentStart + 1 >= gap.Length
+            || gap[commentStart] != '/'
+            || gap[commentStart + 1] != '/')
+        {
+            return false;
+        }
+
+        output.Append(' ');
+        output.Append(gap.AsSpan(commentStart));
+        return true;
     }
 
     private static bool IsWhitespace(string text)

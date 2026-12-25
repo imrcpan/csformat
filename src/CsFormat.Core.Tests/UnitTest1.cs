@@ -71,6 +71,17 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_NormalizesSpaceBeforeLineComments()
+    {
+        const string source = "class C{void M(){Call();// note\nCall();}}";
+        FormatResult spaced = CSharpFormatter.Format(source);
+        FormatResult preserved = CSharpFormatter.Format(source, new FormatOptions { SpaceBeforeLineComment = false });
+
+        Assert.Contains("Call(); // note\n", spaced.Text);
+        Assert.Contains("Call();// note\n", preserved.Text);
+    }
+
+    [Fact]
     public void Format_UsesConfiguredSimpleBlockLayout()
     {
         const string source = "class C{void M(){if(true){return;}if(false){}}}";
@@ -335,7 +346,7 @@ public sealed class CSharpFormatterTests
                 "lineWidth": 72,
                 "blankLinesBetweenMembers": 1,
                 "finalNewline": false,
-                "spacing": { "spaceAfterComma": false, "spaceAfterCast": false, "spacesWithinParentheses": true, "spacesWithinBrackets": true, "spacesWithinAttributes": true },
+                "spacing": { "spaceAfterComma": false, "spaceAfterCast": false, "spacesWithinParentheses": true, "spacesWithinBrackets": true, "spacesWithinAttributes": true, "spaceBeforeLineComment": false },
                 "braces": { "types": "nextLine", "methods": "sameLine", "lambdas": "nextLine", "anonymousMethods": "nextLine", "ifStatements": "nextLine", "loops": "sameLine", "switchStatements": "nextLine" },
                 "blocks": { "simpleBlocks": "singleLine" },
                 "wrapping": {
@@ -367,6 +378,7 @@ public sealed class CSharpFormatterTests
         Assert.True(result.Options.SpacesWithinParentheses);
         Assert.True(result.Options.SpacesWithinBrackets);
         Assert.True(result.Options.SpacesWithinAttributes);
+        Assert.False(result.Options.SpaceBeforeLineComment);
         Assert.Equal(BracePlacement.NextLine, result.Options.Braces.Types);
         Assert.Equal(BracePlacement.SameLine, result.Options.Braces.Methods);
         Assert.Equal(BracePlacement.NextLine, result.Options.Braces.Lambdas);

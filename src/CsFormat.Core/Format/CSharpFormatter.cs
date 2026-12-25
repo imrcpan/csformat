@@ -114,6 +114,13 @@ public static class CSharpFormatter
             return;
         }
 
+        if (ShouldWrapBinaryExpression(next, source, options))
+        {
+            output.Append(GetNewLine(gap, options.NewLine));
+            AppendIndent(output, indentation, depth + 1);
+            return;
+        }
+
         if (next.IsKind(SyntaxKind.DotToken) && ShouldWrapFluentChain(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine));
@@ -280,6 +287,29 @@ public static class CSharpFormatter
         return style == ListWrapStyle.WrapWhenNeeded
             && token.Parent != null
             && ExceedsWidth(token.Parent, source, options.LineWidth);
+    }
+
+    private static bool ShouldWrapBinaryExpression(SyntaxToken token, string source, FormatOptions options)
+    {
+        SyntaxNode? parentNode = token.Parent;
+        if (options.Wrapping.BinaryExpressions != ListWrapStyle.WrapWhenNeeded || parentNode == null)
+        {
+            return false;
+        }
+
+        if (parentNode is BinaryExpressionSyntax expression && expression.OperatorToken == token)
+        {
+            SyntaxNode root = expression;
+            while (root.Parent is BinaryExpressionSyntax parent
+                && (parent.Left == root || parent.Right == root))
+            {
+                root = parent;
+            }
+
+            return ExceedsWidth(root, source, options.LineWidth);
+        }
+
+        return false;
     }
 
     private static bool ShouldWrapFluentChain(SyntaxToken token, string source, FormatOptions options)

@@ -71,6 +71,25 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_WrapsLongBinaryExpressionsByLineWidth()
+    {
+        const string source = "class C{void M(){var value=alpha+beta+gamma+delta;}}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 35,
+            Wrapping = new WrappingOptions { BinaryExpressions = ListWrapStyle.WrapWhenNeeded }
+        };
+        var wideOptions = narrowOptions with { LineWidth = 80 };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, wideOptions);
+
+        Assert.Contains("alpha\n", narrow.Text);
+        Assert.Contains("+ beta", narrow.Text);
+        Assert.Contains("alpha + beta + gamma + delta", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsLongFluentChainsByLineWidth()
     {
         const string source = "class C{void M(){service.Start().Then().Finish();}}";
@@ -158,7 +177,8 @@ public sealed class CSharpFormatterTests
                   "parameters": "preserve",
                   "objectInitializer": "onePerLine",
                   "collectionInitializer": "preserve",
-                  "fluentCalls": "wrapWhenNeeded"
+                  "fluentCalls": "wrapWhenNeeded",
+                  "binaryExpressions": "wrapWhenNeeded"
                 }
               }
             }
@@ -180,6 +200,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ObjectInitializer);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.CollectionInitializer);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.FluentCalls);
+        Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.BinaryExpressions);
     }
 
     [Fact]

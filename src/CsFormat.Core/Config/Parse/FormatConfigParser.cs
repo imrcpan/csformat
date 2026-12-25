@@ -265,7 +265,8 @@ public static class FormatConfigParser
                     "parameters",
                     "objectInitializer",
                     "collectionInitializer",
-                    "fluentCalls");
+                    "fluentCalls",
+                    "binaryExpressions");
                 if (wrappingError != null)
                 {
                     return Invalid(wrappingError);
@@ -276,11 +277,13 @@ public static class FormatConfigParser
                 ListWrapStyle objectInitializer = options.Wrapping.ObjectInitializer;
                 ListWrapStyle collectionInitializer = options.Wrapping.CollectionInitializer;
                 ListWrapStyle fluentCalls = options.Wrapping.FluentCalls;
+                ListWrapStyle binaryExpressions = options.Wrapping.BinaryExpressions;
                 if (!ReadListWrap(wrappingElement, "arguments", ref arguments, out string? error)
                     || !ReadListWrap(wrappingElement, "parameters", ref parameters, out error)
                     || !ReadListWrap(wrappingElement, "objectInitializer", ref objectInitializer, out error)
                     || !ReadListWrap(wrappingElement, "collectionInitializer", ref collectionInitializer, out error)
-                    || !ReadListWrap(wrappingElement, "fluentCalls", ref fluentCalls, out error))
+                    || !ReadListWrap(wrappingElement, "fluentCalls", ref fluentCalls, out error)
+                    || !ReadListWrap(wrappingElement, "binaryExpressions", ref binaryExpressions, out error))
                 {
                     return Invalid(error!);
                 }
@@ -293,7 +296,8 @@ public static class FormatConfigParser
                         Parameters = parameters,
                         ObjectInitializer = objectInitializer,
                         CollectionInitializer = collectionInitializer,
-                        FluentCalls = fluentCalls
+                        FluentCalls = fluentCalls,
+                        BinaryExpressions = binaryExpressions
                     }
                 };
             }

@@ -34,6 +34,18 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_LeavesInvalidSyntaxUnchanged()
+    {
+        const string source = "class C{void M( {";
+
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.True(result.HasSyntaxErrors);
+        Assert.False(result.HasChanges);
+        Assert.Equal(source, result.Text);
+    }
+
+    [Fact]
     public void Format_UsesConfiguredIndentationAndLineEnding()
     {
         const string source = "class C{\nvoid M(){\nint x=1;\n}\n}";

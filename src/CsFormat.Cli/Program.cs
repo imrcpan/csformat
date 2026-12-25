@@ -38,6 +38,12 @@ foreach (string path in args)
 
         string source = File.ReadAllText(path);
         FormatResult result = CSharpFormatter.Format(source, options);
+        if (result.HasSyntaxErrors)
+        {
+            Console.Error.WriteLine($"{path}: C# syntax errors; file was not changed.");
+            failures++;
+            continue;
+        }
 
         if (result.HasChanges)
         {

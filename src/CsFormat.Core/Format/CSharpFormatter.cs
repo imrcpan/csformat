@@ -22,7 +22,7 @@ public sealed record FormatOptions
     public BraceOptions Braces { get; init; } = new();
 }
 
-public sealed record FormatResult(string Text, bool HasChanges);
+public sealed record FormatResult(string Text, bool HasChanges, bool HasSyntaxErrors);
 
 public static class CSharpFormatter
 {
@@ -39,6 +39,11 @@ public static class CSharpFormatter
         var parseOptions = CSharpParseOptions.Default
             .WithLanguageVersion(LanguageVersion.Latest);
         var tree = CSharpSyntaxTree.ParseText(source, parseOptions);
+        if (tree.GetDiagnostics().Any(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error))
+        {
+            return new FormatResult(source, HasChanges: false, HasSyntaxErrors: true);
+        }
+
         var tokens = tree.GetRoot().DescendantTokens(descendIntoTrivia: false).ToArray();
         var output = new StringBuilder(source.Length);
         int previousEnd = 0;
@@ -79,7 +84,7 @@ public static class CSharpFormatter
         }
 
         string formatted = output.ToString();
-        return new FormatResult(formatted, formatted != source);
+        return new FormatResult(formatted, formatted != source, HasSyntaxErrors: false);
     }
 
     private static void AppendGap(

@@ -112,7 +112,8 @@
             "beforeElse": { "type": "boolean" },
             "beforeCatch": { "type": "boolean" },
             "beforeFinally": { "type": "boolean" },
-            "beforeWhile": { "type": "boolean" }
+            "beforeWhile": { "type": "boolean" },
+            "betweenQueryClauses": { "type": "boolean" }
           }
         },
         "spacing": {

@@ -23,6 +23,8 @@ public sealed record FormatOptions
 
     public bool? NewLineBeforeWhile { get; init; }
 
+    public bool? NewLineBetweenQueryClauses { get; init; }
+
     public int LineWidth { get; init; }
 
     public int BlankLinesBetweenMembers { get; init; }
@@ -247,10 +249,10 @@ public static class CSharpFormatter
             return;
         }
 
-        bool? branchNewLine = GetBranchNewLinePreference(next, options);
-        if (branchNewLine.HasValue)
+        bool? tokenNewLine = GetNewLinePreference(next, options);
+        if (tokenNewLine.HasValue)
         {
-            if (branchNewLine.Value)
+            if (tokenNewLine.Value)
             {
                 output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
                 AppendContinuationIndent(output, indentation, next, source, options, depth);
@@ -750,7 +752,7 @@ public static class CSharpFormatter
             || token.IsKind(SyntaxKind.FinallyKeyword);
     }
 
-    private static bool? GetBranchNewLinePreference(SyntaxToken token, FormatOptions options)
+    private static bool? GetNewLinePreference(SyntaxToken token, FormatOptions options)
     {
         return token.Kind() switch
         {
@@ -758,7 +760,24 @@ public static class CSharpFormatter
             SyntaxKind.CatchKeyword => options.NewLineBeforeCatch,
             SyntaxKind.FinallyKeyword => options.NewLineBeforeFinally,
             SyntaxKind.WhileKeyword when IsDoWhileKeyword(token) => options.NewLineBeforeWhile,
+            _ when IsQueryClauseStart(token) => options.NewLineBetweenQueryClauses,
             _ => null
+        };
+    }
+
+    private static bool IsQueryClauseStart(SyntaxToken token)
+    {
+        return token.Parent switch
+        {
+            FromClauseSyntax clause => clause.FromKeyword == token,
+            LetClauseSyntax clause => clause.LetKeyword == token,
+            WhereClauseSyntax clause => clause.WhereKeyword == token,
+            JoinClauseSyntax clause => clause.JoinKeyword == token,
+            OrderByClauseSyntax clause => clause.OrderByKeyword == token,
+            SelectClauseSyntax clause => clause.SelectKeyword == token,
+            GroupClauseSyntax clause => clause.GroupKeyword == token,
+            QueryContinuationSyntax clause => clause.IntoKeyword == token,
+            _ => false
         };
     }
 

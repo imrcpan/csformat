@@ -524,7 +524,7 @@ public static class FormatConfigParser
                     return Invalid("The newLines setting must be an object.");
                 }
 
-                string? newLinesError = CheckProperties(newLines, strict, warnings, "beforeElse", "beforeCatch", "beforeFinally", "beforeWhile");
+                string? newLinesError = CheckProperties(newLines, strict, warnings, "beforeElse", "beforeCatch", "beforeFinally", "beforeWhile", "betweenQueryClauses");
                 if (newLinesError != null)
                 {
                     return Invalid(newLinesError);
@@ -534,10 +534,12 @@ public static class FormatConfigParser
                 bool? newLineBeforeCatch = options.NewLineBeforeCatch;
                 bool? newLineBeforeFinally = options.NewLineBeforeFinally;
                 bool? newLineBeforeWhile = options.NewLineBeforeWhile;
+                bool? newLineBetweenQueryClauses = options.NewLineBetweenQueryClauses;
                 if (!ReadOptionalBoolean(newLines, "beforeElse", ref newLineBeforeElse, out newLinesError)
                     || !ReadOptionalBoolean(newLines, "beforeCatch", ref newLineBeforeCatch, out newLinesError)
                     || !ReadOptionalBoolean(newLines, "beforeFinally", ref newLineBeforeFinally, out newLinesError)
-                    || !ReadOptionalBoolean(newLines, "beforeWhile", ref newLineBeforeWhile, out newLinesError))
+                    || !ReadOptionalBoolean(newLines, "beforeWhile", ref newLineBeforeWhile, out newLinesError)
+                    || !ReadOptionalBoolean(newLines, "betweenQueryClauses", ref newLineBetweenQueryClauses, out newLinesError))
                 {
                     return Invalid($"newLines.{newLinesError}");
                 }
@@ -547,7 +549,8 @@ public static class FormatConfigParser
                     NewLineBeforeElse = newLineBeforeElse,
                     NewLineBeforeCatch = newLineBeforeCatch,
                     NewLineBeforeFinally = newLineBeforeFinally,
-                    NewLineBeforeWhile = newLineBeforeWhile
+                    NewLineBeforeWhile = newLineBeforeWhile,
+                    NewLineBetweenQueryClauses = newLineBetweenQueryClauses
                 };
             }
 

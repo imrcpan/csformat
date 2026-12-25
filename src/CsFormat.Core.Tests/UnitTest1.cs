@@ -71,6 +71,15 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_AddsConfiguredBlankLinesBetweenMembers()
+    {
+        const string source = "class C{void A(){}void B(){}}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions { BlankLinesBetweenMembers = 1 });
+
+        Assert.Contains("void A() {\n    }\n\n    void B()", result.Text);
+    }
+
+    [Fact]
     public void Format_ControlsSpacesWithinAttributes()
     {
         const string source = "[Obsolete] class C{}";
@@ -263,6 +272,7 @@ public sealed class CSharpFormatterTests
                 "indentation": { "style": "tab", "size": 2 },
                 "lineEnding": "preserve",
                 "lineWidth": 72,
+                "blankLinesBetweenMembers": 1,
                 "finalNewline": false,
                 "spacing": { "spaceAfterComma": false, "spaceAfterCast": false, "spacesWithinParentheses": true, "spacesWithinBrackets": true, "spacesWithinAttributes": true },
                 "braces": { "types": "nextLine", "methods": "sameLine" },
@@ -288,6 +298,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(2, result.Options.IndentSize);
         Assert.Null(result.Options.NewLine);
         Assert.Equal(72, result.Options.LineWidth);
+        Assert.Equal(1, result.Options.BlankLinesBetweenMembers);
         Assert.False(result.Options.FinalNewline);
         Assert.False(result.Options.SpaceAfterComma);
         Assert.False(result.Options.SpaceAfterCast);

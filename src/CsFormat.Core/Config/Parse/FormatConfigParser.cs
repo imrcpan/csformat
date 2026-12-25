@@ -70,7 +70,7 @@ public static class FormatConfigParser
                 return Invalid("The format setting must be an object.");
             }
 
-            string? formatError = CheckProperties(format, "indentation", "lineEnding", "lineWidth", "finalNewline", "spacing", "braces", "wrapping");
+            string? formatError = CheckProperties(format, "indentation", "lineEnding", "lineWidth", "blankLinesBetweenMembers", "finalNewline", "spacing", "braces", "wrapping");
             if (formatError != null)
             {
                 return Invalid(formatError);
@@ -140,6 +140,18 @@ public static class FormatConfigParser
                 }
 
                 options = options with { LineWidth = width };
+            }
+
+            if (format.TryGetProperty("blankLinesBetweenMembers", out JsonElement blankLines))
+            {
+                if (blankLines.ValueKind != JsonValueKind.Number
+                    || !blankLines.TryGetInt32(out int count)
+                    || count < 0)
+                {
+                    return Invalid("blankLinesBetweenMembers must be a non-negative integer.");
+                }
+
+                options = options with { BlankLinesBetweenMembers = count };
             }
 
             if (format.TryGetProperty("lineEnding", out JsonElement lineEnding))

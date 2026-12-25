@@ -15,6 +15,8 @@ public sealed record FormatOptions
 
     public int LineWidth { get; init; }
 
+    public int BlankLinesBetweenMembers { get; init; }
+
     public bool FinalNewline { get; init; } = true;
 
     public bool SpaceAfterComma { get; init; } = true;
@@ -119,6 +121,18 @@ public static class CSharpFormatter
         if (!IsWhitespace(gap))
         {
             output.Append(gap);
+            return;
+        }
+
+        if (options.BlankLinesBetweenMembers > 0 && IsMemberBoundary(previous, next))
+        {
+            output.Append(GetNewLine(gap, options.NewLine));
+            for (int line = 0; line < options.BlankLinesBetweenMembers; line++)
+            {
+                output.Append(GetNewLine(gap, options.NewLine));
+            }
+
+            AppendIndent(output, indentation, depth);
             return;
         }
 
@@ -671,6 +685,27 @@ public static class CSharpFormatter
             : options.SpacesWithinBrackets;
     }
 
+    private static bool IsMemberBoundary(SyntaxToken previous, SyntaxToken next)
+    {
+        SyntaxNode? previousParent = previous.Parent;
+        SyntaxNode? nextParent = next.Parent;
+        if (previousParent == null || nextParent == null)
+        {
+            return false;
+        }
+
+        MemberDeclarationSyntax? previousMember = previousParent.AncestorsAndSelf()
+            .OfType<MemberDeclarationSyntax>()
+            .FirstOrDefault();
+        MemberDeclarationSyntax? nextMember = nextParent.AncestorsAndSelf()
+            .OfType<MemberDeclarationSyntax>()
+            .FirstOrDefault();
+        return previousMember != null
+            && nextMember != null
+            && previousMember != nextMember
+            && previousMember.Parent == nextMember.Parent;
+    }
+
     private static bool IsControlKeyword(SyntaxToken token)
     {
         return token.IsKind(SyntaxKind.IfKeyword)
@@ -747,6 +782,11 @@ public static class CSharpFormatter
         if (options.IndentSize < 1)
         {
             throw new ArgumentOutOfRangeException(nameof(options), "Indent size must be positive.");
+        }
+
+        if (options.BlankLinesBetweenMembers < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), "Blank lines between members cannot be negative.");
         }
 
         if (options.LineWidth < 0)

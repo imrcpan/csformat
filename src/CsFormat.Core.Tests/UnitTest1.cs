@@ -82,18 +82,22 @@ public sealed class CSharpFormatterTests
             File.WriteAllText(Path.Combine(tempRoot, ".editorconfig"), "[*.cs]\nindent_size = 8\n");
             File.WriteAllText(
                 Path.Combine(root, ".editorconfig"),
-                "root = true\n[*.cs]\nindent_style = space\nindent_size = 2\ninsert_final_newline = true\n[File[0-9].cs]\nindent_size = 3\n[File[!0-9].cs]\nindent_size = 4\n");
+                "root = true\n[*.cs]\nindent_style = space\nindent_size = 2\ninsert_final_newline = true\n[*.{cs,csx}]\nindent_size = 5\n[File[0-9].cs]\nindent_size = 3\n[File[!0-9].cs]\nindent_size = 4\n");
             File.WriteAllText(Path.Combine(nested, ".editorconfig"), "[*.cs]\nindent_size = 6\n");
 
             FormatOptions rootOptions = EditorConfigParser.Parse(Path.Combine(root, "Root.cs"));
             FormatOptions nestedOptions = EditorConfigParser.Parse(Path.Combine(nested, "Child.cs"));
             FormatOptions rangeOptions = EditorConfigParser.Parse(Path.Combine(root, "File7.cs"));
             FormatOptions negatedOptions = EditorConfigParser.Parse(Path.Combine(root, "Filex.cs"));
+            FormatOptions csxOptions = EditorConfigParser.Parse(Path.Combine(root, "Source.csx"));
+            FormatOptions unmatchedOptions = EditorConfigParser.Parse(Path.Combine(root, "Source.vb"));
 
-            Assert.Equal(2, rootOptions.IndentSize);
+            Assert.Equal(5, rootOptions.IndentSize);
             Assert.Equal(6, nestedOptions.IndentSize);
             Assert.Equal(3, rangeOptions.IndentSize);
             Assert.Equal(4, negatedOptions.IndentSize);
+            Assert.Equal(5, csxOptions.IndentSize);
+            Assert.Equal(4, unmatchedOptions.IndentSize);
             Assert.True(nestedOptions.FinalNewline);
         }
         finally

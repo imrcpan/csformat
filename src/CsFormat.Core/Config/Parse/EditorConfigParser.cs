@@ -175,6 +175,30 @@ public static class EditorConfigParser
 
     private static bool MatchesGlob(string pattern, string path)
     {
+        int openBrace = pattern.IndexOf('{');
+        if (openBrace >= 0)
+        {
+            int closeBrace = FindMatchingBrace(pattern, openBrace);
+            if (closeBrace > openBrace)
+            {
+                string prefix = pattern[..openBrace];
+                string suffix = pattern[(closeBrace + 1)..];
+                List<string>? alternatives = GetAlternatives(pattern, openBrace + 1, closeBrace);
+                if (alternatives != null)
+                {
+                    foreach (string alternative in alternatives)
+                    {
+                        if (MatchesGlob(prefix + alternative + suffix, path))
+                        {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                }
+            }
+        }
+
         var memo = new Dictionary<long, bool>();
         return Match(0, 0);
 
@@ -235,6 +259,49 @@ public static class EditorConfigParser
             memo[key] = result;
             return result;
         }
+    }
+
+    private static int FindMatchingBrace(string pattern, int openBrace)
+    {
+        int depth = 0;
+        for (int index = openBrace; index < pattern.Length; index++)
+        {
+            if (pattern[index] == '{')
+            {
+                depth++;
+            }
+            else if (pattern[index] == '}' && --depth == 0)
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private static List<string>? GetAlternatives(string pattern, int start, int end)
+    {
+        var alternatives = new List<string>();
+        int segmentStart = start;
+        int depth = 0;
+        for (int index = start; index <= end; index++)
+        {
+            if (index == end || pattern[index] == ',' && depth == 0)
+            {
+                alternatives.Add(pattern[segmentStart..index]);
+                segmentStart = index + 1;
+            }
+            else if (pattern[index] == '{')
+            {
+                depth++;
+            }
+            else if (pattern[index] == '}')
+            {
+                depth--;
+            }
+        }
+
+        return alternatives.Count > 1 ? alternatives : null;
     }
 
     private static bool TryMatchCharacterClass(

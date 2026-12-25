@@ -70,7 +70,7 @@ public static class FormatConfigParser
                 return Invalid("The format setting must be an object.");
             }
 
-            string? formatError = CheckProperties(format, "indentation", "lineEnding", "finalNewline", "spacing", "braces");
+            string? formatError = CheckProperties(format, "indentation", "lineEnding", "finalNewline", "spacing", "braces", "wrapping");
             if (formatError != null)
             {
                 return Invalid(formatError);
@@ -240,8 +240,74 @@ public static class FormatConfigParser
                 };
             }
 
+            if (format.TryGetProperty("wrapping", out JsonElement wrappingElement))
+            {
+                if (wrappingElement.ValueKind != JsonValueKind.Object)
+                {
+                    return Invalid("The wrapping setting must be an object.");
+                }
+
+                string? wrappingError = CheckProperties(wrappingElement, "arguments", "parameters");
+                if (wrappingError != null)
+                {
+                    return Invalid(wrappingError);
+                }
+
+                ListWrapStyle arguments = options.Wrapping.Arguments;
+                ListWrapStyle parameters = options.Wrapping.Parameters;
+                if (!ReadListWrap(wrappingElement, "arguments", ref arguments, out string? error)
+                    || !ReadListWrap(wrappingElement, "parameters", ref parameters, out error))
+                {
+                    return Invalid(error!);
+                }
+
+                options = options with
+                {
+                    Wrapping = options.Wrapping with
+                    {
+                        Arguments = arguments,
+                        Parameters = parameters
+                    }
+                };
+            }
+
             return new FormatConfigResult(options, null);
         }
+    }
+
+    private static bool ReadListWrap(
+        JsonElement parent,
+        string name,
+        ref ListWrapStyle style,
+        out string? error)
+    {
+        error = null;
+        if (!parent.TryGetProperty(name, out JsonElement element))
+        {
+            return true;
+        }
+
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            error = $"wrapping.{name} must be a string.";
+            return false;
+        }
+
+        string? value = element.GetString();
+        if (value == "preserve")
+        {
+            style = ListWrapStyle.Preserve;
+            return true;
+        }
+
+        if (value == "onePerLine")
+        {
+            style = ListWrapStyle.OnePerLine;
+            return true;
+        }
+
+        error = $"wrapping.{name} must be 'preserve' or 'onePerLine'.";
+        return false;
     }
 
     private static bool ReadBrace(

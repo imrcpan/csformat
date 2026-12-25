@@ -34,6 +34,25 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_WrapsArgumentsAndParametersOnSeparateLines()
+    {
+        const string source = "class C{void M(int a,int b){Call(a,b);}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions
+            {
+                Arguments = ListWrapStyle.OnePerLine,
+                Parameters = ListWrapStyle.OnePerLine
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("void M(\n        int a,\n        int b\n    )", result.Text);
+        Assert.Contains("Call(\n            a,\n            b\n        )", result.Text);
+    }
+
+    [Fact]
     public void Format_LeavesInvalidSyntaxUnchanged()
     {
         const string source = "class C{void M( {";
@@ -81,7 +100,8 @@ public sealed class CSharpFormatterTests
                 "lineEnding": "preserve",
                 "finalNewline": false,
                 "spacing": { "spaceAfterComma": false },
-                "braces": { "types": "nextLine", "methods": "sameLine" }
+                "braces": { "types": "nextLine", "methods": "sameLine" },
+                "wrapping": { "arguments": "onePerLine", "parameters": "preserve" }
               }
             }
             """;
@@ -96,6 +116,8 @@ public sealed class CSharpFormatterTests
         Assert.False(result.Options.SpaceAfterComma);
         Assert.Equal(BracePlacement.NextLine, result.Options.Braces.Types);
         Assert.Equal(BracePlacement.SameLine, result.Options.Braces.Methods);
+        Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.Arguments);
+        Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.Parameters);
     }
 
     [Fact]

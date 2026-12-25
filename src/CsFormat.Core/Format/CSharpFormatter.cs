@@ -22,6 +22,8 @@ public sealed record FormatOptions
     public bool SpaceAfterControlKeyword { get; init; } = true;
 
     public BraceOptions Braces { get; init; } = new();
+
+    public WrappingOptions Wrapping { get; init; } = new();
 }
 
 public sealed record FormatResult(string Text, bool HasChanges, bool HasSyntaxErrors);
@@ -109,6 +111,27 @@ public static class CSharpFormatter
             return;
         }
 
+        if (previous.IsKind(SyntaxKind.OpenParenToken) && GetListWrapStyle(previous, options) == ListWrapStyle.OnePerLine)
+        {
+            output.Append(GetNewLine(gap, options.NewLine));
+            AppendIndent(output, indentation, depth + 1);
+            return;
+        }
+
+        if (previous.IsKind(SyntaxKind.CommaToken) && GetListWrapStyle(previous, options) == ListWrapStyle.OnePerLine)
+        {
+            output.Append(GetNewLine(gap, options.NewLine));
+            AppendIndent(output, indentation, depth + 1);
+            return;
+        }
+
+        if (next.IsKind(SyntaxKind.CloseParenToken) && GetListWrapStyle(next, options) == ListWrapStyle.OnePerLine)
+        {
+            output.Append(GetNewLine(gap, options.NewLine));
+            AppendIndent(output, indentation, depth);
+            return;
+        }
+
         if (previous.IsKind(SyntaxKind.SemicolonToken)
             && (previous.Parent is LocalDeclarationStatementSyntax
                 || previous.Parent is ExpressionStatementSyntax
@@ -193,6 +216,22 @@ public static class CSharpFormatter
         {
             AppendIndent(output, indentation, depth);
         }
+    }
+
+    private static ListWrapStyle GetListWrapStyle(SyntaxToken token, FormatOptions options)
+    {
+        SyntaxNode? parent = token.Parent;
+        if (parent is ArgumentListSyntax)
+        {
+            return options.Wrapping.Arguments;
+        }
+
+        if (parent is ParameterListSyntax)
+        {
+            return options.Wrapping.Parameters;
+        }
+
+        return ListWrapStyle.Preserve;
     }
 
     private static bool IsBranchKeyword(SyntaxToken token)

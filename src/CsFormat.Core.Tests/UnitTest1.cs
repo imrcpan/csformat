@@ -494,6 +494,19 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_PreservesSourceLineEndingForInsertedBreaks()
+    {
+        const string source = "class C{void M(){int value=1;}}\r\n";
+
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.Contains("\r\n    void M()", result.Text);
+        Assert.Contains("\r\n        int value = 1;", result.Text);
+        Assert.DoesNotContain("\n", result.Text.Replace("\r\n", string.Empty, StringComparison.Ordinal));
+        Assert.EndsWith("\r\n", result.Text);
+    }
+
+    [Fact]
     public void Parse_InheritsParentOptionsUntilRootMarker()
     {
         FormatConfigResult parent = FormatConfigParser.Parse(

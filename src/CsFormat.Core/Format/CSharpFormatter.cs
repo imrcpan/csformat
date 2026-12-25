@@ -61,6 +61,7 @@ public static class CSharpFormatter
         FormatOptions formatOptions = options ?? new FormatOptions();
         CheckOptions(formatOptions);
 
+        string sourceNewLine = formatOptions.NewLine ?? GetNewLine(source, configuredNewLine: null);
         string indentation = formatOptions.UseTabs
             ? "\t"
             : new string(' ', formatOptions.IndentSize);
@@ -87,7 +88,7 @@ public static class CSharpFormatter
                 int tokenDepth = token.IsKind(SyntaxKind.CloseBraceToken)
                     ? Math.Max(0, depth - 1)
                     : depth;
-                AppendGap(output, gap, previous, token, tokenDepth, indentation, formatOptions, source);
+                AppendGap(output, gap, previous, token, tokenDepth, indentation, formatOptions, source, sourceNewLine);
             }
 
             if (token.IsKind(SyntaxKind.EndOfFileToken))
@@ -116,7 +117,7 @@ public static class CSharpFormatter
         {
             if (formatted.Length > 0 && formatted[^1] != '\n' && formatted[^1] != '\r')
             {
-                formatted += GetNewLine(source, formatOptions.NewLine);
+                formatted += GetNewLine(source, formatOptions.NewLine, sourceNewLine);
             }
         }
         else
@@ -144,7 +145,8 @@ public static class CSharpFormatter
         int depth,
         string indentation,
         FormatOptions options,
-        string source)
+        string source,
+        string sourceNewLine)
     {
         if (TryAppendLineCommentGap(output, gap, previous, options)
             || TryAppendBlockCommentGap(output, gap, previous, next, options))
@@ -160,10 +162,10 @@ public static class CSharpFormatter
 
         if (options.BlankLinesBetweenMembers > 0 && IsMemberBoundary(previous, next))
         {
-            output.Append(GetNewLine(gap, options.NewLine));
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             for (int line = 0; line < options.BlankLinesBetweenMembers; line++)
             {
-                output.Append(GetNewLine(gap, options.NewLine));
+                output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             }
 
             AppendIndent(output, indentation, depth);
@@ -172,7 +174,7 @@ public static class CSharpFormatter
 
         if (ShouldWrapConditionalExpression(next, source, options))
         {
-            output.Append(GetNewLine(gap, options.NewLine));
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendIndent(output, indentation, depth + 1);
             return;
         }
@@ -181,28 +183,28 @@ public static class CSharpFormatter
             || ShouldWrapSwitchExpression(previous, source, options)
             || ShouldWrapSwitchExpressionEnd(next, source, options))
         {
-            output.Append(GetNewLine(gap, options.NewLine));
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendIndent(output, indentation, depth + (next.IsKind(SyntaxKind.CloseBraceToken) ? 0 : 1));
             return;
         }
 
         if (ShouldWrapAssignment(next, source, options))
         {
-            output.Append(GetNewLine(gap, options.NewLine));
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendIndent(output, indentation, depth + 1);
             return;
         }
 
         if (ShouldWrapBinaryExpression(next, source, options))
         {
-            output.Append(GetNewLine(gap, options.NewLine));
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendIndent(output, indentation, depth + 1);
             return;
         }
 
         if (next.IsKind(SyntaxKind.DotToken) && ShouldWrapFluentChain(next, source, options))
         {
-            output.Append(GetNewLine(gap, options.NewLine));
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendIndent(output, indentation, depth + 1);
             return;
         }
@@ -212,14 +214,14 @@ public static class CSharpFormatter
                 || previous.IsKind(SyntaxKind.OpenBracketToken) && previous.Parent is CollectionExpressionSyntax)
             && ShouldWrapList(previous, source, options))
         {
-            output.Append(GetNewLine(gap, options.NewLine));
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendIndent(output, indentation, depth + GetListIndentExtra(previous));
             return;
         }
 
         if (previous.IsKind(SyntaxKind.CommaToken) && ShouldWrapList(previous, source, options))
         {
-            output.Append(GetNewLine(gap, options.NewLine));
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendIndent(output, indentation, depth + GetListIndentExtra(previous));
             return;
         }
@@ -229,7 +231,7 @@ public static class CSharpFormatter
                 || next.IsKind(SyntaxKind.CloseBracketToken) && next.Parent is CollectionExpressionSyntax)
             && ShouldWrapList(next, source, options))
         {
-            output.Append(GetNewLine(gap, options.NewLine));
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendIndent(output, indentation, depth);
             return;
         }
@@ -243,7 +245,7 @@ public static class CSharpFormatter
             }
             else
             {
-                output.Append(GetNewLine(gap, options.NewLine));
+                output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
                 AppendIndent(output, indentation, depth + 1);
             }
 
@@ -263,7 +265,7 @@ public static class CSharpFormatter
                 || previous.Parent is ReturnStatementSyntax
                 || previous.Parent is ThrowStatementSyntax))
         {
-            output.Append(GetNewLine(gap, options.NewLine));
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendIndent(output, indentation, depth);
             return;
         }
@@ -276,7 +278,7 @@ public static class CSharpFormatter
 
         if (previous.IsKind(SyntaxKind.CloseBraceToken) && IsStatementStart(next))
         {
-            output.Append(GetNewLine(gap, options.NewLine));
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendIndent(output, indentation, depth);
             return;
         }
@@ -286,7 +288,7 @@ public static class CSharpFormatter
             && !IsConditionalInitializer(previous, options)
             && !next.IsKind(SyntaxKind.CloseBraceToken))
         {
-            output.Append(GetNewLine(gap, options.NewLine));
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendIndent(output, indentation, depth);
             return;
         }
@@ -295,7 +297,7 @@ public static class CSharpFormatter
             && IsBlockBrace(next)
             && !IsConditionalInitializer(next, options))
         {
-            output.Append(GetNewLine(gap, options.NewLine));
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendIndent(output, indentation, depth);
             return;
         }
@@ -311,7 +313,7 @@ public static class CSharpFormatter
 
             if (placement == BracePlacement.NextLine)
             {
-                output.Append(GetNewLine(gap, options.NewLine));
+                output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
                 AppendIndent(output, indentation, depth);
                 return;
             }
@@ -808,7 +810,7 @@ public static class CSharpFormatter
         return BracePlacement.Preserve;
     }
 
-    private static string GetNewLine(string gap, string? configuredNewLine)
+    private static string GetNewLine(string gap, string? configuredNewLine, string fallbackNewLine = "\n")
     {
         if (configuredNewLine != null)
         {
@@ -828,7 +830,7 @@ public static class CSharpFormatter
             }
         }
 
-        return "\n";
+        return fallbackNewLine;
     }
 
     private static string? SpacingBetween(SyntaxToken previous, SyntaxToken next, FormatOptions options)

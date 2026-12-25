@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://csformat.dev/schema/v1.json",
+  "title": "CsFormat configuration",
+  "description": "Version 1 project configuration for CsFormat.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "const": "https://csformat.dev/schema/v1.json"
+    },
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "baseStyle": {
+      "type": "string",
+      "const": "default"
+    },
+    "files": {
+      "$ref": "#/$defs/filePatterns"
+    },
+    "format": {
+      "$ref": "#/$defs/formatOptions"
+    },
+    "overrides": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/formatOverride"
+      }
+    }
+  },
+  "$defs": {
+    "patterns": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "filePatterns": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "include": {
+          "$ref": "#/$defs/patterns"
+        },
+        "exclude": {
+          "$ref": "#/$defs/patterns"
+        }
+      }
+    },
+    "formatOverride": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["include", "format"],
+      "properties": {
+        "include": {
+          "$ref": "#/$defs/patterns",
+          "minItems": 1
+        },
+        "format": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled"],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "formatOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "indentation": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "style": {
+              "enum": ["space", "tab"]
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "lineEnding": {
+          "enum": ["preserve", "lf", "crlf"]
+        },
+        "lineWidth": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "blankLinesBetweenMembers": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "finalNewline": {
+          "type": "boolean"
+        },
+        "spacing": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "spaceAfterComma": { "type": "boolean" },
+            "spaceAroundOperators": { "type": "boolean" },
+            "spaceAfterControlKeyword": { "type": "boolean" },
+            "spaceAfterCast": { "type": "boolean" },
+            "spaceBeforeLineComment": { "type": "boolean" },
+            "spaceAroundBlockComments": { "type": "boolean" },
+            "spacesWithinParentheses": { "type": "boolean" },
+            "spacesWithinBrackets": { "type": "boolean" },
+            "spacesWithinAttributes": { "type": "boolean" }
+          }
+        },
+        "braces": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "types": { "$ref": "#/$defs/bracePlacement" },
+            "methods": { "$ref": "#/$defs/bracePlacement" },
+            "accessors": { "$ref": "#/$defs/bracePlacement" },
+            "controlBlocks": { "$ref": "#/$defs/bracePlacement" },
+            "initializers": { "$ref": "#/$defs/bracePlacement" },
+            "namespaces": { "$ref": "#/$defs/bracePlacement" },
+            "lambdas": { "$ref": "#/$defs/bracePlacement" },
+            "anonymousMethods": { "$ref": "#/$defs/bracePlacement" },
+            "ifStatements": { "$ref": "#/$defs/bracePlacement" },
+            "loops": { "$ref": "#/$defs/bracePlacement" },
+            "switchStatements": { "$ref": "#/$defs/bracePlacement" }
+          }
+        },
+        "wrapping": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "arguments": { "$ref": "#/$defs/listWrapStyle" },
+            "parameters": { "$ref": "#/$defs/listWrapStyle" },
+            "objectInitializer": { "$ref": "#/$defs/listWrapStyle" },
+            "collectionInitializer": { "$ref": "#/$defs/listWrapStyle" },
+            "fluentCalls": { "$ref": "#/$defs/listWrapStyle" },
+            "binaryExpressions": { "$ref": "#/$defs/listWrapStyle" },
+            "conditionalExpressions": { "$ref": "#/$defs/listWrapStyle" },
+            "switchExpressions": { "$ref": "#/$defs/listWrapStyle" },
+            "assignments": { "$ref": "#/$defs/listWrapStyle" }
+          }
+        },
+        "blocks": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "simpleBlocks": {
+              "enum": ["singleLine", "multiLine"]
+            }
+          }
+        }
+      }
+    },
+    "bracePlacement": {
+      "enum": ["preserve", "sameLine", "nextLine"]
+    },
+    "listWrapStyle": {
+      "enum": ["preserve", "onePerLine", "wrapWhenNeeded"]
+    }
+  }
+}

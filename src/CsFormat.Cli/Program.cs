@@ -7,6 +7,7 @@ bool checkOnly = false;
 bool diffOnly = false;
 bool stdinMode = false;
 bool includeGenerated = false;
+bool quiet = false;
 int workerCount = 1;
 var includePatterns = new List<string>();
 var excludePatterns = new List<string>();
@@ -30,6 +31,10 @@ for (int index = 0; index < args.Length; index++)
     else if (argument == "--include-generated")
     {
         includeGenerated = true;
+    }
+    else if (argument == "--quiet")
+    {
+        quiet = true;
     }
     else if (argument == "--jobs")
     {
@@ -95,7 +100,7 @@ if (stdinMode)
 
 if (paths.Count == 0)
 {
-    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--jobs <count>] [--include <glob>] [--exclude <glob>] [--include-generated] [--stdin | <file.cs|directory> [...]]");
+    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--quiet] [--jobs <count>] [--include <glob>] [--exclude <glob>] [--include-generated] [--stdin | <file.cs|directory> [...]]");
     return 2;
 }
 
@@ -201,7 +206,7 @@ for (int index = 0; index < inputPaths.Count; index++)
     if (changed[index] && checkOnly)
     {
         changedFiles++;
-        if (!diffOnly)
+        if (!diffOnly && !quiet)
         {
             Console.WriteLine(path);
         }

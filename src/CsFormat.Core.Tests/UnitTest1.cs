@@ -364,6 +364,7 @@ public sealed class CSharpFormatterTests
               // Project formatting defaults.
               "version": 1,
               "files": { "include": ["src/**/*.cs"], "exclude": ["src/Generated/**"] },
+              "overrides": [{ "include": ["src/Generated/**"], "format": { "enabled": false } }],
               "format": {
                 "indentation": { "style": "tab", "size": 2 },
                 "lineEnding": "preserve",
@@ -393,6 +394,8 @@ public sealed class CSharpFormatterTests
         Assert.True(result.IsValid);
         Assert.Equal(["src/**/*.cs"], result.Files!.Include);
         Assert.Equal(["src/Generated/**"], result.Files.Exclude);
+        Assert.Equal(["src/Generated/**"], result.Overrides![0].Include);
+        Assert.False(result.Overrides[0].Enabled);
         Assert.True(result.Options!.UseTabs);
         Assert.Equal(2, result.Options.IndentSize);
         Assert.Null(result.Options.NewLine);

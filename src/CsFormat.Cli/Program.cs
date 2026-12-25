@@ -468,7 +468,7 @@ static bool MatchesConfiguredFiles(
         return true;
     }
 
-    if (!config.IsValid || config.Files == null)
+    if (!config.IsValid || config.Files == null && config.Overrides == null)
     {
         return true;
     }
@@ -476,10 +476,30 @@ static bool MatchesConfiguredFiles(
     string configRoot = Path.GetDirectoryName(fullConfigPath)!;
     string relativePath = Path.GetRelativePath(configRoot, Path.GetFullPath(sourcePath))
         .Replace(Path.DirectorySeparatorChar, '/');
-    bool included = config.Files.Include.Count == 0
-        || config.Files.Include.Any(pattern => MatchesGlob(pattern, relativePath));
-    bool excluded = config.Files.Exclude.Any(pattern => MatchesGlob(pattern, relativePath));
-    return included && !excluded;
+    if (config.Files != null)
+    {
+        bool included = config.Files.Include.Count == 0
+            || config.Files.Include.Any(pattern => MatchesGlob(pattern, relativePath));
+        bool excluded = config.Files.Exclude.Any(pattern => MatchesGlob(pattern, relativePath));
+        if (!included || excluded)
+        {
+            return false;
+        }
+    }
+
+    bool enabled = true;
+    if (config.Overrides != null)
+    {
+        foreach (FormatOverride formatOverride in config.Overrides)
+        {
+            if (formatOverride.Include.Any(pattern => MatchesGlob(pattern, relativePath)))
+            {
+                enabled = formatOverride.Enabled;
+            }
+        }
+    }
+
+    return enabled;
 }
 
 static string? FindConfigPath(string sourcePath)

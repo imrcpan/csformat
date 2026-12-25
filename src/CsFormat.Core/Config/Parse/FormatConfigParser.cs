@@ -5,7 +5,13 @@ namespace CsFormat.Core.Config.Parse;
 
 public sealed record FormatFilePatterns(IReadOnlyList<string> Include, IReadOnlyList<string> Exclude);
 
-public sealed record FormatConfigResult(FormatOptions? Options, string? Error, FormatFilePatterns? Files = null)
+public sealed record FormatOverride(IReadOnlyList<string> Include, bool Enabled);
+
+public sealed record FormatConfigResult(
+    FormatOptions? Options,
+    string? Error,
+    FormatFilePatterns? Files = null,
+    IReadOnlyList<FormatOverride>? Overrides = null)
 {
     public bool IsValid => Options != null;
 }
@@ -49,7 +55,7 @@ public static class FormatConfigParser
                 return Invalid("The configuration must specify version 1.");
             }
 
-            string? rootError = CheckProperties(root, "$schema", "version", "baseStyle", "files", "format");
+            string? rootError = CheckProperties(root, "$schema", "version", "baseStyle", "files", "format", "overrides");
             if (rootError != null)
             {
                 return Invalid(rootError);
@@ -86,10 +92,71 @@ public static class FormatConfigParser
                 files = new FormatFilePatterns(include, exclude);
             }
 
+            var overrides = new List<FormatOverride>();
+            if (root.TryGetProperty("overrides", out JsonElement overridesElement))
+            {
+                if (overridesElement.ValueKind != JsonValueKind.Array)
+                {
+                    return Invalid("overrides must be an array.");
+                }
+
+                int overrideIndex = 0;
+                foreach (JsonElement overrideElement in overridesElement.EnumerateArray())
+                {
+                    if (overrideElement.ValueKind != JsonValueKind.Object)
+                    {
+                        return Invalid($"overrides[{overrideIndex}] must be an object.");
+                    }
+
+                    string? overrideError = CheckProperties(overrideElement, "include", "format");
+                    if (overrideError != null)
+                    {
+                        return Invalid(overrideError);
+                    }
+
+                    var include = new List<string>();
+                    if (!ReadPatterns(
+                        overrideElement,
+                        "include",
+                        include,
+                        out string? patternError,
+                        $"overrides[{overrideIndex}]"))
+                    {
+                        return Invalid(patternError!);
+                    }
+
+                    if (include.Count == 0)
+                    {
+                        return Invalid($"overrides[{overrideIndex}].include must contain at least one pattern.");
+                    }
+
+                    if (!overrideElement.TryGetProperty("format", out JsonElement overrideFormat)
+                        || overrideFormat.ValueKind != JsonValueKind.Object)
+                    {
+                        return Invalid($"overrides[{overrideIndex}].format must be an object.");
+                    }
+
+                    string? overrideFormatError = CheckProperties(overrideFormat, "enabled");
+                    if (overrideFormatError != null)
+                    {
+                        return Invalid(overrideFormatError);
+                    }
+
+                    if (!overrideFormat.TryGetProperty("enabled", out JsonElement enabled)
+                        || enabled.ValueKind != JsonValueKind.True && enabled.ValueKind != JsonValueKind.False)
+                    {
+                        return Invalid($"overrides[{overrideIndex}].format.enabled must be a boolean.");
+                    }
+
+                    overrides.Add(new FormatOverride(include, enabled.GetBoolean()));
+                    overrideIndex++;
+                }
+            }
+
             FormatOptions options = new();
             if (!root.TryGetProperty("format", out JsonElement format))
             {
-                return new FormatConfigResult(options, null, files);
+                return new FormatConfigResult(options, null, files, overrides);
             }
 
             if (format.ValueKind != JsonValueKind.Object)
@@ -437,7 +504,7 @@ public static class FormatConfigParser
                 }
             }
 
-            return new FormatConfigResult(options, null, files);
+            return new FormatConfigResult(options, null, files, overrides);
         }
     }
 
@@ -445,7 +512,8 @@ public static class FormatConfigParser
         JsonElement parent,
         string name,
         List<string> patterns,
-        out string? error)
+        out string? error,
+        string section = "files")
     {
         error = null;
         if (!parent.TryGetProperty(name, out JsonElement element))
@@ -455,7 +523,7 @@ public static class FormatConfigParser
 
         if (element.ValueKind != JsonValueKind.Array)
         {
-            error = $"files.{name} must be an array of non-empty strings.";
+            error = $"{section}.{name} must be an array of non-empty strings.";
             return false;
         }
 
@@ -463,7 +531,7 @@ public static class FormatConfigParser
         {
             if (pattern.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(pattern.GetString()))
             {
-                error = $"files.{name} must be an array of non-empty strings.";
+                error = $"{section}.{name} must be an array of non-empty strings.";
                 return false;
             }
 

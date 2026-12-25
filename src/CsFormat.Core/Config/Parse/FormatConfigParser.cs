@@ -244,7 +244,10 @@ public static class FormatConfigParser
                     "initializers",
                     "namespaces",
                     "lambdas",
-                    "anonymousMethods");
+                    "anonymousMethods",
+                    "ifStatements",
+                    "loops",
+                    "switchStatements");
                 if (bracesError != null)
                 {
                     return Invalid(bracesError);
@@ -255,19 +258,29 @@ public static class FormatConfigParser
                 BracePlacement methods = braces.Methods;
                 BracePlacement accessors = braces.Accessors;
                 BracePlacement controlBlocks = braces.ControlBlocks;
+                if (!ReadBrace(bracesElement, "controlBlocks", ref controlBlocks, out string? error))
+                {
+                    return Invalid(error!);
+                }
+
+                BracePlacement ifStatements = braces.IfStatements ?? controlBlocks;
+                BracePlacement loops = braces.Loops ?? controlBlocks;
+                BracePlacement switchStatements = braces.SwitchStatements ?? controlBlocks;
                 BracePlacement initializers = braces.Initializers;
                 BracePlacement namespaces = braces.Namespaces;
                 BracePlacement lambdas = braces.Lambdas;
                 BracePlacement anonymousMethods = braces.AnonymousMethods;
 
-                if (!ReadBrace(bracesElement, "types", ref types, out string? error)
+                if (!ReadBrace(bracesElement, "types", ref types, out error)
                     || !ReadBrace(bracesElement, "methods", ref methods, out error)
                     || !ReadBrace(bracesElement, "accessors", ref accessors, out error)
-                    || !ReadBrace(bracesElement, "controlBlocks", ref controlBlocks, out error)
                     || !ReadBrace(bracesElement, "initializers", ref initializers, out error)
                     || !ReadBrace(bracesElement, "namespaces", ref namespaces, out error)
                     || !ReadBrace(bracesElement, "lambdas", ref lambdas, out error)
-                    || !ReadBrace(bracesElement, "anonymousMethods", ref anonymousMethods, out error))
+                    || !ReadBrace(bracesElement, "anonymousMethods", ref anonymousMethods, out error)
+                    || !ReadBrace(bracesElement, "ifStatements", ref ifStatements, out error)
+                    || !ReadBrace(bracesElement, "loops", ref loops, out error)
+                    || !ReadBrace(bracesElement, "switchStatements", ref switchStatements, out error))
                 {
                     return Invalid(error!);
                 }
@@ -283,7 +296,10 @@ public static class FormatConfigParser
                         Initializers = initializers,
                         Namespaces = namespaces,
                         Lambdas = lambdas,
-                        AnonymousMethods = anonymousMethods
+                        AnonymousMethods = anonymousMethods,
+                        IfStatements = ifStatements,
+                        Loops = loops,
+                        SwitchStatements = switchStatements
                     }
                 };
             }

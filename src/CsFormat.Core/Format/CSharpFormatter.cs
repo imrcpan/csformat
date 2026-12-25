@@ -559,7 +559,21 @@ public static class CSharpFormatter
 
         if (parent is SwitchStatementSyntax)
         {
-            return options.ControlBlocks;
+            return options.SwitchStatements ?? options.ControlBlocks;
+        }
+
+        if (parent is IfStatementSyntax)
+        {
+            return options.IfStatements ?? options.ControlBlocks;
+        }
+
+        if (parent is ForStatementSyntax
+            || parent is ForEachStatementSyntax
+            || parent is ForEachVariableStatementSyntax
+            || parent is WhileStatementSyntax
+            || parent is DoStatementSyntax)
+        {
+            return options.Loops ?? options.ControlBlocks;
         }
 
         if (parent is BlockSyntax block)
@@ -583,6 +597,25 @@ public static class CSharpFormatter
             if (owner is BaseMethodDeclarationSyntax || owner is LocalFunctionStatementSyntax)
             {
                 return options.Methods;
+            }
+
+            if (owner is SwitchStatementSyntax)
+            {
+                return options.SwitchStatements ?? options.ControlBlocks;
+            }
+
+            if (owner is IfStatementSyntax)
+            {
+                return options.IfStatements ?? options.ControlBlocks;
+            }
+
+            if (owner is ForStatementSyntax
+                || owner is ForEachStatementSyntax
+                || owner is ForEachVariableStatementSyntax
+                || owner is WhileStatementSyntax
+                || owner is DoStatementSyntax)
+            {
+                return options.Loops ?? options.ControlBlocks;
             }
 
             return options.ControlBlocks;

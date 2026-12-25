@@ -71,6 +71,28 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_UsesIndependentControlFlowBracePlacement()
+    {
+        const string source = "class C{void M(){int x=0;if(x>0){x++;}for(int i=0;i<1;i++){x++;}switch(x){case 0:break;}}}";
+        var options = new FormatOptions
+        {
+            Braces = new BraceOptions
+            {
+                ControlBlocks = BracePlacement.NextLine,
+                IfStatements = BracePlacement.SameLine,
+                Loops = BracePlacement.NextLine,
+                SwitchStatements = BracePlacement.SameLine
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("if (x > 0) {", result.Text);
+        Assert.Contains("i++)\n", result.Text);
+        Assert.Contains("switch (x) {", result.Text);
+    }
+
+    [Fact]
     public void Format_UsesIndependentLambdaBracePlacement()
     {
         const string source = "class C{void M(){Action run=()=>{return;};Action callback=delegate{return;};}}";
@@ -305,7 +327,7 @@ public sealed class CSharpFormatterTests
                 "blankLinesBetweenMembers": 1,
                 "finalNewline": false,
                 "spacing": { "spaceAfterComma": false, "spaceAfterCast": false, "spacesWithinParentheses": true, "spacesWithinBrackets": true, "spacesWithinAttributes": true },
-                "braces": { "types": "nextLine", "methods": "sameLine", "lambdas": "nextLine", "anonymousMethods": "nextLine" },
+                "braces": { "types": "nextLine", "methods": "sameLine", "lambdas": "nextLine", "anonymousMethods": "nextLine", "ifStatements": "nextLine", "loops": "sameLine", "switchStatements": "nextLine" },
                 "wrapping": {
                   "arguments": "wrapWhenNeeded",
                   "parameters": "preserve",
@@ -339,6 +361,9 @@ public sealed class CSharpFormatterTests
         Assert.Equal(BracePlacement.SameLine, result.Options.Braces.Methods);
         Assert.Equal(BracePlacement.NextLine, result.Options.Braces.Lambdas);
         Assert.Equal(BracePlacement.NextLine, result.Options.Braces.AnonymousMethods);
+        Assert.Equal(BracePlacement.NextLine, result.Options.Braces.IfStatements);
+        Assert.Equal(BracePlacement.SameLine, result.Options.Braces.Loops);
+        Assert.Equal(BracePlacement.NextLine, result.Options.Braces.SwitchStatements);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Arguments);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.Parameters);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ObjectInitializer);

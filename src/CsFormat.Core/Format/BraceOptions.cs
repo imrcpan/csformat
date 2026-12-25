@@ -24,4 +24,10 @@ public sealed record BraceOptions
     public BracePlacement Lambdas { get; init; } = BracePlacement.SameLine;
 
     public BracePlacement AnonymousMethods { get; init; } = BracePlacement.SameLine;
+
+    public BracePlacement? IfStatements { get; init; }
+
+    public BracePlacement? Loops { get; init; }
+
+    public BracePlacement? SwitchStatements { get; init; }
 }

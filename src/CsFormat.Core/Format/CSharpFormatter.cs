@@ -114,6 +114,13 @@ public static class CSharpFormatter
             return;
         }
 
+        if (next.IsKind(SyntaxKind.DotToken) && ShouldWrapFluentChain(next, source, options))
+        {
+            output.Append(GetNewLine(gap, options.NewLine));
+            AppendIndent(output, indentation, depth + 1);
+            return;
+        }
+
         if ((previous.IsKind(SyntaxKind.OpenParenToken) || previous.IsKind(SyntaxKind.OpenBraceToken))
             && ShouldWrapList(previous, source, options))
         {
@@ -270,12 +277,57 @@ public static class CSharpFormatter
             return true;
         }
 
-        if (style != ListWrapStyle.WrapWhenNeeded || options.LineWidth == 0 || token.Parent == null)
+        return style == ListWrapStyle.WrapWhenNeeded
+            && token.Parent != null
+            && ExceedsWidth(token.Parent, source, options.LineWidth);
+    }
+
+    private static bool ShouldWrapFluentChain(SyntaxToken token, string source, FormatOptions options)
+    {
+        if (options.Wrapping.FluentCalls != ListWrapStyle.WrapWhenNeeded
+            || token.Parent is not MemberAccessExpressionSyntax access
+            || access.Expression is not InvocationExpressionSyntax)
         {
             return false;
         }
 
-        var span = token.Parent.Span;
+        SyntaxNode chain = access;
+        while (true)
+        {
+            if (chain.Parent is InvocationExpressionSyntax invocation && invocation.Expression == chain)
+            {
+                chain = invocation;
+            }
+            else if (chain.Parent is MemberAccessExpressionSyntax memberAccess && memberAccess.Expression == chain)
+            {
+                chain = memberAccess;
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        int invocationCount = 0;
+        foreach (SyntaxNode node in chain.DescendantNodesAndSelf())
+        {
+            if (node is InvocationExpressionSyntax)
+            {
+                invocationCount++;
+            }
+        }
+
+        return invocationCount > 1 && ExceedsWidth(chain, source, options.LineWidth);
+    }
+
+    private static bool ExceedsWidth(SyntaxNode node, string source, int lineWidth)
+    {
+        if (lineWidth == 0)
+        {
+            return false;
+        }
+
+        var span = node.Span;
         for (int index = span.Start; index < span.End; index++)
         {
             if (source[index] == '\r' || source[index] == '\n')
@@ -290,7 +342,7 @@ public static class CSharpFormatter
             lineStart--;
         }
 
-        return span.Start - lineStart + span.Length > options.LineWidth;
+        return span.Start - lineStart + span.Length > lineWidth;
     }
 
     private static int GetListIndentExtra(SyntaxToken token)

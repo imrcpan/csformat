@@ -264,7 +264,8 @@ public static class FormatConfigParser
                     "arguments",
                     "parameters",
                     "objectInitializer",
-                    "collectionInitializer");
+                    "collectionInitializer",
+                    "fluentCalls");
                 if (wrappingError != null)
                 {
                     return Invalid(wrappingError);
@@ -274,10 +275,12 @@ public static class FormatConfigParser
                 ListWrapStyle parameters = options.Wrapping.Parameters;
                 ListWrapStyle objectInitializer = options.Wrapping.ObjectInitializer;
                 ListWrapStyle collectionInitializer = options.Wrapping.CollectionInitializer;
+                ListWrapStyle fluentCalls = options.Wrapping.FluentCalls;
                 if (!ReadListWrap(wrappingElement, "arguments", ref arguments, out string? error)
                     || !ReadListWrap(wrappingElement, "parameters", ref parameters, out error)
                     || !ReadListWrap(wrappingElement, "objectInitializer", ref objectInitializer, out error)
-                    || !ReadListWrap(wrappingElement, "collectionInitializer", ref collectionInitializer, out error))
+                    || !ReadListWrap(wrappingElement, "collectionInitializer", ref collectionInitializer, out error)
+                    || !ReadListWrap(wrappingElement, "fluentCalls", ref fluentCalls, out error))
                 {
                     return Invalid(error!);
                 }
@@ -289,7 +292,8 @@ public static class FormatConfigParser
                         Arguments = arguments,
                         Parameters = parameters,
                         ObjectInitializer = objectInitializer,
-                        CollectionInitializer = collectionInitializer
+                        CollectionInitializer = collectionInitializer,
+                        FluentCalls = fluentCalls
                     }
                 };
             }

@@ -71,6 +71,25 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_WrapsLongFluentChainsByLineWidth()
+    {
+        const string source = "class C{void M(){service.Start().Then().Finish();}}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 35,
+            Wrapping = new WrappingOptions { FluentCalls = ListWrapStyle.WrapWhenNeeded }
+        };
+        var wideOptions = narrowOptions with { LineWidth = 80 };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, wideOptions);
+
+        Assert.Contains("Start()\n", narrow.Text);
+        Assert.Contains(".Then()", narrow.Text);
+        Assert.Contains("service.Start().Then().Finish()", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsInitializerElementsOnSeparateLines()
     {
         const string source = "class C{void M(){var value=new Item{A=1,B=2};}}";
@@ -138,7 +157,8 @@ public sealed class CSharpFormatterTests
                   "arguments": "wrapWhenNeeded",
                   "parameters": "preserve",
                   "objectInitializer": "onePerLine",
-                  "collectionInitializer": "preserve"
+                  "collectionInitializer": "preserve",
+                  "fluentCalls": "wrapWhenNeeded"
                 }
               }
             }
@@ -159,6 +179,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.Parameters);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ObjectInitializer);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.CollectionInitializer);
+        Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.FluentCalls);
     }
 
     [Fact]

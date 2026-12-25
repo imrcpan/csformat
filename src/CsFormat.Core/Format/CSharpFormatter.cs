@@ -9,6 +9,8 @@ public sealed record FormatOptions
 {
     public int IndentSize { get; init; } = 4;
 
+    public int TabWidth { get; init; } = 4;
+
     public bool UseTabs { get; init; }
 
     public string? NewLine { get; init; }
@@ -393,7 +395,7 @@ public static class CSharpFormatter
 
         return style == ListWrapStyle.WrapWhenNeeded
             && token.Parent != null
-            && ExceedsWidth(token.Parent, source, options.LineWidth);
+            && ExceedsWidth(token.Parent, source, options.LineWidth, options.TabWidth);
     }
 
     private static bool ShouldWrapConditionalExpression(SyntaxToken token, string source, FormatOptions options)
@@ -414,7 +416,7 @@ public static class CSharpFormatter
 
             return options.Wrapping.ConditionalExpressions == ListWrapStyle.OnePerLine
                 || options.Wrapping.ConditionalExpressions == ListWrapStyle.WrapWhenNeeded
-                    && ExceedsWidth(root, source, options.LineWidth);
+                    && ExceedsWidth(root, source, options.LineWidth, options.TabWidth);
         }
 
         return false;
@@ -449,7 +451,7 @@ public static class CSharpFormatter
     {
         return options.Wrapping.SwitchExpressions == ListWrapStyle.OnePerLine
             || options.Wrapping.SwitchExpressions == ListWrapStyle.WrapWhenNeeded
-                && ExceedsWidth(expression, source, options.LineWidth);
+                && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
     }
 
     private static bool ShouldWrapAssignment(SyntaxToken token, string source, FormatOptions options)
@@ -465,7 +467,7 @@ public static class CSharpFormatter
 
             return options.Wrapping.Assignments == ListWrapStyle.OnePerLine
                 || options.Wrapping.Assignments == ListWrapStyle.WrapWhenNeeded
-                    && ExceedsWidth(root, source, options.LineWidth);
+                    && ExceedsWidth(root, source, options.LineWidth, options.TabWidth);
         }
 
         return false;
@@ -488,7 +490,7 @@ public static class CSharpFormatter
                 root = parent;
             }
 
-            return ExceedsWidth(root, source, options.LineWidth);
+            return ExceedsWidth(root, source, options.LineWidth, options.TabWidth);
         }
 
         return false;
@@ -529,10 +531,10 @@ public static class CSharpFormatter
             }
         }
 
-        return invocationCount > 1 && ExceedsWidth(chain, source, options.LineWidth);
+        return invocationCount > 1 && ExceedsWidth(chain, source, options.LineWidth, options.TabWidth);
     }
 
-    private static bool ExceedsWidth(SyntaxNode node, string source, int lineWidth)
+    private static bool ExceedsWidth(SyntaxNode node, string source, int lineWidth, int tabWidth)
     {
         if (lineWidth == 0)
         {
@@ -554,7 +556,20 @@ public static class CSharpFormatter
             lineStart--;
         }
 
-        return span.Start - lineStart + span.Length > lineWidth;
+        int column = 0;
+        for (int index = lineStart; index < span.End; index++)
+        {
+            if (source[index] == '\t')
+            {
+                column += tabWidth - column % tabWidth;
+            }
+            else
+            {
+                column++;
+            }
+        }
+
+        return column > lineWidth;
     }
 
     private static int GetListIndentExtra(SyntaxToken token)
@@ -1104,6 +1119,11 @@ public static class CSharpFormatter
         if (options.IndentSize < 1)
         {
             throw new ArgumentOutOfRangeException(nameof(options), "Indent size must be positive.");
+        }
+
+        if (options.TabWidth < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), "Tab width must be positive.");
         }
 
         if (options.BlankLinesBetweenMembers < 0)

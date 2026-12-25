@@ -71,6 +71,23 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_UsesTabWidthWhenCheckingLineWidth()
+    {
+        const string source = "class C{void M(){\tCall(alpha,beta,gamma);}}";
+        var options = new FormatOptions
+        {
+            LineWidth = 45,
+            Wrapping = new WrappingOptions { Arguments = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrowTabs = CSharpFormatter.Format(source, options with { TabWidth = 4 });
+        FormatResult wideTabs = CSharpFormatter.Format(source, options with { TabWidth = 8 });
+
+        Assert.Contains("Call(alpha, beta, gamma)", narrowTabs.Text);
+        Assert.Contains("Call(\n", wideTabs.Text);
+    }
+
+    [Fact]
     public void Parse_CombinesEditorConfigSectionsUntilRootMarker()
     {
         string tempRoot = Path.Combine(Path.GetTempPath(), $"csformat-{Guid.NewGuid():N}");
@@ -82,7 +99,7 @@ public sealed class CSharpFormatterTests
             File.WriteAllText(Path.Combine(tempRoot, ".editorconfig"), "[*.cs]\nindent_size = 8\n");
             File.WriteAllText(
                 Path.Combine(root, ".editorconfig"),
-                "root = true\n[*.cs]\nindent_style = space\nindent_size = 2\ninsert_final_newline = true\n[*.{cs,csx}]\nindent_size = 5\n[File[0-9].cs]\nindent_size = 3\n[File[!0-9].cs]\nindent_size = 4\n");
+                "root = true\n[*.cs]\nindent_style = space\nindent_size = 2\ntab_width = 8\ninsert_final_newline = true\n[*.{cs,csx}]\nindent_size = 5\n[File[0-9].cs]\nindent_size = 3\n[File[!0-9].cs]\nindent_size = 4\n");
             File.WriteAllText(Path.Combine(nested, ".editorconfig"), "[*.cs]\nindent_size = 6\n");
 
             FormatOptions rootOptions = EditorConfigParser.Parse(Path.Combine(root, "Root.cs"));
@@ -93,6 +110,8 @@ public sealed class CSharpFormatterTests
             FormatOptions unmatchedOptions = EditorConfigParser.Parse(Path.Combine(root, "Source.vb"));
 
             Assert.Equal(5, rootOptions.IndentSize);
+            Assert.Equal(8, rootOptions.TabWidth);
+            Assert.Equal(8, nestedOptions.TabWidth);
             Assert.Equal(6, nestedOptions.IndentSize);
             Assert.Equal(3, rangeOptions.IndentSize);
             Assert.Equal(4, negatedOptions.IndentSize);
@@ -436,7 +455,7 @@ public sealed class CSharpFormatterTests
               "files": { "include": ["src/**/*.cs"], "exclude": ["src/Generated/**"] },
               "overrides": [{ "include": ["src/Generated/**"], "format": { "enabled": false } }],
               "format": {
-                "indentation": { "style": "tab", "size": 2 },
+                "indentation": { "style": "tab", "size": 2, "tabWidth": 8 },
                 "lineEnding": "preserve",
                 "lineWidth": 72,
                 "blankLinesBetweenMembers": 1,
@@ -477,6 +496,7 @@ public sealed class CSharpFormatterTests
         Assert.False(result.Overrides[0].Enabled);
         Assert.True(result.Options!.UseTabs);
         Assert.Equal(2, result.Options.IndentSize);
+        Assert.Equal(8, result.Options.TabWidth);
         Assert.Null(result.Options.NewLine);
         Assert.Equal(72, result.Options.LineWidth);
         Assert.Equal(1, result.Options.BlankLinesBetweenMembers);

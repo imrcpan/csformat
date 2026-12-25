@@ -139,6 +139,12 @@ public static class EditorConfigParser
         {
             return options with { IndentSize = indentSize };
         }
+        else if (key.Equals("tab_width", StringComparison.OrdinalIgnoreCase)
+            && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int tabWidth)
+            && tabWidth > 0)
+        {
+            return options with { TabWidth = tabWidth };
+        }
         else if (key.Equals("end_of_line", StringComparison.OrdinalIgnoreCase))
         {
             if (value.Equals("lf", StringComparison.OrdinalIgnoreCase))

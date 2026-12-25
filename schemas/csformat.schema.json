@@ -81,6 +81,10 @@
             "size": {
               "type": "integer",
               "minimum": 1
+            },
+            "tabWidth": {
+              "type": "integer",
+              "minimum": 1
             }
           }
         },

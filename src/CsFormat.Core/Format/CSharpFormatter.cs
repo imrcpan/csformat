@@ -11,7 +11,7 @@ public sealed record FormatOptions
 
     public bool UseTabs { get; init; }
 
-    public string NewLine { get; init; } = "\n";
+    public string? NewLine { get; init; }
 
     public bool SpaceAfterComma { get; init; } = true;
 
@@ -113,7 +113,8 @@ public static class CSharpFormatter
                     index++;
                 }
 
-                output.Append(options.NewLine);
+                string newLine = options.NewLine ?? (character == '\r' ? "\r\n" : "\n");
+                output.Append(newLine);
                 lineStart = true;
                 continue;
             }
@@ -245,7 +246,7 @@ public static class CSharpFormatter
             throw new ArgumentOutOfRangeException(nameof(options), "Indent size must be positive.");
         }
 
-        if (options.NewLine != "\n" && options.NewLine != "\r\n")
+        if (options.NewLine != null && options.NewLine != "\n" && options.NewLine != "\r\n")
         {
             throw new ArgumentException("NewLine must be LF or CRLF.", nameof(options));
         }

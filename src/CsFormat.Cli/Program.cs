@@ -25,7 +25,12 @@ var paths = new List<string>();
 for (int index = 0; index < args.Length; index++)
 {
     string argument = args[index];
-    if (argument == "--check")
+    if (argument == "--help" || argument == "-h")
+    {
+        WriteUsage(Console.Out);
+        return 0;
+    }
+    else if (argument == "--check")
     {
         checkOnly = true;
     }
@@ -196,7 +201,7 @@ if (stdinMode)
 
 if (paths.Count == 0)
 {
-    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
+    WriteUsage(Console.Error);
     return 2;
 }
 
@@ -677,6 +682,11 @@ static List<(string Path, FormatConfigResult Config)> LoadConfigChain(
     }
 
     return configs;
+}
+
+static void WriteUsage(TextWriter writer)
+{
+    writer.WriteLine("Usage: csformat [--help] [--check] [--diff] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
 }
 
 static string[] FindConfigPaths(string sourcePath, ConcurrentDictionary<string, string[]> configPathsCache)

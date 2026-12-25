@@ -106,6 +106,14 @@
         "finalNewline": {
           "type": "boolean"
         },
+        "newLines": {
+          "type": "object",
+          "properties": {
+            "beforeElse": { "type": "boolean" },
+            "beforeCatch": { "type": "boolean" },
+            "beforeFinally": { "type": "boolean" }
+          }
+        },
         "spacing": {
           "type": "object",
           "properties": {

@@ -188,7 +188,7 @@ public static class FormatConfigParser
                 return Invalid("The format setting must be an object.");
             }
 
-            string? formatError = CheckProperties(format, strict, warnings, "indentation", "lineEnding", "lineWidth", "blankLinesBetweenMembers", "finalNewline", "spacing", "braces", "wrapping", "blocks");
+            string? formatError = CheckProperties(format, strict, warnings, "indentation", "lineEnding", "lineWidth", "blankLinesBetweenMembers", "finalNewline", "newLines", "spacing", "braces", "wrapping", "blocks");
             if (formatError != null)
             {
                 return Invalid(formatError);
@@ -517,6 +517,37 @@ public static class FormatConfigParser
                 };
             }
 
+            if (format.TryGetProperty("newLines", out JsonElement newLines))
+            {
+                if (newLines.ValueKind != JsonValueKind.Object)
+                {
+                    return Invalid("The newLines setting must be an object.");
+                }
+
+                string? newLinesError = CheckProperties(newLines, strict, warnings, "beforeElse", "beforeCatch", "beforeFinally");
+                if (newLinesError != null)
+                {
+                    return Invalid(newLinesError);
+                }
+
+                bool? newLineBeforeElse = options.NewLineBeforeElse;
+                bool? newLineBeforeCatch = options.NewLineBeforeCatch;
+                bool? newLineBeforeFinally = options.NewLineBeforeFinally;
+                if (!ReadOptionalBoolean(newLines, "beforeElse", ref newLineBeforeElse, out newLinesError)
+                    || !ReadOptionalBoolean(newLines, "beforeCatch", ref newLineBeforeCatch, out newLinesError)
+                    || !ReadOptionalBoolean(newLines, "beforeFinally", ref newLineBeforeFinally, out newLinesError))
+                {
+                    return Invalid($"newLines.{newLinesError}");
+                }
+
+                options = options with
+                {
+                    NewLineBeforeElse = newLineBeforeElse,
+                    NewLineBeforeCatch = newLineBeforeCatch,
+                    NewLineBeforeFinally = newLineBeforeFinally
+                };
+            }
+
             if (format.TryGetProperty("blocks", out JsonElement blocks))
             {
                 if (blocks.ValueKind != JsonValueKind.Object)
@@ -825,6 +856,24 @@ public static class FormatConfigParser
 
         error = $"braces.{name} must be 'preserve', 'sameLine', or 'nextLine'.";
         return false;
+    }
+
+    private static bool ReadOptionalBoolean(JsonElement parent, string name, ref bool? value, out string? error)
+    {
+        error = null;
+        if (!parent.TryGetProperty(name, out JsonElement element))
+        {
+            return true;
+        }
+
+        if (element.ValueKind != JsonValueKind.True && element.ValueKind != JsonValueKind.False)
+        {
+            error = $"{name} must be a boolean.";
+            return false;
+        }
+
+        value = element.GetBoolean();
+        return true;
     }
 
     private static bool ReadBoolean(JsonElement parent, string name, ref bool value, out string? error)

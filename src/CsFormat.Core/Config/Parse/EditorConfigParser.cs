@@ -166,6 +166,21 @@ public static class EditorConfigParser
         {
             return ApplyBracePlacement(options, value);
         }
+        else if (key.Equals("csharp_new_line_before_else", StringComparison.OrdinalIgnoreCase)
+            && bool.TryParse(value, out bool newLineBeforeElse))
+        {
+            return options with { NewLineBeforeElse = newLineBeforeElse };
+        }
+        else if (key.Equals("csharp_new_line_before_catch", StringComparison.OrdinalIgnoreCase)
+            && bool.TryParse(value, out bool newLineBeforeCatch))
+        {
+            return options with { NewLineBeforeCatch = newLineBeforeCatch };
+        }
+        else if (key.Equals("csharp_new_line_before_finally", StringComparison.OrdinalIgnoreCase)
+            && bool.TryParse(value, out bool newLineBeforeFinally))
+        {
+            return options with { NewLineBeforeFinally = newLineBeforeFinally };
+        }
         else if (key.Equals("csharp_space_around_binary_operators", StringComparison.OrdinalIgnoreCase))
         {
             return ApplyBinaryOperatorSpacing(options, value);

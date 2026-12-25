@@ -15,6 +15,12 @@ public sealed record FormatOptions
 
     public string? NewLine { get; init; }
 
+    public bool? NewLineBeforeElse { get; init; }
+
+    public bool? NewLineBeforeCatch { get; init; }
+
+    public bool? NewLineBeforeFinally { get; init; }
+
     public int LineWidth { get; init; }
 
     public int BlankLinesBetweenMembers { get; init; }
@@ -236,6 +242,22 @@ public static class CSharpFormatter
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendContinuationIndent(output, indentation, next, source, options, depth);
+            return;
+        }
+
+        bool? branchNewLine = GetBranchNewLinePreference(next, options);
+        if (branchNewLine.HasValue)
+        {
+            if (branchNewLine.Value)
+            {
+                output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
+                AppendContinuationIndent(output, indentation, next, source, options, depth);
+            }
+            else
+            {
+                output.Append(' ');
+            }
+
             return;
         }
 
@@ -724,6 +746,17 @@ public static class CSharpFormatter
         return token.IsKind(SyntaxKind.ElseKeyword)
             || token.IsKind(SyntaxKind.CatchKeyword)
             || token.IsKind(SyntaxKind.FinallyKeyword);
+    }
+
+    private static bool? GetBranchNewLinePreference(SyntaxToken token, FormatOptions options)
+    {
+        return token.Kind() switch
+        {
+            SyntaxKind.ElseKeyword => options.NewLineBeforeElse,
+            SyntaxKind.CatchKeyword => options.NewLineBeforeCatch,
+            SyntaxKind.FinallyKeyword => options.NewLineBeforeFinally,
+            _ => null
+        };
     }
 
     private static bool IsStatementStart(SyntaxToken token)

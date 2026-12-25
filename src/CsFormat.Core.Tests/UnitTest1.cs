@@ -34,6 +34,52 @@ public sealed class CSharpFormatterTests
     }
 
     [Theory]
+    [InlineData(null, null, null)]
+    [InlineData(true, null, null)]
+    [InlineData(false, null, null)]
+    [InlineData(null, true, null)]
+    [InlineData(null, false, null)]
+    [InlineData(null, null, true)]
+    [InlineData(null, null, false)]
+    [InlineData(true, true, true)]
+    public void Format_HonorsBranchKeywordNewLineSettings(bool? beforeElse, bool? beforeCatch, bool? beforeFinally)
+    {
+        const string source = "class C{void M(){if(true){}else{}try{}catch{}finally{}}}";
+        var options = new FormatOptions
+        {
+            NewLineBeforeElse = beforeElse,
+            NewLineBeforeCatch = beforeCatch,
+            NewLineBeforeFinally = beforeFinally
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        bool elseOnNewLine = beforeElse == true;
+        bool catchOnNewLine = beforeCatch == true;
+        bool finallyOnNewLine = beforeFinally == true;
+        Assert.Equal(elseOnNewLine, result.Text.Contains("}\n        else", StringComparison.Ordinal));
+        Assert.Equal(!elseOnNewLine, result.Text.Contains("} else", StringComparison.Ordinal));
+        Assert.Equal(catchOnNewLine, result.Text.Contains("}\n        catch", StringComparison.Ordinal));
+        Assert.Equal(!catchOnNewLine, result.Text.Contains("} catch", StringComparison.Ordinal));
+        Assert.Equal(finallyOnNewLine, result.Text.Contains("}\n        finally", StringComparison.Ordinal));
+        Assert.Equal(!finallyOnNewLine, result.Text.Contains("} finally", StringComparison.Ordinal));
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PlacesElseAfterEmbeddedStatementOnNewLineWhenConfigured()
+    {
+        const string source = "class C{void M(){if(true)return;\nelse return;}}";
+        FormatResult defaultLayout = CSharpFormatter.Format(source);
+        FormatResult sameLine = CSharpFormatter.Format(source, new FormatOptions { NewLineBeforeElse = false });
+        FormatResult nextLine = CSharpFormatter.Format(source, new FormatOptions { NewLineBeforeElse = true });
+
+        Assert.Contains("return;\n        else return;", defaultLayout.Text);
+        Assert.Contains("return; else return;", sameLine.Text);
+        Assert.Contains("return;\n        else return;", nextLine.Text);
+    }
+
+    [Theory]
     [InlineData(OperatorSpacingStyle.BeforeAndAfter, "left + right")]
     [InlineData(OperatorSpacingStyle.Before, "left +right")]
     [InlineData(OperatorSpacingStyle.After, "left+ right")]
@@ -183,7 +229,7 @@ public sealed class CSharpFormatterTests
             File.WriteAllText(Path.Combine(tempRoot, ".editorconfig"), "[*.cs]\nindent_size = 8\n");
             File.WriteAllText(
                 Path.Combine(root, ".editorconfig"),
-                "root = true\n[*.cs]\nindent_style = space\nindent_size = 2\ntab_width = 8\ninsert_final_newline = true\ncsharp_new_line_before_open_brace = types, methods\ncsharp_space_after_comma = false\ncsharp_space_after_cast = false\ncsharp_space_after_keywords_in_control_flow_statements = false\ncsharp_space_around_binary_operators = before\n[*.{cs,csx}]\nindent_size = 5\n[File[0-9].cs]\nindent_size = 3\n[File[!0-9].cs]\nindent_size = 4\n");
+                "root = true\n[*.cs]\nindent_style = space\nindent_size = 2\ntab_width = 8\ninsert_final_newline = true\ncsharp_new_line_before_open_brace = types, methods\ncsharp_new_line_before_else = true\ncsharp_new_line_before_catch = false\ncsharp_new_line_before_finally = true\ncsharp_space_after_comma = false\ncsharp_space_after_cast = false\ncsharp_space_after_keywords_in_control_flow_statements = false\ncsharp_space_around_binary_operators = before\n[*.{cs,csx}]\nindent_size = 5\n[File[0-9].cs]\nindent_size = 3\n[File[!0-9].cs]\nindent_size = 4\n");
             File.WriteAllText(Path.Combine(nested, ".editorconfig"), "[*.cs]\nindent_size = 6\n");
 
             FormatOptions rootOptions = EditorConfigParser.Parse(Path.Combine(root, "Root.cs"));
@@ -206,6 +252,9 @@ public sealed class CSharpFormatterTests
             Assert.Equal(BracePlacement.NextLine, rootOptions.Braces.Methods);
             Assert.Equal(BracePlacement.SameLine, rootOptions.Braces.ControlBlocks);
             Assert.Equal(BracePlacement.SameLine, rootOptions.Braces.IfStatements);
+            Assert.Equal<bool?>(true, rootOptions.NewLineBeforeElse);
+            Assert.Equal<bool?>(false, rootOptions.NewLineBeforeCatch);
+            Assert.Equal<bool?>(true, rootOptions.NewLineBeforeFinally);
             Assert.False(rootOptions.SpaceAfterComma);
             Assert.False(rootOptions.SpaceAfterCast);
             Assert.False(rootOptions.SpaceAfterControlKeyword);
@@ -613,9 +662,9 @@ public sealed class CSharpFormatterTests
     public void Parse_InheritsParentOptionsUntilRootMarker()
     {
         FormatConfigResult parent = FormatConfigParser.Parse(
-            "{ \"version\": 1, \"format\": { \"lineWidth\": 72, \"indentation\": { \"size\": 2 } } }");
+            "{ \"version\": 1, \"format\": { \"lineWidth\": 72, \"indentation\": { \"size\": 2 }, \"newLines\": { \"beforeElse\": true } } }");
         FormatConfigResult child = FormatConfigParser.Parse(
-            "{ \"version\": 1, \"root\": true, \"format\": { \"finalNewline\": false } }",
+            "{ \"version\": 1, \"root\": true, \"format\": { \"finalNewline\": false, \"newLines\": { \"beforeCatch\": false } } }",
             defaults: parent.Options);
 
         Assert.True(parent.IsValid);
@@ -623,6 +672,9 @@ public sealed class CSharpFormatterTests
         Assert.Equal(72, child.Options!.LineWidth);
         Assert.Equal(2, child.Options.IndentSize);
         Assert.False(child.Options.FinalNewline);
+        Assert.Equal<bool?>(true, child.Options.NewLineBeforeElse);
+        Assert.Equal<bool?>(false, child.Options.NewLineBeforeCatch);
+        Assert.Null(child.Options.NewLineBeforeFinally);
         Assert.True(child.StopsInheritance);
     }
 
@@ -642,6 +694,7 @@ public sealed class CSharpFormatterTests
                 "lineWidth": 72,
                 "blankLinesBetweenMembers": 1,
                 "finalNewline": false,
+                "newLines": { "beforeElse": true, "beforeCatch": false, "beforeFinally": true },
                 "spacing": { "spaceAfterComma": false, "spaceAfterCast": false, "binaryOperatorSpacing": "after", "spacesWithinParentheses": true, "spacesWithinBrackets": true, "spacesWithinAttributes": true, "spacesWithinGenericDelimiters": true, "spaceBeforeLineComment": false, "spaceAroundBlockComments": false },
                 "braces": { "types": "nextLine", "methods": "sameLine", "lambdas": "nextLine", "anonymousMethods": "nextLine", "ifStatements": "nextLine", "loops": "sameLine", "switchStatements": "nextLine" },
                 "blocks": { "simpleBlocks": "singleLine", "simpleEmbeddedStatements": "nextLine" },
@@ -685,6 +738,9 @@ public sealed class CSharpFormatterTests
         Assert.Equal(72, result.Options.LineWidth);
         Assert.Equal(1, result.Options.BlankLinesBetweenMembers);
         Assert.False(result.Options.FinalNewline);
+        Assert.Equal<bool?>(true, result.Options.NewLineBeforeElse);
+        Assert.Equal<bool?>(false, result.Options.NewLineBeforeCatch);
+        Assert.Equal<bool?>(true, result.Options.NewLineBeforeFinally);
         Assert.False(result.Options.SpaceAfterComma);
         Assert.False(result.Options.SpaceAfterCast);
         Assert.Equal(OperatorSpacingStyle.After, result.Options.BinaryOperatorSpacing);

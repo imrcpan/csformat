@@ -266,7 +266,9 @@ public static class FormatConfigParser
                     "objectInitializer",
                     "collectionInitializer",
                     "fluentCalls",
-                    "binaryExpressions");
+                    "binaryExpressions",
+                    "conditionalExpressions",
+                    "switchExpressions");
                 if (wrappingError != null)
                 {
                     return Invalid(wrappingError);
@@ -278,12 +280,16 @@ public static class FormatConfigParser
                 ListWrapStyle collectionInitializer = options.Wrapping.CollectionInitializer;
                 ListWrapStyle fluentCalls = options.Wrapping.FluentCalls;
                 ListWrapStyle binaryExpressions = options.Wrapping.BinaryExpressions;
+                ListWrapStyle conditionalExpressions = options.Wrapping.ConditionalExpressions;
+                ListWrapStyle switchExpressions = options.Wrapping.SwitchExpressions;
                 if (!ReadListWrap(wrappingElement, "arguments", ref arguments, out string? error)
                     || !ReadListWrap(wrappingElement, "parameters", ref parameters, out error)
                     || !ReadListWrap(wrappingElement, "objectInitializer", ref objectInitializer, out error)
                     || !ReadListWrap(wrappingElement, "collectionInitializer", ref collectionInitializer, out error)
                     || !ReadListWrap(wrappingElement, "fluentCalls", ref fluentCalls, out error)
-                    || !ReadListWrap(wrappingElement, "binaryExpressions", ref binaryExpressions, out error))
+                    || !ReadListWrap(wrappingElement, "binaryExpressions", ref binaryExpressions, out error)
+                    || !ReadListWrap(wrappingElement, "conditionalExpressions", ref conditionalExpressions, out error)
+                    || !ReadListWrap(wrappingElement, "switchExpressions", ref switchExpressions, out error))
                 {
                     return Invalid(error!);
                 }
@@ -297,7 +303,9 @@ public static class FormatConfigParser
                         ObjectInitializer = objectInitializer,
                         CollectionInitializer = collectionInitializer,
                         FluentCalls = fluentCalls,
-                        BinaryExpressions = binaryExpressions
+                        BinaryExpressions = binaryExpressions,
+                        ConditionalExpressions = conditionalExpressions,
+                        SwitchExpressions = switchExpressions
                     }
                 };
             }

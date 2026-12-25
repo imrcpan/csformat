@@ -114,6 +114,22 @@ public static class CSharpFormatter
             return;
         }
 
+        if (ShouldWrapConditionalExpression(next, source, options))
+        {
+            output.Append(GetNewLine(gap, options.NewLine));
+            AppendIndent(output, indentation, depth + 1);
+            return;
+        }
+
+        if (ShouldWrapSwitchExpressionStart(previous, source, options)
+            || ShouldWrapSwitchExpression(previous, source, options)
+            || ShouldWrapSwitchExpressionEnd(next, source, options))
+        {
+            output.Append(GetNewLine(gap, options.NewLine));
+            AppendIndent(output, indentation, depth + (next.IsKind(SyntaxKind.CloseBraceToken) ? 0 : 1));
+            return;
+        }
+
         if (ShouldWrapBinaryExpression(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine));
@@ -288,6 +304,63 @@ public static class CSharpFormatter
             && token.Parent != null
             && ExceedsWidth(token.Parent, source, options.LineWidth);
     }
+
+    private static bool ShouldWrapConditionalExpression(SyntaxToken token, string source, FormatOptions options)
+    {
+        if (token.Parent is ConditionalExpressionSyntax expression)
+        {
+            if (expression.QuestionToken != token && expression.ColonToken != token)
+            {
+                return false;
+            }
+
+            SyntaxNode root = expression;
+            while (root.Parent is ConditionalExpressionSyntax parent
+                && (parent.Condition == root || parent.WhenTrue == root || parent.WhenFalse == root))
+            {
+                root = parent;
+            }
+
+            return options.Wrapping.ConditionalExpressions == ListWrapStyle.OnePerLine
+                || options.Wrapping.ConditionalExpressions == ListWrapStyle.WrapWhenNeeded
+                    && ExceedsWidth(root, source, options.LineWidth);
+        }
+
+        return false;
+    }
+
+    private static bool ShouldWrapSwitchExpressionStart(SyntaxToken previous, string source, FormatOptions options)
+    {
+        return previous.IsKind(SyntaxKind.OpenBraceToken)
+            && previous.Parent is SwitchExpressionSyntax expression
+            && ShouldWrapSwitchExpression(expression, source, options);
+    }
+
+    private static bool ShouldWrapSwitchExpression(SyntaxToken previous, string source, FormatOptions options)
+    {
+        if (previous.IsKind(SyntaxKind.CommaToken)
+            && previous.Parent is SwitchExpressionSyntax expression)
+        {
+            return ShouldWrapSwitchExpression(expression, source, options);
+        }
+
+        return false;
+    }
+
+    private static bool ShouldWrapSwitchExpressionEnd(SyntaxToken next, string source, FormatOptions options)
+    {
+        return next.IsKind(SyntaxKind.CloseBraceToken)
+            && next.Parent is SwitchExpressionSyntax expression
+            && ShouldWrapSwitchExpression(expression, source, options);
+    }
+
+    private static bool ShouldWrapSwitchExpression(SwitchExpressionSyntax expression, string source, FormatOptions options)
+    {
+        return options.Wrapping.SwitchExpressions == ListWrapStyle.OnePerLine
+            || options.Wrapping.SwitchExpressions == ListWrapStyle.WrapWhenNeeded
+                && ExceedsWidth(expression, source, options.LineWidth);
+    }
+
 
     private static bool ShouldWrapBinaryExpression(SyntaxToken token, string source, FormatOptions options)
     {
@@ -504,6 +577,13 @@ public static class CSharpFormatter
             return options.SpaceAfterComma ? " " : string.Empty;
         }
 
+        if (previous.IsKind(SyntaxKind.SwitchKeyword)
+            && next.IsKind(SyntaxKind.OpenBraceToken)
+            && next.Parent is SwitchExpressionSyntax)
+        {
+            return " ";
+        }
+
         if (options.SpaceAfterControlKeyword
             && IsControlKeyword(previous)
             && next.IsKind(SyntaxKind.OpenParenToken))
@@ -540,6 +620,12 @@ public static class CSharpFormatter
             return true;
         }
 
+        if (parent is ConditionalExpressionSyntax conditional
+            && (conditional.QuestionToken == token || conditional.ColonToken == token))
+        {
+            return true;
+        }
+
         if (parent is AssignmentExpressionSyntax assignment && assignment.OperatorToken == token)
         {
             return true;
@@ -551,6 +637,11 @@ public static class CSharpFormatter
         }
 
         if (parent is LambdaExpressionSyntax lambda && lambda.ArrowToken == token)
+        {
+            return true;
+        }
+
+        if (parent is SwitchExpressionArmSyntax switchArm && switchArm.EqualsGreaterThanToken == token)
         {
             return true;
         }

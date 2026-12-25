@@ -20,4 +20,8 @@ public sealed record WrappingOptions
     public ListWrapStyle FluentCalls { get; init; }
 
     public ListWrapStyle BinaryExpressions { get; init; }
+
+    public ListWrapStyle ConditionalExpressions { get; init; }
+
+    public ListWrapStyle SwitchExpressions { get; init; }
 }

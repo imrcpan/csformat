@@ -106,6 +106,9 @@ For example:
 - You can usually use "conn" instead of "connection".
 - You can usually use "cancel" instead of "cancellationToken".
 
+These are just examples, the scope is not limited to these specific
+cases. This style should be applied to the entire project.
+
 ## 5. AOT Compliance
 
 This project is fully AOT-compiled. The following are strictly prohibited:

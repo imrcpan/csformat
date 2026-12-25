@@ -13,6 +13,7 @@ int workerCount = 1;
 int? lineWidthOverride = null;
 int? indentSizeOverride = null;
 bool? useTabsOverride = null;
+bool? finalNewlineOverride = null;
 var includePatterns = new List<string>();
 var excludePatterns = new List<string>();
 var paths = new List<string>();
@@ -43,6 +44,14 @@ for (int index = 0; index < args.Length; index++)
     else if (argument == "--quiet")
     {
         quiet = true;
+    }
+    else if (argument == "--final-newline")
+    {
+        finalNewlineOverride = true;
+    }
+    else if (argument == "--no-final-newline")
+    {
+        finalNewlineOverride = false;
     }
     else if (argument == "--jobs")
     {
@@ -126,7 +135,8 @@ if (stdinMode)
         new FormatOptions(),
         lineWidthOverride,
         indentSizeOverride,
-        useTabsOverride);
+        useTabsOverride,
+        finalNewlineOverride);
     FormatResult result = CSharpFormatter.Format(source, stdinOptions);
     if (result.HasSyntaxErrors)
     {
@@ -151,7 +161,7 @@ if (stdinMode)
 
 if (paths.Count == 0)
 {
-    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--quiet] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
+    Console.Error.WriteLine("Usage: csformat [--check] [--diff] [--quiet] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
     return 2;
 }
 
@@ -222,7 +232,8 @@ Parallel.For(
                 options ?? new FormatOptions(),
                 lineWidthOverride,
                 indentSizeOverride,
-                useTabsOverride);
+                useTabsOverride,
+                finalNewlineOverride);
 
             string source = File.ReadAllText(path);
             FormatResult result = CSharpFormatter.Format(source, options);
@@ -287,13 +298,15 @@ static FormatOptions ApplyCommandLineOverrides(
     FormatOptions options,
     int? lineWidth,
     int? indentSize,
-    bool? useTabs)
+    bool? useTabs,
+    bool? finalNewline)
 {
     return options with
     {
         LineWidth = lineWidth ?? options.LineWidth,
         IndentSize = indentSize ?? options.IndentSize,
-        UseTabs = useTabs ?? options.UseTabs
+        UseTabs = useTabs ?? options.UseTabs,
+        FinalNewline = finalNewline ?? options.FinalNewline
     };
 }
 

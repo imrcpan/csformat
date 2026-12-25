@@ -13,8 +13,32 @@ if (paths.Length == 0)
 
 int failures = 0;
 int changedFiles = 0;
+var inputPaths = new List<string>();
 
 foreach (string path in paths)
+{
+    if (!Directory.Exists(path))
+    {
+        inputPaths.Add(path);
+        continue;
+    }
+
+    try
+    {
+        string[] discoveredPaths = Directory
+            .EnumerateFiles(path, "*.cs", SearchOption.AllDirectories)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        inputPaths.AddRange(discoveredPaths);
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+    {
+        Console.Error.WriteLine($"{path}: {exception.Message}");
+        failures++;
+    }
+}
+
+foreach (string path in inputPaths)
 {
     try
     {

@@ -486,7 +486,8 @@ public static class FormatConfigParser
                     "patterns",
                     "conditionalExpressions",
                     "switchExpressions",
-                    "assignments");
+                    "assignments",
+                    "queryClauses");
                 if (wrappingError != null)
                 {
                     return Invalid(wrappingError);
@@ -515,6 +516,7 @@ public static class FormatConfigParser
                 ListWrapStyle conditionalExpressions = options.Wrapping.ConditionalExpressions;
                 ListWrapStyle switchExpressions = options.Wrapping.SwitchExpressions;
                 ListWrapStyle assignments = options.Wrapping.Assignments;
+                ListWrapStyle queryClauses = options.Wrapping.QueryClauses;
                 if (!ReadListWrap(wrappingElement, "arguments", ref arguments, out string? error)
                     || !ReadListWrap(wrappingElement, "elementArguments", ref elementArguments, out error)
                     || !ReadListWrap(wrappingElement, "parameters", ref parameters, out error)
@@ -537,7 +539,8 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "patterns", ref patterns, out error)
                     || !ReadListWrap(wrappingElement, "conditionalExpressions", ref conditionalExpressions, out error)
                     || !ReadListWrap(wrappingElement, "switchExpressions", ref switchExpressions, out error)
-                    || !ReadListWrap(wrappingElement, "assignments", ref assignments, out error))
+                    || !ReadListWrap(wrappingElement, "assignments", ref assignments, out error)
+                    || !ReadListWrap(wrappingElement, "queryClauses", ref queryClauses, out error))
                 {
                     return Invalid(error!);
                 }
@@ -568,7 +571,8 @@ public static class FormatConfigParser
                         Patterns = patterns,
                         ConditionalExpressions = conditionalExpressions,
                         SwitchExpressions = switchExpressions,
-                        Assignments = assignments
+                        Assignments = assignments,
+                        QueryClauses = queryClauses
                     }
                 };
             }

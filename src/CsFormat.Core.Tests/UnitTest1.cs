@@ -6,6 +6,37 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsQueryClausesOnePerLine()
+    {
+        const string source = "class C{void M(int[] values){var query=from n in values where n>0 select n;}}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { QueryClauses = ListWrapStyle.OnePerLine }
+        });
+
+        Assert.Contains("\n            from n in values", result.Text);
+        Assert.Contains("\n            where n > 0", result.Text);
+        Assert.Contains("\n            select n", result.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsQueryClausesWhenTheirWidthIsExceeded()
+    {
+        const string source = "class C{void M(int[] values){var query=from n in values where n>0 select n;}}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 38,
+            Wrapping = new WrappingOptions { QueryClauses = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 100 });
+
+        Assert.Contains("\n            where n > 0", narrow.Text);
+        Assert.Contains("from n in values where n > 0 select n", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsFunctionPointerParametersOnePerLine()
     {
         const string source = "unsafe class C{delegate*<int,string,void> field;}";
@@ -1199,7 +1230,8 @@ public sealed class CSharpFormatterTests
                   "patterns": "onePerLine",
                   "conditionalExpressions": "wrapWhenNeeded",
                   "switchExpressions": "onePerLine",
-                  "assignments": "wrapWhenNeeded"
+                  "assignments": "wrapWhenNeeded",
+                  "queryClauses": "onePerLine"
                 }
               }
             }
@@ -1276,6 +1308,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.ConditionalExpressions);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.SwitchExpressions);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Assignments);
+        Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.QueryClauses);
     }
 
     [Fact]

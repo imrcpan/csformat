@@ -67,4 +67,6 @@ public sealed record WrappingOptions
     public ListWrapStyle SwitchExpressions { get; init; }
 
     public ListWrapStyle Assignments { get; init; }
+
+    public ListWrapStyle QueryClauses { get; init; }
 }

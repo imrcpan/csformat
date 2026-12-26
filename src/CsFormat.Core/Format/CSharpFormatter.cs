@@ -285,6 +285,13 @@ public static class CSharpFormatter
             return;
         }
 
+        if (ShouldWrapQueryClause(next, source, options))
+        {
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            return;
+        }
+
         if (options.SimpleEmbeddedStatements != SimpleEmbeddedStatementPlacement.Preserve
             && IsEmbeddedStatement(previous, next))
         {
@@ -908,6 +915,28 @@ public static class CSharpFormatter
             _ when IsQueryClauseStart(token) => options.NewLineBetweenQueryClauses,
             _ => null
         };
+    }
+
+    private static bool ShouldWrapQueryClause(SyntaxToken token, string source, FormatOptions options)
+    {
+        if (!IsQueryClauseStart(token))
+        {
+            return false;
+        }
+
+        if (options.Wrapping.QueryClauses == ListWrapStyle.OnePerLine)
+        {
+            return true;
+        }
+
+        if (options.Wrapping.QueryClauses != ListWrapStyle.WrapWhenNeeded)
+        {
+            return false;
+        }
+
+        SyntaxNode? query = token.Parent?.AncestorsAndSelf()
+            .FirstOrDefault(node => node is QueryExpressionSyntax);
+        return query != null && ExceedsWidth(query, source, options.LineWidth, options.TabWidth);
     }
 
     private static bool IsQueryClauseStart(SyntaxToken token)

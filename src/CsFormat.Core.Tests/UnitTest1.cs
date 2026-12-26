@@ -6,6 +6,35 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsCheckedExpressionsOnePerLine()
+    {
+        const string source = "class C{int M(int value){return checked(VeryLongValueExpression);}}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { CheckedExpressions = ListWrapStyle.OnePerLine }
+        });
+
+        Assert.Contains("checked\n            (VeryLongValueExpression)", result.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsCheckedExpressionsWhenTheirWidthIsExceeded()
+    {
+        const string source = "class C{int M(int value){return unchecked(VeryLongValueExpression);}}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 30,
+            Wrapping = new WrappingOptions { CheckedExpressions = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 140 });
+
+        Assert.Contains("unchecked\n", narrow.Text);
+        Assert.Contains("unchecked(VeryLongValueExpression)", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsDefaultExpressionsOnePerLine()
     {
         const string source = "class C{VeryLongTypeName M(){return default(VeryLongTypeName);}}";
@@ -1729,6 +1758,7 @@ public sealed class CSharpFormatterTests
                   "newExpressions": "onePerLine",
                   "stackAllocExpressions": "wrapWhenNeeded",
                   "defaultExpressions": "onePerLine",
+                  "checkedExpressions": "wrapWhenNeeded",
                   "conditionalExpressions": "wrapWhenNeeded",
                   "switchExpressions": "onePerLine",
                   "assignments": "wrapWhenNeeded",
@@ -1823,6 +1853,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.NewExpressions);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.StackAllocExpressions);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.DefaultExpressions);
+        Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.CheckedExpressions);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.ConditionalExpressions);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.SwitchExpressions);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Assignments);

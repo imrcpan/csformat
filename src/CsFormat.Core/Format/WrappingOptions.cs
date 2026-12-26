@@ -96,6 +96,8 @@ public sealed record WrappingOptions
 
     public ListWrapStyle DefaultExpressions { get; init; }
 
+    public ListWrapStyle CheckedExpressions { get; init; }
+
     public ListWrapStyle ConditionalExpressions { get; init; }
 
     public ListWrapStyle SwitchExpressions { get; init; }

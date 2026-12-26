@@ -159,7 +159,7 @@ for (int index = 0; index < args.Length; index++)
     {
         validateConfig = true;
     }
-    else if (argument == "--quiet")
+    else if (argument == "--quiet" || argument == "-q")
     {
         quiet = true;
     }

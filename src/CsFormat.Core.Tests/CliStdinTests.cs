@@ -162,6 +162,14 @@ public sealed class CliStdinTests
             Assert.DoesNotContain($"Pass {Path.GetRelativePath(Environment.CurrentDirectory, passed)}", result.Stdout);
             Assert.Contains($"Formatted {Path.GetRelativePath(Environment.CurrentDirectory, formatted)}", result.Stdout);
             Assert.Contains("Style format complete!\nPass 1 files.\nFormatted 1 files.", result.Stdout);
+
+            await File.WriteAllTextAsync(formatted, "class D{}\n");
+            CliResult shortOption = await RunCli(string.Empty, "-q", "--check-only", "-f", passed, formatted);
+
+            Assert.Equal(0, shortOption.ExitCode);
+            Assert.DoesNotContain($"Pass {Path.GetRelativePath(Environment.CurrentDirectory, passed)}", shortOption.Stdout);
+            Assert.Contains($"NotPass {Path.GetRelativePath(Environment.CurrentDirectory, formatted)}", shortOption.Stdout);
+            Assert.Contains("Style check complete!\nPass 1 files.\nNotPass 1 files.", shortOption.Stdout);
         }
         finally
         {

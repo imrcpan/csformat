@@ -410,6 +410,11 @@ public static class CSharpFormatter
             return options.Wrapping.Parameters;
         }
 
+        if (parent is AttributeArgumentListSyntax)
+        {
+            return options.Wrapping.AttributeArguments;
+        }
+
         if (parent is TypeArgumentListSyntax)
         {
             return options.Wrapping.TypeArguments;

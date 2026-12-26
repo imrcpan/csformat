@@ -6,6 +6,39 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsAttributeArgumentsOnePerLine()
+    {
+        const string source = "[Info(first,second)] class C{}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { AttributeArguments = ListWrapStyle.OnePerLine }
+        });
+
+        Assert.Contains("Info(\n    first,\n    second\n)", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { AttributeArguments = ListWrapStyle.OnePerLine }
+        }).Text);
+    }
+
+    [Fact]
+    public void Format_WrapsAttributeArgumentsWhenTheirWidthIsExceeded()
+    {
+        const string source = "[Info(alpha,beta,gamma)] class C{}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 16,
+            Wrapping = new WrappingOptions { AttributeArguments = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 80 });
+
+        Assert.Contains("Info(\n", narrow.Text);
+        Assert.Contains("Info(alpha, beta, gamma)", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsTupleExpressionsAndTupleTypesIndependently()
     {
         const string source = "class C{(int First,string Second) value;void M(){var pair=(first,second);}}";
@@ -869,6 +902,7 @@ public sealed class CSharpFormatterTests
                 "wrapping": {
                   "arguments": "wrapWhenNeeded",
                   "parameters": "preserve",
+                  "attributeArguments": "wrapWhenNeeded",
                   "typeArguments": "wrapWhenNeeded",
                   "typeParameters": "onePerLine",
                   "tupleExpressions": "wrapWhenNeeded",
@@ -934,6 +968,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(SimpleEmbeddedStatementPlacement.NextLine, result.Options.SimpleEmbeddedStatements);
         Assert.True(result.Options.SpacesWithinGenericDelimiters);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Arguments);
+        Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.AttributeArguments);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.TypeArguments);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.TypeParameters);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.TupleExpressions);

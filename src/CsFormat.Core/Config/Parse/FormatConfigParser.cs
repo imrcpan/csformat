@@ -466,6 +466,7 @@ public static class FormatConfigParser
                     warnings,
                     "arguments",
                     "parameters",
+                    "attributeArguments",
                     "typeArguments",
                     "typeParameters",
                     "tupleExpressions",
@@ -484,6 +485,7 @@ public static class FormatConfigParser
 
                 ListWrapStyle arguments = options.Wrapping.Arguments;
                 ListWrapStyle parameters = options.Wrapping.Parameters;
+                ListWrapStyle attributeArguments = options.Wrapping.AttributeArguments;
                 ListWrapStyle typeArguments = options.Wrapping.TypeArguments;
                 ListWrapStyle typeParameters = options.Wrapping.TypeParameters;
                 ListWrapStyle tupleExpressions = options.Wrapping.TupleExpressions;
@@ -497,6 +499,7 @@ public static class FormatConfigParser
                 ListWrapStyle assignments = options.Wrapping.Assignments;
                 if (!ReadListWrap(wrappingElement, "arguments", ref arguments, out string? error)
                     || !ReadListWrap(wrappingElement, "parameters", ref parameters, out error)
+                    || !ReadListWrap(wrappingElement, "attributeArguments", ref attributeArguments, out error)
                     || !ReadListWrap(wrappingElement, "typeArguments", ref typeArguments, out error)
                     || !ReadListWrap(wrappingElement, "typeParameters", ref typeParameters, out error)
                     || !ReadListWrap(wrappingElement, "tupleExpressions", ref tupleExpressions, out error)
@@ -518,6 +521,7 @@ public static class FormatConfigParser
                     {
                         Arguments = arguments,
                         Parameters = parameters,
+                        AttributeArguments = attributeArguments,
                         TypeArguments = typeArguments,
                         TypeParameters = typeParameters,
                         TupleExpressions = tupleExpressions,

@@ -17,9 +17,9 @@ For example, in a project with 295 `.cs` files:
 
 | Tool | Time Usage | Command |
 |---|---|---|
-| jb cleanupcode | 34.4s | dotnet jb cleanupcode XXX.slnx --profile='Built-in: Reformat Code' --no-build |
-| csformat | 0.234s | csformat -j1 |
-| csformat | 0.135s | csformat -j4 |
+| cleanupcode | 34.4s | time dotnet jb cleanupcode XXX.slnx --profile='Built-in: Reformat Code' --no-build |
+| csformat | 0.234s | time csformat -j1 |
+| csformat | 0.135s | time csformat -j4 |
 
 ### Clear format conventions
 

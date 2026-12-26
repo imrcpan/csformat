@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- XML configuration example. -->
+<csformat version="1" root="true">
+  <format>
+    <lineWidth>100</lineWidth>
+    <finalNewline>true</finalNewline>
+    <indentation>
+      <size>4</size>
+    </indentation>
+  </format>
+</csformat>

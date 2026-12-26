@@ -1,0 +1,12 @@
+// JSONC configuration example. Comments are supported.
+{
+  "version": 1,
+  "root": true,
+  "format": {
+    "lineWidth": 100,
+    "finalNewline": true,
+    "indentation": {
+      "size": 4
+    }
+  }
+}

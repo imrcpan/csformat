@@ -183,6 +183,7 @@
             "castExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "awaitExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "prefixUnaryExpressions": { "$ref": "#/$defs/listWrapStyle" },
+            "prefixKeywordExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "conditionalExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "switchExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "assignments": { "$ref": "#/$defs/listWrapStyle" },

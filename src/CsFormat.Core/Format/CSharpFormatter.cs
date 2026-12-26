@@ -185,6 +185,13 @@ public static class CSharpFormatter
             return;
         }
 
+        if (ShouldWrapPrefixKeywordOperand(previous, source, options))
+        {
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            return;
+        }
+
         if (ShouldWrapPrefixUnaryOperand(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
@@ -618,6 +625,30 @@ public static class CSharpFormatter
         return style == ListWrapStyle.WrapWhenNeeded
             && token.Parent != null
             && ExceedsWidth(token.Parent, source, options.LineWidth, options.TabWidth);
+    }
+
+    private static bool ShouldWrapPrefixKeywordOperand(SyntaxToken token, string source, FormatOptions options)
+    {
+        SyntaxNode? expression = token.Parent;
+        bool isPrefixKeyword = expression is SizeOfExpressionSyntax sizeOf && sizeOf.Keyword == token
+            || expression is TypeOfExpressionSyntax typeOf && typeOf.Keyword == token
+            || token.Text == "nameof"
+                && expression is IdentifierNameSyntax identifier
+                && identifier.Parent is InvocationExpressionSyntax invocation
+                && invocation.Expression == identifier;
+        if (!isPrefixKeyword)
+        {
+            return false;
+        }
+
+        if (options.Wrapping.PrefixKeywordExpressions == ListWrapStyle.OnePerLine)
+        {
+            return true;
+        }
+
+        return options.Wrapping.PrefixKeywordExpressions == ListWrapStyle.WrapWhenNeeded
+            && expression != null
+            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
     }
 
     private static bool ShouldWrapPrefixUnaryOperand(SyntaxToken token, string source, FormatOptions options)

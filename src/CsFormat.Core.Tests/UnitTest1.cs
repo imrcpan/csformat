@@ -6,6 +6,35 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsPrefixKeywordExpressionsOnePerLine()
+    {
+        const string source = "class C{string M(){return nameof(VeryLongPropertyName);}}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { PrefixKeywordExpressions = ListWrapStyle.OnePerLine }
+        });
+
+        Assert.Contains("nameof\n            (VeryLongPropertyName)", result.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsPrefixKeywordExpressionsWhenTheirWidthIsExceeded()
+    {
+        const string source = "class C{string M(){return nameof(VeryLongPropertyName);}}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 20,
+            Wrapping = new WrappingOptions { PrefixKeywordExpressions = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 120 });
+
+        Assert.Contains("nameof\n", narrow.Text);
+        Assert.Contains("nameof(VeryLongPropertyName)", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsPrefixUnaryExpressionsOnePerLine()
     {
         const string source = "class C{bool M(bool first,bool second){return !first&&second;}}";
@@ -1579,6 +1608,7 @@ public sealed class CSharpFormatterTests
                   "castExpressions": "wrapWhenNeeded",
                   "awaitExpressions": "onePerLine",
                   "prefixUnaryExpressions": "wrapWhenNeeded",
+                  "prefixKeywordExpressions": "onePerLine",
                   "conditionalExpressions": "wrapWhenNeeded",
                   "switchExpressions": "onePerLine",
                   "assignments": "wrapWhenNeeded",
@@ -1668,6 +1698,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.CastExpressions);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.AwaitExpressions);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.PrefixUnaryExpressions);
+        Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.PrefixKeywordExpressions);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.ConditionalExpressions);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.SwitchExpressions);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Assignments);

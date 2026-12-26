@@ -107,15 +107,20 @@ public sealed class CliStdinTests
         string configPath = Path.Combine(root, "custom.csformat");
         try
         {
-            await File.WriteAllTextAsync(configPath, "{ \"version\": 1 }");
-            CliResult valid = await RunCli(string.Empty, "--validate-config", "--config", configPath);
+            await File.WriteAllTextAsync(configPath, "{ \"version\": 1, \"unknownSetting\": true }");
+            CliResult warning = await RunCli(string.Empty, "--validate-config", "--config", configPath);
+            CliResult strict = await RunCli(string.Empty, "--validate-config", "--strict-config", "--config", configPath);
 
             await File.WriteAllTextAsync(configPath, "{ \"version\": 99 }");
             CliResult invalid = await RunCli(string.Empty, "--validate-config", "--config", configPath);
 
-            Assert.Equal(0, valid.ExitCode);
-            Assert.Contains("valid", valid.Stdout, StringComparison.Ordinal);
-            Assert.Empty(valid.Stderr);
+            Assert.Equal(0, warning.ExitCode);
+            Assert.Contains("valid", warning.Stdout, StringComparison.Ordinal);
+            Assert.Contains("warning:", warning.Stdout, StringComparison.Ordinal);
+            Assert.Empty(warning.Stderr);
+            Assert.Equal(3, strict.ExitCode);
+            Assert.Contains("invalid", strict.Stdout, StringComparison.Ordinal);
+            Assert.Contains("error:", strict.Stdout, StringComparison.Ordinal);
             Assert.Equal(3, invalid.ExitCode);
             Assert.Contains("invalid", invalid.Stdout, StringComparison.Ordinal);
             Assert.Contains("error:", invalid.Stdout, StringComparison.Ordinal);

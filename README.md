@@ -1,7 +1,7 @@
 
 # csformat
 
-csformat is a high-performance, highly flexible CLI tool for formatting C# code.
+A high performance, highly flexible CLI tool for formatting C# code.
 
 ## Why csformat
 

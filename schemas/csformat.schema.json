@@ -191,6 +191,7 @@
             "checkedExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "withExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "asExpressions": { "$ref": "#/$defs/listWrapStyle" },
+            "isExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "conditionalExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "switchExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "assignments": { "$ref": "#/$defs/listWrapStyle" },

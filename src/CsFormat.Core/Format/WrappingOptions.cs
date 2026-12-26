@@ -102,6 +102,8 @@ public sealed record WrappingOptions
 
     public ListWrapStyle AsExpressions { get; init; }
 
+    public ListWrapStyle IsExpressions { get; init; }
+
     public ListWrapStyle ConditionalExpressions { get; init; }
 
     public ListWrapStyle SwitchExpressions { get; init; }

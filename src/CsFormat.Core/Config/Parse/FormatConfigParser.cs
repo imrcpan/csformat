@@ -504,6 +504,7 @@ public static class FormatConfigParser
                     "checkedExpressions",
                     "withExpressions",
                     "asExpressions",
+                    "isExpressions",
                     "conditionalExpressions",
                     "switchExpressions",
                     "assignments",
@@ -553,6 +554,7 @@ public static class FormatConfigParser
                 ListWrapStyle checkedExpressions = options.Wrapping.CheckedExpressions;
                 ListWrapStyle withExpressions = options.Wrapping.WithExpressions;
                 ListWrapStyle asExpressions = options.Wrapping.AsExpressions;
+                ListWrapStyle isExpressions = options.Wrapping.IsExpressions;
                 ListWrapStyle conditionalExpressions = options.Wrapping.ConditionalExpressions;
                 ListWrapStyle switchExpressions = options.Wrapping.SwitchExpressions;
                 ListWrapStyle assignments = options.Wrapping.Assignments;
@@ -596,6 +598,7 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "checkedExpressions", ref checkedExpressions, out error)
                     || !ReadListWrap(wrappingElement, "withExpressions", ref withExpressions, out error)
                     || !ReadListWrap(wrappingElement, "asExpressions", ref asExpressions, out error)
+                    || !ReadListWrap(wrappingElement, "isExpressions", ref isExpressions, out error)
                     || !ReadListWrap(wrappingElement, "conditionalExpressions", ref conditionalExpressions, out error)
                     || !ReadListWrap(wrappingElement, "switchExpressions", ref switchExpressions, out error)
                     || !ReadListWrap(wrappingElement, "assignments", ref assignments, out error)
@@ -659,6 +662,7 @@ public static class FormatConfigParser
                         CheckedExpressions = checkedExpressions,
                         WithExpressions = withExpressions,
                         AsExpressions = asExpressions,
+                        IsExpressions = isExpressions,
                         ConditionalExpressions = conditionalExpressions,
                         SwitchExpressions = switchExpressions,
                         Assignments = assignments,

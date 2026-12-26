@@ -168,6 +168,7 @@
             "arrayInitializer": { "$ref": "#/$defs/listWrapStyle" },
             "enumMembers": { "$ref": "#/$defs/listWrapStyle" },
             "collectionInitializer": { "$ref": "#/$defs/listWrapStyle" },
+            "collectionExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "fluentCalls": { "$ref": "#/$defs/listWrapStyle" },
             "binaryExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "patterns": { "$ref": "#/$defs/listWrapStyle" },

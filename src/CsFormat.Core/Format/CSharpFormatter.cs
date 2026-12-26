@@ -487,7 +487,7 @@ public static class CSharpFormatter
 
         if (parent is CollectionExpressionSyntax)
         {
-            return options.Wrapping.CollectionInitializer;
+            return options.Wrapping.CollectionExpressions ?? options.Wrapping.CollectionInitializer;
         }
 
         if (parent is EnumDeclarationSyntax)

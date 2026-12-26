@@ -481,6 +481,7 @@ public static class FormatConfigParser
                     "arrayInitializer",
                     "enumMembers",
                     "collectionInitializer",
+                    "collectionExpressions",
                     "fluentCalls",
                     "binaryExpressions",
                     "patterns",
@@ -510,6 +511,7 @@ public static class FormatConfigParser
                 ListWrapStyle arrayInitializer = options.Wrapping.ArrayInitializer;
                 ListWrapStyle enumMembers = options.Wrapping.EnumMembers;
                 ListWrapStyle collectionInitializer = options.Wrapping.CollectionInitializer;
+                ListWrapStyle? collectionExpressions = options.Wrapping.CollectionExpressions;
                 ListWrapStyle fluentCalls = options.Wrapping.FluentCalls;
                 ListWrapStyle binaryExpressions = options.Wrapping.BinaryExpressions;
                 ListWrapStyle patterns = options.Wrapping.Patterns;
@@ -545,6 +547,17 @@ public static class FormatConfigParser
                     return Invalid(error!);
                 }
 
+                ListWrapStyle collectionExpressionsValue = collectionExpressions ?? collectionInitializer;
+                if (!ReadListWrap(wrappingElement, "collectionExpressions", ref collectionExpressionsValue, out error))
+                {
+                    return Invalid(error!);
+                }
+
+                if (wrappingElement.TryGetProperty("collectionExpressions", out _))
+                {
+                    collectionExpressions = collectionExpressionsValue;
+                }
+
                 options = options with
                 {
                     Wrapping = options.Wrapping with
@@ -566,6 +579,7 @@ public static class FormatConfigParser
                         ArrayInitializer = arrayInitializer,
                         EnumMembers = enumMembers,
                         CollectionInitializer = collectionInitializer,
+                        CollectionExpressions = collectionExpressions,
                         FluentCalls = fluentCalls,
                         BinaryExpressions = binaryExpressions,
                         Patterns = patterns,

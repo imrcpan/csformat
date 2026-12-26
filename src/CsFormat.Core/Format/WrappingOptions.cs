@@ -56,6 +56,8 @@ public sealed record WrappingOptions
 
     public ListWrapStyle CollectionInitializer { get; init; }
 
+    public ListWrapStyle? CollectionExpressions { get; init; }
+
     public ListWrapStyle FluentCalls { get; init; }
 
     public ListWrapStyle BinaryExpressions { get; init; }

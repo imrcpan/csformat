@@ -225,7 +225,8 @@ public static class CSharpFormatter
         if ((previous.IsKind(SyntaxKind.OpenParenToken)
                 || previous.IsKind(SyntaxKind.OpenBraceToken)
                 || previous.IsKind(SyntaxKind.OpenBracketToken) && previous.Parent is CollectionExpressionSyntax
-                || previous.IsKind(SyntaxKind.LessThanToken) && IsGenericDelimiter(previous))
+                || previous.IsKind(SyntaxKind.LessThanToken) && IsGenericDelimiter(previous)
+                || previous.IsKind(SyntaxKind.ColonToken) && previous.Parent is BaseListSyntax)
             && ShouldWrapList(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
@@ -408,6 +409,11 @@ public static class CSharpFormatter
         if (parent is ParameterListSyntax)
         {
             return options.Wrapping.Parameters;
+        }
+
+        if (parent is BaseListSyntax)
+        {
+            return options.Wrapping.BaseTypes;
         }
 
         if (parent is AttributeArgumentListSyntax)
@@ -691,6 +697,11 @@ public static class CSharpFormatter
             }
             else if (node is AttributeArgumentListSyntax attributeArgumentList
                 && IsContinuationList(attributeArgumentList.Arguments, attributeArgumentList.OpenParenToken, token, source, options))
+            {
+                indentation++;
+            }
+            else if (node is BaseListSyntax baseList
+                && IsContinuationList(baseList.Types, baseList.ColonToken, token, source, options))
             {
                 indentation++;
             }

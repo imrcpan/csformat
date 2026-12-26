@@ -6,6 +6,35 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsBaseTypesOnePerLine()
+    {
+        const string source = "class C:BaseOne,IFirst,ISecond{}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { BaseTypes = ListWrapStyle.OnePerLine }
+        });
+
+        Assert.Contains("class C:\n    BaseOne,\n    IFirst,\n    ISecond", result.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsBaseTypesWhenTheirWidthIsExceeded()
+    {
+        const string source = "class C:BaseOne,IFirst,ISecond{}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 20,
+            Wrapping = new WrappingOptions { BaseTypes = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 80 });
+
+        Assert.Contains("class C:\n", narrow.Text);
+        Assert.Contains("class C:BaseOne, IFirst, ISecond", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsAttributeArgumentsOnePerLine()
     {
         const string source = "[Info(first,second)] class C{}";
@@ -902,6 +931,7 @@ public sealed class CSharpFormatterTests
                 "wrapping": {
                   "arguments": "wrapWhenNeeded",
                   "parameters": "preserve",
+                  "baseTypes": "onePerLine",
                   "attributeArguments": "wrapWhenNeeded",
                   "typeArguments": "wrapWhenNeeded",
                   "typeParameters": "onePerLine",
@@ -968,6 +998,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(SimpleEmbeddedStatementPlacement.NextLine, result.Options.SimpleEmbeddedStatements);
         Assert.True(result.Options.SpacesWithinGenericDelimiters);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Arguments);
+        Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.BaseTypes);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.AttributeArguments);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.TypeArguments);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.TypeParameters);

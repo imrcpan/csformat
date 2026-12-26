@@ -153,6 +153,7 @@
           "properties": {
             "arguments": { "$ref": "#/$defs/listWrapStyle" },
             "parameters": { "$ref": "#/$defs/listWrapStyle" },
+            "baseTypes": { "$ref": "#/$defs/listWrapStyle" },
             "attributeArguments": { "$ref": "#/$defs/listWrapStyle" },
             "typeArguments": { "$ref": "#/$defs/listWrapStyle" },
             "typeParameters": { "$ref": "#/$defs/listWrapStyle" },

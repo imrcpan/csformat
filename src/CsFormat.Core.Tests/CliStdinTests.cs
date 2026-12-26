@@ -157,6 +157,13 @@ public sealed class CliStdinTests
             Assert.Contains($"config: {configPath} (applied)", result.Stdout);
             Assert.Contains("effective: lineWidth=80", result.Stdout);
             Assert.Contains("effective: lineWidth=120", overridden.Stdout);
+
+            await File.WriteAllTextAsync(configPath, "{ \"version\": 1, \"files\": { \"exclude\": [\"Input.cs\"] } }");
+            CliResult excluded = await RunCli(string.Empty, "--explain-config", path);
+
+            Assert.Equal(0, excluded.ExitCode);
+            Assert.Contains("files: excluded", excluded.Stdout);
+            Assert.Contains("selected: False", excluded.Stdout);
             Assert.Equal(source, await File.ReadAllTextAsync(path));
             Assert.Empty(result.Stderr);
             Assert.Empty(overridden.Stderr);

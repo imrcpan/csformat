@@ -263,7 +263,7 @@ if (explainConfig)
                 finalNewlineOverride,
                 lineEndingOverrideSet,
                 lineEndingOverride);
-            WriteConfigExplanation(path, editorOptions, configs, effective);
+            WriteConfigExplanation(path, configs, effective);
             if (configs.Any(item => !item.Config.IsValid))
             {
                 explanationFailures++;
@@ -660,10 +660,10 @@ static void WriteUsage(TextWriter writer)
 
 static void WriteConfigExplanation(
     string sourcePath,
-    FormatOptions editorOptions,
     IReadOnlyList<(string Path, FormatConfigResult Config)> configs,
     FormatOptions effective)
 {
+    bool selected = true;
     Console.WriteLine($"{sourcePath}:");
     if (configs.Count == 0)
     {
@@ -676,9 +676,35 @@ static void WriteConfigExplanation(
         if (!config.IsValid)
         {
             Console.WriteLine($"    error: {config.Error}");
+            continue;
+        }
+
+        string configRoot = Path.GetDirectoryName(configPath)!;
+        string relativePath = Path.GetRelativePath(configRoot, Path.GetFullPath(sourcePath))
+            .Replace(Path.DirectorySeparatorChar, '/');
+        if (config.Files != null)
+        {
+            bool included = config.Files.Include.Count == 0
+                || config.Files.Include.Any(pattern => MatchesGlob(pattern, relativePath));
+            bool excluded = config.Files.Exclude.Any(pattern => MatchesGlob(pattern, relativePath));
+            selected = selected && included && !excluded;
+            Console.WriteLine($"    files: {(included && !excluded ? "included" : "excluded")}");
+        }
+
+        if (config.Overrides != null)
+        {
+            foreach (FormatOverride formatOverride in config.Overrides)
+            {
+                if (formatOverride.Include.Any(pattern => MatchesGlob(pattern, relativePath)))
+                {
+                    selected = formatOverride.Enabled;
+                    Console.WriteLine($"    override: {(formatOverride.Enabled ? "enabled" : "disabled")} ({string.Join(", ", formatOverride.Include)})");
+                }
+            }
         }
     }
 
+    Console.WriteLine($"  selected: {selected}");
     Console.WriteLine($"  effective: lineWidth={effective.LineWidth}, indentSize={effective.IndentSize}, useTabs={effective.UseTabs}, finalNewline={effective.FinalNewline}");
 }
 

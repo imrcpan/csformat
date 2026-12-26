@@ -490,6 +490,7 @@ public static class FormatConfigParser
                     "listPatterns",
                     "positionalPatterns",
                     "rangeExpressions",
+                    "parenthesizedExpressions",
                     "conditionalExpressions",
                     "switchExpressions",
                     "assignments",
@@ -525,6 +526,7 @@ public static class FormatConfigParser
                 ListWrapStyle listPatterns = options.Wrapping.ListPatterns;
                 ListWrapStyle positionalPatterns = options.Wrapping.PositionalPatterns;
                 ListWrapStyle rangeExpressions = options.Wrapping.RangeExpressions;
+                ListWrapStyle parenthesizedExpressions = options.Wrapping.ParenthesizedExpressions;
                 ListWrapStyle conditionalExpressions = options.Wrapping.ConditionalExpressions;
                 ListWrapStyle switchExpressions = options.Wrapping.SwitchExpressions;
                 ListWrapStyle assignments = options.Wrapping.Assignments;
@@ -554,6 +556,7 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "listPatterns", ref listPatterns, out error)
                     || !ReadListWrap(wrappingElement, "positionalPatterns", ref positionalPatterns, out error)
                     || !ReadListWrap(wrappingElement, "rangeExpressions", ref rangeExpressions, out error)
+                    || !ReadListWrap(wrappingElement, "parenthesizedExpressions", ref parenthesizedExpressions, out error)
                     || !ReadListWrap(wrappingElement, "conditionalExpressions", ref conditionalExpressions, out error)
                     || !ReadListWrap(wrappingElement, "switchExpressions", ref switchExpressions, out error)
                     || !ReadListWrap(wrappingElement, "assignments", ref assignments, out error)
@@ -603,6 +606,7 @@ public static class FormatConfigParser
                         ListPatterns = listPatterns,
                         PositionalPatterns = positionalPatterns,
                         RangeExpressions = rangeExpressions,
+                        ParenthesizedExpressions = parenthesizedExpressions,
                         ConditionalExpressions = conditionalExpressions,
                         SwitchExpressions = switchExpressions,
                         Assignments = assignments,

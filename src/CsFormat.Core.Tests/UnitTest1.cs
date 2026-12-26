@@ -6,6 +6,35 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsParenthesizedExpressionsOnePerLine()
+    {
+        const string source = "class C{int M(int first,int second){return (first+second+first);}}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { ParenthesizedExpressions = ListWrapStyle.OnePerLine }
+        });
+
+        Assert.Contains("return (\n            first + second + first\n        );", result.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsParenthesizedExpressionsWhenTheirWidthIsExceeded()
+    {
+        const string source = "class C{int M(int first,int second,int third){return (first+second+third+first+second);}}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 42,
+            Wrapping = new WrappingOptions { ParenthesizedExpressions = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 140 });
+
+        Assert.Contains("return (\n", narrow.Text);
+        Assert.Contains("return (first + second + third + first + second)", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsRangeExpressionsOnePerLine()
     {
         const string source = "class C{int[] M(int[] value){return value[LongStartIndex..LongEndIndex];}}";
@@ -1399,6 +1428,7 @@ public sealed class CSharpFormatterTests
                   "listPatterns": "wrapWhenNeeded",
                   "positionalPatterns": "onePerLine",
                   "rangeExpressions": "wrapWhenNeeded",
+                  "parenthesizedExpressions": "onePerLine",
                   "conditionalExpressions": "wrapWhenNeeded",
                   "switchExpressions": "onePerLine",
                   "assignments": "wrapWhenNeeded",
@@ -1482,6 +1512,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.ListPatterns);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.PositionalPatterns);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.RangeExpressions);
+        Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ParenthesizedExpressions);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.ConditionalExpressions);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.SwitchExpressions);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Assignments);

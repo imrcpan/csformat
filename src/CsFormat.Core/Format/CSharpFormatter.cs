@@ -507,6 +507,11 @@ public static class CSharpFormatter
             return options.Wrapping.PositionalPatterns;
         }
 
+        if (parent is ParenthesizedExpressionSyntax)
+        {
+            return options.Wrapping.ParenthesizedExpressions;
+        }
+
         if (parent is TupleExpressionSyntax)
         {
             return options.Wrapping.TupleExpressions;
@@ -930,7 +935,8 @@ public static class CSharpFormatter
             }
             else if (node is ParenthesizedExpressionSyntax parenthesizedExpression
                 && parenthesizedExpression.Expression.Span.Contains(token.Span)
-                && HasLineBreak(source, parenthesizedExpression.OpenParenToken.Span.End, parenthesizedExpression.Expression.SpanStart))
+                && (ShouldWrapList(parenthesizedExpression.OpenParenToken, source, options)
+                    || HasLineBreak(source, parenthesizedExpression.OpenParenToken.Span.End, parenthesizedExpression.Expression.SpanStart)))
             {
                 indentation++;
             }

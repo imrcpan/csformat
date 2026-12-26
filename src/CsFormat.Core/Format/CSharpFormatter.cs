@@ -420,6 +420,16 @@ public static class CSharpFormatter
             return options.Wrapping.TypeParameters;
         }
 
+        if (parent is TupleExpressionSyntax)
+        {
+            return options.Wrapping.TupleExpressions;
+        }
+
+        if (parent is TupleTypeSyntax)
+        {
+            return options.Wrapping.TupleTypes;
+        }
+
         if (parent is CollectionExpressionSyntax)
         {
             return options.Wrapping.CollectionInitializer;
@@ -686,6 +696,11 @@ public static class CSharpFormatter
             }
             else if (node is TupleExpressionSyntax tupleExpression
                 && IsContinuationList(tupleExpression.Arguments, tupleExpression.OpenParenToken, token, source, options))
+            {
+                indentation++;
+            }
+            else if (node is TupleTypeSyntax tupleType
+                && IsContinuationList(tupleType.Elements, tupleType.OpenParenToken, token, source, options))
             {
                 indentation++;
             }

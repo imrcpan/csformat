@@ -468,6 +468,8 @@ public static class FormatConfigParser
                     "parameters",
                     "typeArguments",
                     "typeParameters",
+                    "tupleExpressions",
+                    "tupleTypes",
                     "objectInitializer",
                     "collectionInitializer",
                     "fluentCalls",
@@ -484,6 +486,8 @@ public static class FormatConfigParser
                 ListWrapStyle parameters = options.Wrapping.Parameters;
                 ListWrapStyle typeArguments = options.Wrapping.TypeArguments;
                 ListWrapStyle typeParameters = options.Wrapping.TypeParameters;
+                ListWrapStyle tupleExpressions = options.Wrapping.TupleExpressions;
+                ListWrapStyle tupleTypes = options.Wrapping.TupleTypes;
                 ListWrapStyle objectInitializer = options.Wrapping.ObjectInitializer;
                 ListWrapStyle collectionInitializer = options.Wrapping.CollectionInitializer;
                 ListWrapStyle fluentCalls = options.Wrapping.FluentCalls;
@@ -495,6 +499,8 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "parameters", ref parameters, out error)
                     || !ReadListWrap(wrappingElement, "typeArguments", ref typeArguments, out error)
                     || !ReadListWrap(wrappingElement, "typeParameters", ref typeParameters, out error)
+                    || !ReadListWrap(wrappingElement, "tupleExpressions", ref tupleExpressions, out error)
+                    || !ReadListWrap(wrappingElement, "tupleTypes", ref tupleTypes, out error)
                     || !ReadListWrap(wrappingElement, "objectInitializer", ref objectInitializer, out error)
                     || !ReadListWrap(wrappingElement, "collectionInitializer", ref collectionInitializer, out error)
                     || !ReadListWrap(wrappingElement, "fluentCalls", ref fluentCalls, out error)
@@ -514,6 +520,8 @@ public static class FormatConfigParser
                         Parameters = parameters,
                         TypeArguments = typeArguments,
                         TypeParameters = typeParameters,
+                        TupleExpressions = tupleExpressions,
+                        TupleTypes = tupleTypes,
                         ObjectInitializer = objectInitializer,
                         CollectionInitializer = collectionInitializer,
                         FluentCalls = fluentCalls,

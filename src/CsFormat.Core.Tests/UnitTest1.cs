@@ -6,6 +6,52 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsTupleExpressionsAndTupleTypesIndependently()
+    {
+        const string source = "class C{(int First,string Second) value;void M(){var pair=(first,second);}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions
+            {
+                TupleTypes = ListWrapStyle.OnePerLine,
+                TupleExpressions = ListWrapStyle.OnePerLine
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("int First,\n", result.Text);
+        Assert.Contains("string Second", result.Text);
+        Assert.Contains("pair = (\n", result.Text);
+        Assert.Contains("first,\n", result.Text);
+        Assert.Contains("second\n", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_WrapsTupleListsWhenTheirWidthIsExceeded()
+    {
+        const string source = "class C{(int First,string Second) value;void M(){var pair=(first,second);}}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 15,
+            Wrapping = new WrappingOptions
+            {
+                TupleTypes = ListWrapStyle.WrapWhenNeeded,
+                TupleExpressions = ListWrapStyle.WrapWhenNeeded
+            }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 80 });
+
+        Assert.Contains("int First,\n", narrow.Text);
+        Assert.Contains("pair = (\n", narrow.Text);
+        Assert.Contains("(int First, string Second)", wide.Text);
+        Assert.Contains("(first, second)", wide.Text);
+    }
+
+    [Fact]
     public void Format_AddsConfiguredTokenSpacing()
     {
         const string source = "class C{void M(){int x=1+2;Call(x,2);if(x>0){x+=1;}}}";
@@ -825,6 +871,8 @@ public sealed class CSharpFormatterTests
                   "parameters": "preserve",
                   "typeArguments": "wrapWhenNeeded",
                   "typeParameters": "onePerLine",
+                  "tupleExpressions": "wrapWhenNeeded",
+                  "tupleTypes": "onePerLine",
                   "objectInitializer": "onePerLine",
                   "collectionInitializer": "preserve",
                   "fluentCalls": "wrapWhenNeeded",
@@ -888,6 +936,8 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Arguments);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.TypeArguments);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.TypeParameters);
+        Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.TupleExpressions);
+        Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.TupleTypes);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.Parameters);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ObjectInitializer);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.CollectionInitializer);

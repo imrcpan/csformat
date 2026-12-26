@@ -34,6 +34,14 @@ string? stdinFilenameOverride = null;
 var includePatterns = new List<string>();
 var excludePatterns = new List<string>();
 var paths = new List<string>();
+var statusLock = new object();
+int passFiles = 0;
+int formattedFiles = 0;
+int notPassFiles = 0;
+if (!args.Contains("--stdin", StringComparer.Ordinal))
+{
+    Console.WriteLine($"csformat version {BuildVersion.Value}");
+}
 
 for (int index = 0; index < args.Length; index++)
 {
@@ -45,7 +53,6 @@ for (int index = 0; index < args.Length; index++)
     }
     else if (argument == "--version" || argument == "-v")
     {
-        Console.WriteLine($"csformat {BuildVersion.Value}");
         return 0;
     }
     else if (argument == "--check")
@@ -659,6 +666,7 @@ Parallel.For(
                 {
                     System.Threading.Interlocked.Increment(ref configurationFailures);
                     failed[index] = true;
+                    ReportFileStatus(path, false, true);
                     return;
                 }
 
@@ -680,6 +688,7 @@ Parallel.For(
             {
                 diagnostics[index] = $"{path}: C# syntax errors; file was not changed.";
                 failed[index] = true;
+                ReportFileStatus(path, false, true);
                 return;
             }
 
@@ -695,11 +704,21 @@ Parallel.For(
                     File.WriteAllText(path, result.Text);
                 }
             }
+
+            ReportFileStatus(path, result.HasChanges, false);
+            if (outputTexts[index] != null)
+            {
+                lock (statusLock)
+                {
+                    Console.Write(outputTexts[index]);
+                }
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
             diagnostics[index] = $"{path}: {exception.Message}";
             failed[index] = true;
+            ReportFileStatus(path, false, true);
         }
     });
 
@@ -719,23 +738,6 @@ for (int index = 0; index < inputPaths.Count; index++)
     if (changed[index])
     {
         changedFiles++;
-        if (checkOnlyMode && !quiet)
-        {
-            Console.WriteLine($"{path}: needs formatting");
-        }
-        else if (checkOnly && !diffOnly && !quiet)
-        {
-            Console.WriteLine(path);
-        }
-    }
-    else if (checkOnlyMode && !failed[index] && !quiet)
-    {
-        Console.WriteLine($"{path}: formatted");
-    }
-
-    if (outputTexts[index] != null)
-    {
-        Console.Write(outputTexts[index]);
     }
 }
 
@@ -744,6 +746,7 @@ if (verbose && !quiet)
     Console.Error.WriteLine($"Processed {inputPaths.Count} files; {changedFiles} had formatting changes; {failures} failed.");
 }
 
+WriteStyleSummary();
 return configurationFailures > 0
     ? 3
     : failures > 0
@@ -751,6 +754,83 @@ return configurationFailures > 0
         : checkOnlyMode
             ? checkPass && changedFiles > 0 ? 1 : 0
             : checkOnly && changedFiles > 0 ? 2 : 0;
+
+void ReportFileStatus(string path, bool hasChanges, bool failed)
+{
+    if (checkOnly)
+    {
+        if (hasChanges || failed)
+        {
+            System.Threading.Interlocked.Increment(ref notPassFiles);
+            WriteFileStatus("NotPass", path, ConsoleColor.Red);
+        }
+        else
+        {
+            System.Threading.Interlocked.Increment(ref passFiles);
+            WriteFileStatus("Pass", path, ConsoleColor.Green);
+        }
+
+        return;
+    }
+
+    if (failed)
+    {
+        return;
+    }
+
+    if (hasChanges)
+    {
+        System.Threading.Interlocked.Increment(ref formattedFiles);
+        WriteFileStatus("Formatted", path, ConsoleColor.Yellow);
+    }
+    else
+    {
+        System.Threading.Interlocked.Increment(ref passFiles);
+        WriteFileStatus("Pass", path, ConsoleColor.Green);
+    }
+}
+
+void WriteFileStatus(string status, string path, ConsoleColor color)
+{
+    if (status == "Pass" && quiet)
+    {
+        return;
+    }
+
+    string relativePath = Path.GetRelativePath(Directory.GetCurrentDirectory(), Path.GetFullPath(path));
+    lock (statusLock)
+    {
+        ConsoleColor previousColor = Console.ForegroundColor;
+        try
+        {
+            Console.ForegroundColor = color;
+            Console.Write(status);
+            Console.ForegroundColor = previousColor;
+            Console.WriteLine($" {relativePath}");
+        }
+        finally
+        {
+            Console.ForegroundColor = previousColor;
+        }
+    }
+}
+
+void WriteStyleSummary()
+{
+    Console.WriteLine();
+    if (checkOnly)
+    {
+        Console.WriteLine("Style check complete!");
+        Console.WriteLine($"Pass {passFiles} files.");
+        Console.WriteLine($"NotPass {notPassFiles} files.");
+    }
+    else
+    {
+        Console.WriteLine("Style format complete!");
+        Console.WriteLine($"Pass {passFiles} files.");
+        Console.WriteLine($"Formatted {formattedFiles} files.");
+    }
+}
 
 async Task<int> ProcessWorkspaceStreaming(string root)
 {
@@ -787,6 +867,7 @@ async Task<int> ProcessWorkspaceStreaming(string root)
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
                 {
                     results.Add((path, null, $"{path}: {exception.Message}", [], true, false, false));
+                    ReportFileStatus(path, false, true);
                 }
             }
         }
@@ -874,6 +955,7 @@ async Task<int> ProcessWorkspaceStreaming(string root)
 
                     if (configFailed)
                     {
+                        ReportFileStatus(path, false, true);
                         continue;
                     }
 
@@ -895,6 +977,7 @@ async Task<int> ProcessWorkspaceStreaming(string root)
                     if (result.HasSyntaxErrors)
                     {
                         results.Add((path, null, $"{path}: C# syntax errors; file was not changed.", warnings.ToArray(), true, false, false));
+                        ReportFileStatus(path, false, true);
                         continue;
                     }
 
@@ -907,10 +990,19 @@ async Task<int> ProcessWorkspaceStreaming(string root)
                         ? UnifiedDiff.Create(path, source, result.Text)
                         : null;
                     results.Add((path, output, null, warnings.ToArray(), false, false, result.HasChanges));
+                    ReportFileStatus(path, result.HasChanges, false);
+                    if (output != null)
+                    {
+                        lock (statusLock)
+                        {
+                            Console.Write(output);
+                        }
+                    }
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
                 {
                     results.Add((path, null, $"{path}: {exception.Message}", [], true, false, false));
+                    ReportFileStatus(path, false, true);
                 }
             }
         }))
@@ -920,6 +1012,7 @@ async Task<int> ProcessWorkspaceStreaming(string root)
     if (scanError != null)
     {
         Console.Error.WriteLine($"{root}: {scanError.Message}");
+        WriteStyleSummary();
         return 1;
     }
 
@@ -950,23 +1043,6 @@ async Task<int> ProcessWorkspaceStreaming(string root)
         if (result.Changed)
         {
             changedFiles++;
-            if (checkOnlyMode && !quiet)
-            {
-                Console.WriteLine($"{result.Path}: needs formatting");
-            }
-            else if (checkOnly && !diffOnly && !quiet)
-            {
-                Console.WriteLine(result.Path);
-            }
-        }
-        else if (checkOnlyMode && !result.Failed && !quiet)
-        {
-            Console.WriteLine($"{result.Path}: formatted");
-        }
-
-        if (result.Output != null)
-        {
-            Console.Write(result.Output);
         }
     }
 
@@ -975,6 +1051,7 @@ async Task<int> ProcessWorkspaceStreaming(string root)
         Console.Error.WriteLine($"Processed {results.Count} files; {changedFiles} had formatting changes; {failures} failed.");
     }
 
+    WriteStyleSummary();
     return configurationFailures > 0
         ? 3
         : failures > 0

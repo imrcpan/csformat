@@ -13,7 +13,7 @@ public sealed class CliStdinTests
         CliResult result = await RunCli(string.Empty, "-v");
 
         Assert.Equal(0, result.ExitCode);
-        Assert.Equal("csformat 1.0.0\n", result.Stdout);
+        Assert.Equal("csformat version 1.0.0\n", result.Stdout);
         Assert.EndsWith("\n", result.Stdout, StringComparison.Ordinal);
         Assert.Empty(result.Stderr);
     }
@@ -127,12 +127,41 @@ public sealed class CliStdinTests
 
             Assert.Equal(0, compact.ExitCode);
             Assert.Equal(0, separated.ExitCode);
-            Assert.Equal(2, compact.Stdout.Split("needs formatting", StringSplitOptions.None).Length - 1);
-            Assert.Equal(2, separated.Stdout.Split("needs formatting", StringSplitOptions.None).Length - 1);
+            Assert.Contains("NotPass First.cs", compact.Stdout);
+            Assert.Contains("NotPass Second.cs", compact.Stdout);
+            Assert.Contains("NotPass First.cs", separated.Stdout);
+            Assert.Contains("NotPass Second.cs", separated.Stdout);
+            Assert.Contains("Style check complete!\nPass 0 files.\nNotPass 2 files.", compact.Stdout);
+            Assert.Contains("Style check complete!\nPass 0 files.\nNotPass 2 files.", separated.Stdout);
             Assert.Equal(source, await File.ReadAllTextAsync(first));
             Assert.Equal(source, await File.ReadAllTextAsync(second));
             Assert.Empty(compact.Stderr);
             Assert.Empty(separated.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task QuietHidesPassButKeepsFormattedStatusAndSummary()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-quiet-status-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        string passed = Path.Combine(root, "Pass.cs");
+        string formatted = Path.Combine(root, "Formatted.cs");
+        try
+        {
+            await File.WriteAllTextAsync(passed, CSharpFormatter.Format("class C{}\n").Text);
+            await File.WriteAllTextAsync(formatted, "class D{}\n");
+
+            CliResult result = await RunCli(string.Empty, "--quiet", "-f", passed, formatted);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.DoesNotContain($"Pass {Path.GetRelativePath(Environment.CurrentDirectory, passed)}", result.Stdout);
+            Assert.Contains($"Formatted {Path.GetRelativePath(Environment.CurrentDirectory, formatted)}", result.Stdout);
+            Assert.Contains("Style format complete!\nPass 1 files.\nFormatted 1 files.", result.Stdout);
         }
         finally
         {
@@ -155,7 +184,8 @@ public sealed class CliStdinTests
             CliResult failOnChanges = await RunCli(string.Empty, "--check-only", "--check-pass", path);
 
             Assert.Equal(0, reportOnly.ExitCode);
-            Assert.Contains("needs formatting", reportOnly.Stdout);
+            Assert.Contains("NotPass", reportOnly.Stdout);
+            Assert.Contains("Style check complete!\nPass 0 files.\nNotPass 1 files.", reportOnly.Stdout);
             Assert.Equal(1, failOnChanges.ExitCode);
             Assert.Equal(unformatted, await File.ReadAllTextAsync(path));
 
@@ -164,7 +194,8 @@ public sealed class CliStdinTests
             CliResult passes = await RunCli(string.Empty, "--check-only", "--check-pass", path);
 
             Assert.Equal(0, passes.ExitCode);
-            Assert.Contains("formatted", passes.Stdout);
+            Assert.Contains("Pass", passes.Stdout);
+            Assert.Contains("Style check complete!\nPass 1 files.\nNotPass 0 files.", passes.Stdout);
             Assert.Equal(formatted, await File.ReadAllTextAsync(path));
         }
         finally
@@ -316,7 +347,7 @@ public sealed class CliStdinTests
             CliResult result = await RunCli(string.Empty, "--list-files", "--exclude", "Skip.cs", root);
 
             Assert.Equal(0, result.ExitCode);
-            Assert.Equal($"{first}\n{second}\n", result.Stdout);
+            Assert.Equal($"csformat version 1.0.0\n{first}\n{second}\n", result.Stdout);
             Assert.Empty(result.Stderr);
             Assert.Equal("class First{}\n", await File.ReadAllTextAsync(first));
         }

@@ -82,6 +82,8 @@ public sealed record WrappingOptions
 
     public ListWrapStyle CastExpressions { get; init; }
 
+    public ListWrapStyle AwaitExpressions { get; init; }
+
     public ListWrapStyle ConditionalExpressions { get; init; }
 
     public ListWrapStyle SwitchExpressions { get; init; }

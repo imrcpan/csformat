@@ -494,6 +494,7 @@ public static class FormatConfigParser
                     "lambdaBodies",
                     "expressionBodies",
                     "castExpressions",
+                    "awaitExpressions",
                     "conditionalExpressions",
                     "switchExpressions",
                     "assignments",
@@ -533,6 +534,7 @@ public static class FormatConfigParser
                 ListWrapStyle lambdaBodies = options.Wrapping.LambdaBodies;
                 ListWrapStyle expressionBodies = options.Wrapping.ExpressionBodies;
                 ListWrapStyle castExpressions = options.Wrapping.CastExpressions;
+                ListWrapStyle awaitExpressions = options.Wrapping.AwaitExpressions;
                 ListWrapStyle conditionalExpressions = options.Wrapping.ConditionalExpressions;
                 ListWrapStyle switchExpressions = options.Wrapping.SwitchExpressions;
                 ListWrapStyle assignments = options.Wrapping.Assignments;
@@ -566,6 +568,7 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "lambdaBodies", ref lambdaBodies, out error)
                     || !ReadListWrap(wrappingElement, "expressionBodies", ref expressionBodies, out error)
                     || !ReadListWrap(wrappingElement, "castExpressions", ref castExpressions, out error)
+                    || !ReadListWrap(wrappingElement, "awaitExpressions", ref awaitExpressions, out error)
                     || !ReadListWrap(wrappingElement, "conditionalExpressions", ref conditionalExpressions, out error)
                     || !ReadListWrap(wrappingElement, "switchExpressions", ref switchExpressions, out error)
                     || !ReadListWrap(wrappingElement, "assignments", ref assignments, out error)
@@ -619,6 +622,7 @@ public static class FormatConfigParser
                         LambdaBodies = lambdaBodies,
                         ExpressionBodies = expressionBodies,
                         CastExpressions = castExpressions,
+                        AwaitExpressions = awaitExpressions,
                         ConditionalExpressions = conditionalExpressions,
                         SwitchExpressions = switchExpressions,
                         Assignments = assignments,

@@ -181,6 +181,7 @@
             "lambdaBodies": { "$ref": "#/$defs/listWrapStyle" },
             "expressionBodies": { "$ref": "#/$defs/listWrapStyle" },
             "castExpressions": { "$ref": "#/$defs/listWrapStyle" },
+            "awaitExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "conditionalExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "switchExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "assignments": { "$ref": "#/$defs/listWrapStyle" },

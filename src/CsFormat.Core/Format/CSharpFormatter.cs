@@ -215,6 +215,13 @@ public static class CSharpFormatter
             return;
         }
 
+        if (ShouldWrapRangeExpression(next, source, options))
+        {
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            return;
+        }
+
         if (ShouldWrapBinaryExpression(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
@@ -673,6 +680,22 @@ public static class CSharpFormatter
         }
 
         return false;
+    }
+
+    private static bool ShouldWrapRangeExpression(SyntaxToken token, string source, FormatOptions options)
+    {
+        if (token.Parent is not RangeExpressionSyntax expression || expression.OperatorToken != token)
+        {
+            return false;
+        }
+
+        if (options.Wrapping.RangeExpressions == ListWrapStyle.OnePerLine)
+        {
+            return true;
+        }
+
+        return options.Wrapping.RangeExpressions == ListWrapStyle.WrapWhenNeeded
+            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
     }
 
     private static bool ShouldWrapBinaryExpression(SyntaxToken token, string source, FormatOptions options)

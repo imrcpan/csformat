@@ -110,6 +110,37 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task WorkspaceModeAcceptsCompactAndSeparatedJobCounts()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-workspace-jobs-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        string first = Path.Combine(root, "First.cs");
+        string second = Path.Combine(root, "Second.cs");
+        const string source = "class C{}\n";
+        try
+        {
+            await File.WriteAllTextAsync(first, source);
+            await File.WriteAllTextAsync(second, source);
+
+            CliResult compact = await RunCliInDirectory(string.Empty, root, "--check-only", "-j8");
+            CliResult separated = await RunCliInDirectory(string.Empty, root, "--check-only", "-j", "8");
+
+            Assert.Equal(0, compact.ExitCode);
+            Assert.Equal(0, separated.ExitCode);
+            Assert.Equal(2, compact.Stdout.Split("needs formatting", StringSplitOptions.None).Length - 1);
+            Assert.Equal(2, separated.Stdout.Split("needs formatting", StringSplitOptions.None).Length - 1);
+            Assert.Equal(source, await File.ReadAllTextAsync(first));
+            Assert.Equal(source, await File.ReadAllTextAsync(second));
+            Assert.Empty(compact.Stderr);
+            Assert.Empty(separated.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task CheckOnlyReportsStatusAndCheckPassControlsExitCode()
     {
         string root = Path.Combine(Path.GetTempPath(), $"csformat-check-only-{Guid.NewGuid():N}");

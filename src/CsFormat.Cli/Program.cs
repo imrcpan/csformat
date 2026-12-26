@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Threading.Channels;
 using CsFormat.Cli;
 using CsFormat.Core.Config.Parse;
 using CsFormat.Core.Format;
@@ -21,7 +22,7 @@ bool checkConfig = false;
 string? checkConfigPath = null;
 bool quiet = false;
 bool verbose = false;
-int workerCount = 1;
+int workerCount = 4;
 int? lineWidthOverride = null;
 int? indentSizeOverride = null;
 bool? useTabsOverride = null;
@@ -167,17 +168,29 @@ for (int index = 0; index < args.Length; index++)
     {
         finalNewlineOverride = false;
     }
-    else if (argument == "--jobs")
+    else if (argument == "--jobs" || argument == "-j")
     {
         if (index + 1 >= args.Length
             || !int.TryParse(args[index + 1], out workerCount)
             || workerCount < 1)
         {
-            Console.Error.WriteLine("--jobs requires a positive worker count.");
+            Console.Error.WriteLine($"{argument} requires a positive worker count.");
             return 2;
         }
 
         index++;
+    }
+    else if (argument.StartsWith("-j", StringComparison.Ordinal)
+        && argument.Length > 2
+        && int.TryParse(argument.AsSpan(2), out int compactWorkerCount))
+    {
+        if (compactWorkerCount < 1)
+        {
+            Console.Error.WriteLine("-j requires a positive worker count.");
+            return 2;
+        }
+
+        workerCount = compactWorkerCount;
     }
     else if (argument == "--line-width")
     {
@@ -426,6 +439,11 @@ if (stdinMode)
     return checkOnlyMode
         ? checkPass && result.HasChanges ? 1 : 0
         : checkOnly && result.HasChanges ? 2 : 0;
+}
+
+if (paths.Count == 0 && !validateConfig && !explainConfig && !listFiles)
+{
+    return await ProcessWorkspaceStreaming(Directory.GetCurrentDirectory());
 }
 
 if (paths.Count == 0 && !validateConfig)
@@ -734,6 +752,271 @@ return configurationFailures > 0
             ? checkPass && changedFiles > 0 ? 1 : 0
             : checkOnly && changedFiles > 0 ? 2 : 0;
 
+async Task<int> ProcessWorkspaceStreaming(string root)
+{
+    int readAheadCount = checked(workerCount * 4);
+    var queue = Channel.CreateBounded<(string Path, string Source)>(new BoundedChannelOptions(readAheadCount)
+    {
+        FullMode = BoundedChannelFullMode.Wait,
+        SingleReader = workerCount == 1,
+        SingleWriter = true
+    });
+    var results = new ConcurrentBag<(
+        string Path,
+        string? Output,
+        string? Diagnostic,
+        string[] Warnings,
+        bool Failed,
+        bool ConfigFailed,
+        bool Changed)>();
+    var reportedWarnings = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
+    var reportedErrors = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
+    Exception? scanError = null;
+
+    Task producer = Task.Run(async () =>
+    {
+        try
+        {
+            foreach (string path in EnumerateWorkspaceFiles(root, includeGenerated, includePatterns, excludePatterns))
+            {
+                try
+                {
+                    string source = await File.ReadAllTextAsync(path);
+                    await queue.Writer.WriteAsync((path, source));
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
+                {
+                    results.Add((path, null, $"{path}: {exception.Message}", [], true, false, false));
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            scanError = exception;
+        }
+        finally
+        {
+            queue.Writer.TryComplete();
+        }
+    });
+
+    Task[] workers = Enumerable.Range(0, workerCount)
+        .Select(_ => Task.Run(async () =>
+        {
+            await foreach ((string path, string source) in queue.Reader.ReadAllAsync())
+            {
+                try
+                {
+                    FormatOptions editorOptions = EditorConfigParser.Parse(path);
+                    FormatOptions? options = editorOptions;
+                    bool configFailed = false;
+                    bool enabled = true;
+                    var warnings = new List<string>();
+                    foreach (string configPath in FindConfigPaths(path, configPathsCache, configPathOverride, noConfig))
+                    {
+                        string fullConfigPath = Path.GetFullPath(configPath);
+                        FormatConfigResult config = configCache.GetOrAdd(
+                            (fullConfigPath, options!, strictConfig),
+                            key => FormatConfigFileParser.Parse(
+                                key.Path,
+                                File.ReadAllText(key.Path),
+                                key.Strict,
+                                key.Defaults));
+                        if (!config.IsValid || config.Options == null)
+                        {
+                            string diagnostic = $"{fullConfigPath}: {config.Error}";
+                            results.Add((
+                                path,
+                                null,
+                                reportedErrors.TryAdd(diagnostic, 0) ? diagnostic : null,
+                                [],
+                                true,
+                                true,
+                                false));
+                            configFailed = true;
+                            break;
+                        }
+
+                        if (!strictConfig
+                            && config.Warnings != null
+                            && reportedWarnings.TryAdd(fullConfigPath, 0))
+                        {
+                            warnings.AddRange(config.Warnings.Select(warning => $"{fullConfigPath}: warning: {warning}"));
+                        }
+
+                        string relativePath = Path.GetRelativePath(Path.GetDirectoryName(fullConfigPath)!, path)
+                            .Replace(Path.DirectorySeparatorChar, '/');
+                        if (config.Files != null)
+                        {
+                            bool included = config.Files.Include.Count == 0
+                                || config.Files.Include.Any(pattern => MatchesGlob(pattern, relativePath));
+                            bool excluded = config.Files.Exclude.Any(pattern => MatchesGlob(pattern, relativePath));
+                            if (!included || excluded)
+                            {
+                                options = null;
+                                break;
+                            }
+                        }
+
+                        if (config.Overrides != null)
+                        {
+                            foreach (FormatOverride formatOverride in config.Overrides)
+                            {
+                                if (formatOverride.Include.Any(pattern => MatchesGlob(pattern, relativePath)))
+                                {
+                                    enabled = formatOverride.Enabled;
+                                }
+                            }
+                        }
+
+                        options = config.Options;
+                    }
+
+                    if (configFailed)
+                    {
+                        continue;
+                    }
+
+                    if (options == null || !enabled)
+                    {
+                        results.Add((path, null, null, warnings.ToArray(), false, false, false));
+                        continue;
+                    }
+
+                    options = ApplyCommandLineOverrides(
+                        options!,
+                        lineWidthOverride,
+                        indentSizeOverride,
+                        useTabsOverride,
+                        finalNewlineOverride,
+                        lineEndingOverrideSet,
+                        lineEndingOverride);
+                    FormatResult result = CSharpFormatter.Format(source, options);
+                    if (result.HasSyntaxErrors)
+                    {
+                        results.Add((path, null, $"{path}: C# syntax errors; file was not changed.", warnings.ToArray(), true, false, false));
+                        continue;
+                    }
+
+                    if (result.HasChanges && !checkOnly && !diffOnly)
+                    {
+                        await File.WriteAllTextAsync(path, result.Text);
+                    }
+
+                    string? output = result.HasChanges && diffOnly
+                        ? UnifiedDiff.Create(path, source, result.Text)
+                        : null;
+                    results.Add((path, output, null, warnings.ToArray(), false, false, result.HasChanges));
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
+                {
+                    results.Add((path, null, $"{path}: {exception.Message}", [], true, false, false));
+                }
+            }
+        }))
+        .ToArray();
+
+    await Task.WhenAll(workers.Append(producer));
+    if (scanError != null)
+    {
+        Console.Error.WriteLine($"{root}: {scanError.Message}");
+        return 1;
+    }
+
+    int failures = 0;
+    int configurationFailures = 0;
+    int changedFiles = 0;
+    foreach (var result in results.OrderBy(item => item.Path, StringComparer.Ordinal))
+    {
+        foreach (string warning in result.Warnings)
+        {
+            Console.Error.WriteLine(warning);
+        }
+
+        if (result.Diagnostic != null)
+        {
+            Console.Error.WriteLine(result.Diagnostic);
+        }
+
+        if (result.Failed)
+        {
+            failures++;
+            if (result.ConfigFailed)
+            {
+                configurationFailures++;
+            }
+        }
+
+        if (result.Changed)
+        {
+            changedFiles++;
+            if (checkOnlyMode && !quiet)
+            {
+                Console.WriteLine($"{result.Path}: needs formatting");
+            }
+            else if (checkOnly && !diffOnly && !quiet)
+            {
+                Console.WriteLine(result.Path);
+            }
+        }
+        else if (checkOnlyMode && !result.Failed && !quiet)
+        {
+            Console.WriteLine($"{result.Path}: formatted");
+        }
+
+        if (result.Output != null)
+        {
+            Console.Write(result.Output);
+        }
+    }
+
+    if (verbose && !quiet)
+    {
+        Console.Error.WriteLine($"Processed {results.Count} files; {changedFiles} had formatting changes; {failures} failed.");
+    }
+
+    return configurationFailures > 0
+        ? 3
+        : failures > 0
+            ? 1
+            : checkOnlyMode
+                ? checkPass && changedFiles > 0 ? 1 : 0
+                : checkOnly && changedFiles > 0 ? 2 : 0;
+}
+
+static IEnumerable<string> EnumerateWorkspaceFiles(
+    string root,
+    bool includeGenerated,
+    IReadOnlyList<string> includePatterns,
+    IReadOnlyList<string> excludePatterns)
+{
+    var pending = new Stack<string>();
+    pending.Push(root);
+    while (pending.Count > 0)
+    {
+        string directory = pending.Pop();
+        foreach (string filePath in Directory.EnumerateFiles(directory, "*.cs", SearchOption.TopDirectoryOnly))
+        {
+            if ((includeGenerated || !IsGenerated(filePath))
+                && MatchesFilePatterns(root, filePath, includePatterns, excludePatterns))
+            {
+                yield return filePath;
+            }
+        }
+
+        foreach (string child in Directory.EnumerateDirectories(
+            directory,
+            "*",
+            new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint }))
+        {
+            if (!IsExcludedDirectory(child))
+            {
+                pending.Push(child);
+            }
+        }
+    }
+}
+
 static FormatOptions ApplyCommandLineOverrides(
     FormatOptions options,
     int? lineWidth,
@@ -1004,7 +1287,7 @@ static List<(string Path, FormatConfigResult Config)> LoadConfigChain(
 
 static void WriteUsage(TextWriter writer)
 {
-    writer.WriteLine("Usage: csformat [--help] [-v|--version] [--check] [--check-only [--check-pass]] [-f|--file <file.cs> [...]] [--diff] [-c|--config <path>] [--no-config] [--list-files] [--validate-config] [--check-config [<path>]] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin [--stdin-filename <path>] | <file.cs|directory> [...]]");
+    writer.WriteLine("Usage: csformat [--help] [-v|--version] [--check] [--check-only [--check-pass]] [-f|--file <file.cs> [...]] [--diff] [-c|--config <path>] [--no-config] [--list-files] [--validate-config] [--check-config [<path>]] [--explain-config] [--quiet] [--verbose] [-j<count>|-j <count>|--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin [--stdin-filename <path>] | <file.cs|directory> [...]]");
 }
 
 static void WriteConfigExplanation(

@@ -6,6 +6,38 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsArrayInitializerElementsOnePerLine()
+    {
+        const string source = "class C{int[] M(){return new int[] {1,2,3};}}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { ArrayInitializer = ListWrapStyle.OnePerLine }
+        });
+
+        Assert.Contains("new int[] {\n", result.Text);
+        Assert.Contains("1,\n", result.Text);
+        Assert.Contains("2,\n", result.Text);
+        Assert.Contains("3\n", result.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsArrayInitializersWhenTheirWidthIsExceeded()
+    {
+        const string source = "class C{int[] M(){return new int[] {1,2,3};}}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 18,
+            Wrapping = new WrappingOptions { ArrayInitializer = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 80 });
+
+        Assert.Contains("new int[] {\n", narrow.Text);
+        Assert.Contains("new int[] {1, 2, 3}", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsElementArgumentsOnePerLine()
     {
         const string source = "class C{void M(int[,] values){var item=values[0,1];}}";
@@ -974,6 +1006,7 @@ public sealed class CSharpFormatterTests
                   "tupleExpressions": "wrapWhenNeeded",
                   "tupleTypes": "onePerLine",
                   "objectInitializer": "onePerLine",
+                  "arrayInitializer": "wrapWhenNeeded",
                   "collectionInitializer": "preserve",
                   "fluentCalls": "wrapWhenNeeded",
                   "binaryExpressions": "wrapWhenNeeded",
@@ -1043,6 +1076,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.TupleTypes);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.Parameters);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ObjectInitializer);
+        Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.ArrayInitializer);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.CollectionInitializer);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.FluentCalls);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.BinaryExpressions);

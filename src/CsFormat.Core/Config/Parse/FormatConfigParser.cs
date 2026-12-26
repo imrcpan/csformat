@@ -474,6 +474,7 @@ public static class FormatConfigParser
                     "tupleExpressions",
                     "tupleTypes",
                     "objectInitializer",
+                    "arrayInitializer",
                     "collectionInitializer",
                     "fluentCalls",
                     "binaryExpressions",
@@ -495,6 +496,7 @@ public static class FormatConfigParser
                 ListWrapStyle tupleExpressions = options.Wrapping.TupleExpressions;
                 ListWrapStyle tupleTypes = options.Wrapping.TupleTypes;
                 ListWrapStyle objectInitializer = options.Wrapping.ObjectInitializer;
+                ListWrapStyle arrayInitializer = options.Wrapping.ArrayInitializer;
                 ListWrapStyle collectionInitializer = options.Wrapping.CollectionInitializer;
                 ListWrapStyle fluentCalls = options.Wrapping.FluentCalls;
                 ListWrapStyle binaryExpressions = options.Wrapping.BinaryExpressions;
@@ -511,6 +513,7 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "tupleExpressions", ref tupleExpressions, out error)
                     || !ReadListWrap(wrappingElement, "tupleTypes", ref tupleTypes, out error)
                     || !ReadListWrap(wrappingElement, "objectInitializer", ref objectInitializer, out error)
+                    || !ReadListWrap(wrappingElement, "arrayInitializer", ref arrayInitializer, out error)
                     || !ReadListWrap(wrappingElement, "collectionInitializer", ref collectionInitializer, out error)
                     || !ReadListWrap(wrappingElement, "fluentCalls", ref fluentCalls, out error)
                     || !ReadListWrap(wrappingElement, "binaryExpressions", ref binaryExpressions, out error)
@@ -535,6 +538,7 @@ public static class FormatConfigParser
                         TupleExpressions = tupleExpressions,
                         TupleTypes = tupleTypes,
                         ObjectInitializer = objectInitializer,
+                        ArrayInitializer = arrayInitializer,
                         CollectionInitializer = collectionInitializer,
                         FluentCalls = fluentCalls,
                         BinaryExpressions = binaryExpressions,

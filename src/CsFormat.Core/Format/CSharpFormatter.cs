@@ -460,6 +460,11 @@ public static class CSharpFormatter
                 return options.Wrapping.ObjectInitializer;
             }
 
+            if (initializer.IsKind(SyntaxKind.ArrayInitializerExpression))
+            {
+                return options.Wrapping.ArrayInitializer;
+            }
+
             if (initializer.IsKind(SyntaxKind.CollectionInitializerExpression))
             {
                 return options.Wrapping.CollectionInitializer;

@@ -17,6 +17,8 @@ bool explainConfig = false;
 bool noConfig = false;
 bool listFiles = false;
 bool validateConfig = false;
+bool checkConfig = false;
+string? checkConfigPath = null;
 bool quiet = false;
 bool verbose = false;
 int workerCount = 1;
@@ -137,6 +139,14 @@ for (int index = 0; index < args.Length; index++)
     {
         listFiles = true;
     }
+    else if (argument == "--check-config")
+    {
+        checkConfig = true;
+        if (index + 1 < args.Length && !args[index + 1].StartsWith("-", StringComparison.Ordinal))
+        {
+            checkConfigPath = args[++index];
+        }
+    }
     else if (argument == "--validate-config")
     {
         validateConfig = true;
@@ -248,6 +258,75 @@ if (checkPass && !checkOnlyMode)
 {
     Console.Error.WriteLine("--check-pass requires --check-only.");
     return 2;
+}
+
+if (checkConfig)
+{
+    if (paths.Count > 0 || stdinMode || configPathOverride != null || noConfig)
+    {
+        Console.Error.WriteLine("--check-config cannot be combined with source paths or other config selection options.");
+        return 2;
+    }
+
+    string sourcePath = Path.Combine(Directory.GetCurrentDirectory(), "__csformat_check_config__.cs");
+    string[] configPaths;
+    try
+    {
+        configPaths = checkConfigPath == null
+            ? FindConfigPaths(sourcePath, configPathsCache, null, noConfig)
+            : [Path.GetFullPath(checkConfigPath)];
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+    {
+        Console.Error.WriteLine($"{checkConfigPath ?? Directory.GetCurrentDirectory()}: {exception.Message}");
+        return 3;
+    }
+
+    if (configPaths.Length == 0)
+    {
+        Console.WriteLine("No workspace configuration files found.");
+        return 0;
+    }
+
+    FormatOptions defaults = EditorConfigParser.Parse(sourcePath);
+    int configFailures = 0;
+    foreach (string configPath in configPaths)
+    {
+        string fullConfigPath = Path.GetFullPath(configPath);
+        try
+        {
+            FormatConfigResult config = FormatConfigFileParser.Parse(
+                fullConfigPath,
+                File.ReadAllText(fullConfigPath),
+                strictConfig,
+                defaults);
+            Console.WriteLine($"{fullConfigPath}: {(config.IsValid ? "valid" : "invalid")}");
+            if (!config.IsValid)
+            {
+                Console.WriteLine($"  error: {config.Error}");
+                configFailures++;
+                break;
+            }
+
+            if (config.Warnings != null)
+            {
+                foreach (string warning in config.Warnings)
+                {
+                    Console.WriteLine($"  warning: {warning}");
+                }
+            }
+
+            defaults = config.Options!;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Console.Error.WriteLine($"{fullConfigPath}: {exception.Message}");
+            configFailures++;
+            break;
+        }
+    }
+
+    return configFailures > 0 ? 3 : 0;
 }
 
 if (stdinFilenameOverride != null && !stdinMode)
@@ -925,7 +1004,7 @@ static List<(string Path, FormatConfigResult Config)> LoadConfigChain(
 
 static void WriteUsage(TextWriter writer)
 {
-    writer.WriteLine("Usage: csformat [--help] [-v|--version] [--check] [--check-only [--check-pass]] [-f|--file <file.cs> [...]] [--diff] [-c|--config <path>] [--no-config] [--list-files] [--validate-config] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin [--stdin-filename <path>] | <file.cs|directory> [...]]");
+    writer.WriteLine("Usage: csformat [--help] [-v|--version] [--check] [--check-only [--check-pass]] [-f|--file <file.cs> [...]] [--diff] [-c|--config <path>] [--no-config] [--list-files] [--validate-config] [--check-config [<path>]] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin [--stdin-filename <path>] | <file.cs|directory> [...]]");
 }
 
 static void WriteConfigExplanation(

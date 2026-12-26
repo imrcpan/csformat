@@ -19,6 +19,39 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task CheckConfigUsesWorkspaceDefaultOrExplicitPath()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-check-config-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        string workspaceConfig = Path.Combine(root, ".csformat.xml");
+        string explicitConfig = Path.Combine(root, "custom.any");
+        try
+        {
+            await File.WriteAllTextAsync(
+                workspaceConfig,
+                "<csformat version=\"1\"><format><lineWidth>90</lineWidth></format></csformat>");
+            await File.WriteAllTextAsync(explicitConfig, "version = 1\n[format]\nlineWidth = 88\n");
+
+            CliResult workspace = await RunCliInDirectory(string.Empty, root, "--check-config");
+            CliResult explicitFile = await RunCli(string.Empty, "--check-config", explicitConfig);
+
+            Assert.Equal(0, workspace.ExitCode);
+            Assert.Contains($"{workspaceConfig}: valid", workspace.Stdout);
+            Assert.Equal(0, explicitFile.ExitCode);
+            Assert.Contains($"{explicitConfig}: valid", explicitFile.Stdout);
+
+            await File.WriteAllTextAsync(explicitConfig, "version = 2\n");
+            CliResult invalid = await RunCli(string.Empty, "--check-config", explicitConfig);
+            Assert.Equal(3, invalid.ExitCode);
+            Assert.Contains("invalid", invalid.Stdout);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ExplicitFileListTouchesOnlyNamedFiles()
     {
         string root = Path.Combine(Path.GetTempPath(), $"csformat-file-list-{Guid.NewGuid():N}");
@@ -506,12 +539,12 @@ public sealed class CliStdinTests
 
     private static Task<CliResult> RunCli(string input, params string[] arguments)
     {
-        return RunCliInDirectory(input, null, arguments);
+        return RunCliInDirectory(input, Environment.CurrentDirectory, arguments);
     }
 
     private static async Task<CliResult> RunCliInDirectory(
         string input,
-        string? workingDirectory,
+        string workingDirectory,
         params string[] arguments)
     {
         string cliPath = await BuiltCliPath.Value;
@@ -521,7 +554,7 @@ public sealed class CliStdinTests
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            WorkingDirectory = workingDirectory ?? Environment.CurrentDirectory
+            WorkingDirectory = workingDirectory
         };
         startInfo.ArgumentList.Add(cliPath);
         foreach (string argument in arguments)

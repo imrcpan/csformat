@@ -1,11 +1,140 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- XML configuration example. -->
-<csformat version="1" root="true">
-  <format>
-    <lineWidth>100</lineWidth>
-    <finalNewline>true</finalNewline>
-    <indentation>
-      <size>4</size>
-    </indentation>
-  </format>
-</csformat>
+<!-- Keys are case-insensitive; this XML uses PascalCase names and values.
+     csformat XML example. Save ONE chosen example as .csformat at the repository root.
+     Use the CLI config checker before formatting.
+     Preview changes with the CLI diff option. -->
+<CsFormat Version="1" Root="true" BaseStyle="Default">
+  <!-- With no include list, all discovered C# files are eligible. -->
+  <Files>
+    <Exclude>**/bin/**</Exclude>
+    <Exclude>**/obj/**</Exclude>
+  </Files>
+
+  <!-- Overrides match paths after file selection and toggle formatting per file. -->
+  <!-- Repeat the overrides element for each rule; repeated elements form the list. -->
+  <Overrides>
+    <Include>**/Generated/**</Include>
+    <Include>**/*.g.cs</Include>
+    <Format><Enabled>false</Enabled></Format>
+  </Overrides>
+  <Overrides>
+    <Include>**/Migrations/**</Include>
+    <Include>**/*.Designer.cs</Include>
+    <Format><Enabled>false</Enabled></Format>
+  </Overrides>
+
+  <Format>
+    <!-- Indentation style is Space or Tab; size is the indent step. -->
+    <!-- TabWidth controls how many columns a Tab represents. -->
+    <Indentation>
+      <Style>Space</Style>
+      <Size>4</Size>
+      <TabWidth>4</TabWidth>
+    </Indentation>
+    <LineEnding>LF</LineEnding> <!-- Preserve, LF, or CRLF. -->
+    <LineWidth>100</LineWidth> <!-- Positive target width used by WrapWhenNeeded. -->
+    <BlankLinesBetweenMembers>1</BlankLinesBetweenMembers> <!-- 0 removes member blank lines. -->
+    <FinalNewline>true</FinalNewline> <!-- Ensure a newline at end of file. -->
+
+    <!-- true puts the following keyword or query clause on a new line. -->
+    <!-- false keeps it with the preceding block. -->
+    <NewLines>
+      <BeforeElse>false</BeforeElse>
+      <BeforeCatch>false</BeforeCatch>
+      <BeforeFinally>false</BeforeFinally>
+      <BeforeWhile>false</BeforeWhile>
+      <BetweenQueryClauses>false</BetweenQueryClauses>
+    </NewLines>
+
+    <!-- BinaryOperatorSpacing uses BeforeAndAfter, Before, After, or None. -->
+    <Spacing>
+      <SpaceAfterComma>true</SpaceAfterComma>
+      <SpaceAroundOperators>true</SpaceAroundOperators>
+      <BinaryOperatorSpacing>BeforeAndAfter</BinaryOperatorSpacing>
+      <SpaceAfterControlKeyword>true</SpaceAfterControlKeyword>
+      <SpaceAfterCast>true</SpaceAfterCast>
+      <SpaceBeforeLineComment>true</SpaceBeforeLineComment>
+      <SpaceAroundBlockComments>true</SpaceAroundBlockComments>
+      <SpacesWithinParentheses>false</SpacesWithinParentheses>
+      <SpacesWithinBrackets>false</SpacesWithinBrackets>
+      <SpacesWithinAttributes>false</SpacesWithinAttributes>
+      <SpacesWithinGenericDelimiters>false</SpacesWithinGenericDelimiters>
+    </Spacing>
+
+    <!-- Braces accept Preserve, SameLine, or NextLine. -->
+    <!-- The last three specialize ControlBlocks. -->
+    <Braces>
+      <Types>SameLine</Types>
+      <Methods>SameLine</Methods>
+      <Accessors>SameLine</Accessors>
+      <ControlBlocks>SameLine</ControlBlocks>
+      <Initializers>SameLine</Initializers>
+      <Namespaces>SameLine</Namespaces>
+      <Lambdas>SameLine</Lambdas>
+      <AnonymousMethods>SameLine</AnonymousMethods>
+      <IfStatements>NextLine</IfStatements>
+      <Loops>SameLine</Loops>
+      <SwitchStatements>Preserve</SwitchStatements>
+    </Braces>
+
+    <!-- SimpleBlocks: SingleLine or MultiLine. -->
+    <!-- SimpleEmbeddedStatements: Preserve, SameLine, or NextLine. -->
+    <Blocks>
+      <SimpleBlocks>MultiLine</SimpleBlocks>
+      <SimpleEmbeddedStatements>SameLine</SimpleEmbeddedStatements>
+    </Blocks>
+
+    <!-- Preserve keeps existing breaks; OnePerLine puts each item on its own line. -->
+    <!-- WrapWhenNeeded wraps only when the expression exceeds LineWidth. -->
+    <Wrapping>
+      <!-- Call, type, attribute, and tuple lists. -->
+      <Arguments>WrapWhenNeeded</Arguments>
+      <ElementArguments>WrapWhenNeeded</ElementArguments>
+      <Parameters>OnePerLine</Parameters>
+      <BaseTypes>WrapWhenNeeded</BaseTypes>
+      <AttributeArguments>WrapWhenNeeded</AttributeArguments>
+      <AttributeLists>OnePerLine</AttributeLists>
+      <TypeArguments>WrapWhenNeeded</TypeArguments>
+      <FunctionPointerParameters>OnePerLine</FunctionPointerParameters>
+      <TypeParameters>WrapWhenNeeded</TypeParameters>
+      <TypeConstraints>OnePerLine</TypeConstraints>
+      <TupleExpressions>WrapWhenNeeded</TupleExpressions>
+      <TupleTypes>WrapWhenNeeded</TupleTypes>
+      <!-- Initializer and collection lists. -->
+      <ObjectInitializer>WrapWhenNeeded</ObjectInitializer>
+      <AnonymousObjectInitializer>WrapWhenNeeded</AnonymousObjectInitializer>
+      <ArrayInitializer>WrapWhenNeeded</ArrayInitializer>
+      <EnumMembers>OnePerLine</EnumMembers>
+      <CollectionInitializer>WrapWhenNeeded</CollectionInitializer>
+      <CollectionExpressions>WrapWhenNeeded</CollectionExpressions>
+      <!-- Expressions, patterns, chains, and query clauses. -->
+      <FluentCalls>WrapWhenNeeded</FluentCalls>
+      <ConditionalAccessCalls>WrapWhenNeeded</ConditionalAccessCalls>
+      <BinaryExpressions>WrapWhenNeeded</BinaryExpressions>
+      <Patterns>WrapWhenNeeded</Patterns>
+      <PropertyPatterns>WrapWhenNeeded</PropertyPatterns>
+      <ListPatterns>WrapWhenNeeded</ListPatterns>
+      <PositionalPatterns>WrapWhenNeeded</PositionalPatterns>
+      <RangeExpressions>Preserve</RangeExpressions>
+      <ParenthesizedExpressions>Preserve</ParenthesizedExpressions>
+      <LambdaBodies>WrapWhenNeeded</LambdaBodies>
+      <ExpressionBodies>WrapWhenNeeded</ExpressionBodies>
+      <CastExpressions>WrapWhenNeeded</CastExpressions>
+      <AwaitExpressions>WrapWhenNeeded</AwaitExpressions>
+      <PrefixUnaryExpressions>Preserve</PrefixUnaryExpressions>
+      <PrefixKeywordExpressions>WrapWhenNeeded</PrefixKeywordExpressions>
+      <ThrowExpressions>WrapWhenNeeded</ThrowExpressions>
+      <NewExpressions>WrapWhenNeeded</NewExpressions>
+      <StackAllocExpressions>WrapWhenNeeded</StackAllocExpressions>
+      <DefaultExpressions>Preserve</DefaultExpressions>
+      <CheckedExpressions>WrapWhenNeeded</CheckedExpressions>
+      <WithExpressions>WrapWhenNeeded</WithExpressions>
+      <AsExpressions>WrapWhenNeeded</AsExpressions>
+      <IsExpressions>WrapWhenNeeded</IsExpressions>
+      <ConditionalExpressions>WrapWhenNeeded</ConditionalExpressions>
+      <SwitchExpressions>WrapWhenNeeded</SwitchExpressions>
+      <Assignments>WrapWhenNeeded</Assignments>
+      <QueryClauses>OnePerLine</QueryClauses>
+    </Wrapping>
+  </Format>
+</CsFormat>

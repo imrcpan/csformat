@@ -57,7 +57,7 @@ public static class FormatConfigParser
                 return Invalid("The configuration root must be an object.");
             }
 
-            if (!root.TryGetProperty("version", out JsonElement version)
+            if (!root.TryGetPropertyIgnoreCase("version", out JsonElement version)
                 || version.ValueKind != JsonValueKind.Number
                 || !version.TryGetInt32(out int versionNumber)
                 || versionNumber != 1)
@@ -75,7 +75,7 @@ public static class FormatConfigParser
             }
 
             bool stopsInheritance = false;
-            if (root.TryGetProperty("root", out JsonElement rootMarker))
+            if (root.TryGetPropertyIgnoreCase("root", out JsonElement rootMarker))
             {
                 if (rootMarker.ValueKind != JsonValueKind.True && rootMarker.ValueKind != JsonValueKind.False)
                 {
@@ -85,14 +85,14 @@ public static class FormatConfigParser
                 stopsInheritance = rootMarker.GetBoolean();
             }
 
-            if (root.TryGetProperty("baseStyle", out JsonElement baseStyle)
-                && (baseStyle.ValueKind != JsonValueKind.String || baseStyle.GetString() != "default"))
+            if (root.TryGetPropertyIgnoreCase("baseStyle", out JsonElement baseStyle)
+                && (baseStyle.ValueKind != JsonValueKind.String || !string.Equals(baseStyle.GetString(), "default", StringComparison.OrdinalIgnoreCase)))
             {
                 return Invalid("Only the default baseStyle is currently supported.");
             }
 
             FormatFilePatterns? files = null;
-            if (root.TryGetProperty("files", out JsonElement filesElement))
+            if (root.TryGetPropertyIgnoreCase("files", out JsonElement filesElement))
             {
                 if (filesElement.ValueKind != JsonValueKind.Object)
                 {
@@ -117,7 +117,7 @@ public static class FormatConfigParser
             }
 
             var overrides = new List<FormatOverride>();
-            if (root.TryGetProperty("overrides", out JsonElement overridesElement))
+            if (root.TryGetPropertyIgnoreCase("overrides", out JsonElement overridesElement))
             {
                 if (overridesElement.ValueKind != JsonValueKind.Array)
                 {
@@ -154,7 +154,7 @@ public static class FormatConfigParser
                         return Invalid($"overrides[{overrideIndex}].include must contain at least one pattern.");
                     }
 
-                    if (!overrideElement.TryGetProperty("format", out JsonElement overrideFormat)
+                    if (!overrideElement.TryGetPropertyIgnoreCase("format", out JsonElement overrideFormat)
                         || overrideFormat.ValueKind != JsonValueKind.Object)
                     {
                         return Invalid($"overrides[{overrideIndex}].format must be an object.");
@@ -166,7 +166,7 @@ public static class FormatConfigParser
                         return Invalid(overrideFormatError);
                     }
 
-                    if (!overrideFormat.TryGetProperty("enabled", out JsonElement enabled)
+                    if (!overrideFormat.TryGetPropertyIgnoreCase("enabled", out JsonElement enabled)
                         || enabled.ValueKind != JsonValueKind.True && enabled.ValueKind != JsonValueKind.False)
                     {
                         return Invalid($"overrides[{overrideIndex}].format.enabled must be a boolean.");
@@ -178,7 +178,7 @@ public static class FormatConfigParser
             }
 
             FormatOptions options = defaults ?? new();
-            if (!root.TryGetProperty("format", out JsonElement format))
+            if (!root.TryGetPropertyIgnoreCase("format", out JsonElement format))
             {
                 return new FormatConfigResult(options, null, files, overrides, warnings, stopsInheritance);
             }
@@ -194,7 +194,7 @@ public static class FormatConfigParser
                 return Invalid(formatError);
             }
 
-            if (format.TryGetProperty("indentation", out JsonElement indentation))
+            if (format.TryGetPropertyIgnoreCase("indentation", out JsonElement indentation))
             {
                 if (indentation.ValueKind != JsonValueKind.Object)
                 {
@@ -208,7 +208,7 @@ public static class FormatConfigParser
                 }
 
                 bool useTabs = options.UseTabs;
-                if (indentation.TryGetProperty("style", out JsonElement style))
+                if (indentation.TryGetPropertyIgnoreCase("style", out JsonElement style))
                 {
                     if (style.ValueKind != JsonValueKind.String)
                     {
@@ -216,16 +216,16 @@ public static class FormatConfigParser
                     }
 
                     string? styleName = style.GetString();
-                    if (styleName != "space" && styleName != "tab")
+                    if (!string.Equals(styleName, "space", StringComparison.OrdinalIgnoreCase) && !string.Equals(styleName, "tab", StringComparison.OrdinalIgnoreCase))
                     {
                         return Invalid("indentation.style must be 'space' or 'tab'.");
                     }
 
-                    useTabs = styleName == "tab";
+                    useTabs = string.Equals(styleName, "tab", StringComparison.OrdinalIgnoreCase);
                 }
 
                 int indentSize = options.IndentSize;
-                if (indentation.TryGetProperty("size", out JsonElement size))
+                if (indentation.TryGetPropertyIgnoreCase("size", out JsonElement size))
                 {
                     if (size.ValueKind != JsonValueKind.Number
                         || !size.TryGetInt32(out indentSize)
@@ -236,7 +236,7 @@ public static class FormatConfigParser
                 }
 
                 int tabWidth = options.TabWidth;
-                if (indentation.TryGetProperty("tabWidth", out JsonElement tabWidthElement))
+                if (indentation.TryGetPropertyIgnoreCase("tabWidth", out JsonElement tabWidthElement))
                 {
                     if (tabWidthElement.ValueKind != JsonValueKind.Number
                         || !tabWidthElement.TryGetInt32(out tabWidth)
@@ -249,7 +249,7 @@ public static class FormatConfigParser
                 options = options with { UseTabs = useTabs, IndentSize = indentSize, TabWidth = tabWidth };
             }
 
-            if (format.TryGetProperty("finalNewline", out JsonElement finalNewline))
+            if (format.TryGetPropertyIgnoreCase("finalNewline", out JsonElement finalNewline))
             {
                 if (finalNewline.ValueKind != JsonValueKind.True && finalNewline.ValueKind != JsonValueKind.False)
                 {
@@ -259,7 +259,7 @@ public static class FormatConfigParser
                 options = options with { FinalNewline = finalNewline.GetBoolean() };
             }
 
-            if (format.TryGetProperty("lineWidth", out JsonElement lineWidth))
+            if (format.TryGetPropertyIgnoreCase("lineWidth", out JsonElement lineWidth))
             {
                 if (lineWidth.ValueKind != JsonValueKind.Number
                     || !lineWidth.TryGetInt32(out int width)
@@ -271,7 +271,7 @@ public static class FormatConfigParser
                 options = options with { LineWidth = width };
             }
 
-            if (format.TryGetProperty("blankLinesBetweenMembers", out JsonElement blankLines))
+            if (format.TryGetPropertyIgnoreCase("blankLinesBetweenMembers", out JsonElement blankLines))
             {
                 if (blankLines.ValueKind != JsonValueKind.Number
                     || !blankLines.TryGetInt32(out int count)
@@ -283,7 +283,7 @@ public static class FormatConfigParser
                 options = options with { BlankLinesBetweenMembers = count };
             }
 
-            if (format.TryGetProperty("lineEnding", out JsonElement lineEnding))
+            if (format.TryGetPropertyIgnoreCase("lineEnding", out JsonElement lineEnding))
             {
                 if (lineEnding.ValueKind != JsonValueKind.String)
                 {
@@ -291,21 +291,22 @@ public static class FormatConfigParser
                 }
 
                 string? value = lineEnding.GetString();
-                if (value != "preserve" && value != "lf" && value != "crlf")
+                if (!string.Equals(value, "preserve", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(value, "lf", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(value, "crlf", StringComparison.OrdinalIgnoreCase))
                 {
                     return Invalid("lineEnding must be 'preserve', 'lf', or 'crlf'.");
                 }
 
-                string? newLine = value switch
-                {
-                    "lf" => "\n",
-                    "crlf" => "\r\n",
-                    _ => null
-                };
+                string? newLine = string.Equals(value, "lf", StringComparison.OrdinalIgnoreCase)
+                    ? "\n"
+                    : string.Equals(value, "crlf", StringComparison.OrdinalIgnoreCase)
+                        ? "\r\n"
+                        : null;
                 options = options with { NewLine = newLine };
             }
 
-            if (format.TryGetProperty("spacing", out JsonElement spacing))
+            if (format.TryGetPropertyIgnoreCase("spacing", out JsonElement spacing))
             {
                 if (spacing.ValueKind != JsonValueKind.Object)
                 {
@@ -375,7 +376,7 @@ public static class FormatConfigParser
                 };
             }
 
-            if (format.TryGetProperty("braces", out JsonElement bracesElement))
+            if (format.TryGetPropertyIgnoreCase("braces", out JsonElement bracesElement))
             {
                 if (bracesElement.ValueKind != JsonValueKind.Object)
                 {
@@ -453,7 +454,7 @@ public static class FormatConfigParser
                 };
             }
 
-            if (format.TryGetProperty("wrapping", out JsonElement wrappingElement))
+            if (format.TryGetPropertyIgnoreCase("wrapping", out JsonElement wrappingElement))
             {
                 if (wrappingElement.ValueKind != JsonValueKind.Object)
                 {
@@ -613,7 +614,7 @@ public static class FormatConfigParser
                     return Invalid(error!);
                 }
 
-                if (wrappingElement.TryGetProperty("collectionExpressions", out _))
+                if (wrappingElement.TryGetPropertyIgnoreCase("collectionExpressions", out _))
                 {
                     collectionExpressions = collectionExpressionsValue;
                 }
@@ -671,7 +672,7 @@ public static class FormatConfigParser
                 };
             }
 
-            if (format.TryGetProperty("newLines", out JsonElement newLines))
+            if (format.TryGetPropertyIgnoreCase("newLines", out JsonElement newLines))
             {
                 if (newLines.ValueKind != JsonValueKind.Object)
                 {
@@ -708,7 +709,7 @@ public static class FormatConfigParser
                 };
             }
 
-            if (format.TryGetProperty("blocks", out JsonElement blocks))
+            if (format.TryGetPropertyIgnoreCase("blocks", out JsonElement blocks))
             {
                 if (blocks.ValueKind != JsonValueKind.Object)
                 {
@@ -721,7 +722,7 @@ public static class FormatConfigParser
                     return Invalid(blocksError);
                 }
 
-                if (blocks.TryGetProperty("simpleEmbeddedStatements", out JsonElement embeddedStatements))
+                if (blocks.TryGetPropertyIgnoreCase("simpleEmbeddedStatements", out JsonElement embeddedStatements))
                 {
                     if (embeddedStatements.ValueKind != JsonValueKind.String)
                     {
@@ -729,21 +730,21 @@ public static class FormatConfigParser
                     }
 
                     string? placement = embeddedStatements.GetString();
-                    if (placement == "preserve")
+                    if (string.Equals(placement, "preserve", StringComparison.OrdinalIgnoreCase))
                     {
                         options = options with
                         {
                             SimpleEmbeddedStatements = SimpleEmbeddedStatementPlacement.Preserve
                         };
                     }
-                    else if (placement == "sameLine")
+                    else if (string.Equals(placement, "sameLine", StringComparison.OrdinalIgnoreCase))
                     {
                         options = options with
                         {
                             SimpleEmbeddedStatements = SimpleEmbeddedStatementPlacement.SameLine
                         };
                     }
-                    else if (placement == "nextLine")
+                    else if (string.Equals(placement, "nextLine", StringComparison.OrdinalIgnoreCase))
                     {
                         options = options with
                         {
@@ -756,7 +757,7 @@ public static class FormatConfigParser
                     }
                 }
 
-                if (blocks.TryGetProperty("simpleBlocks", out JsonElement simpleBlocks))
+                if (blocks.TryGetPropertyIgnoreCase("simpleBlocks", out JsonElement simpleBlocks))
                 {
                     if (simpleBlocks.ValueKind != JsonValueKind.String)
                     {
@@ -764,11 +765,11 @@ public static class FormatConfigParser
                     }
 
                     string? style = simpleBlocks.GetString();
-                    if (style == "singleLine")
+                    if (string.Equals(style, "singleLine", StringComparison.OrdinalIgnoreCase))
                     {
                         options = options with { SimpleBlocks = SimpleBlockStyle.SingleLine };
                     }
-                    else if (style == "multiLine")
+                    else if (string.Equals(style, "multiLine", StringComparison.OrdinalIgnoreCase))
                     {
                         options = options with { SimpleBlocks = SimpleBlockStyle.MultiLine };
                     }
@@ -799,7 +800,7 @@ public static class FormatConfigParser
                 });
             JsonElement root = document.RootElement;
             return root.ValueKind == JsonValueKind.Object
-                && root.TryGetProperty("root", out JsonElement rootMarker)
+                && root.TryGetPropertyIgnoreCase("root", out JsonElement rootMarker)
                 && rootMarker.ValueKind == JsonValueKind.True;
         }
         catch (JsonException)
@@ -824,7 +825,7 @@ public static class FormatConfigParser
         {
             if (reader.TokenType == JsonTokenType.PropertyName
                 && reader.CurrentDepth == 1
-                && reader.ValueTextEquals("version"u8)
+                && string.Equals(reader.GetString(), "version", StringComparison.OrdinalIgnoreCase)
                 && reader.Read())
             {
                 GetLocation(utf8, reader.TokenStartIndex, out line, out column);
@@ -864,7 +865,7 @@ public static class FormatConfigParser
         string section = "files")
     {
         error = null;
-        if (!parent.TryGetProperty(name, out JsonElement element))
+        if (!parent.TryGetPropertyIgnoreCase(name, out JsonElement element))
         {
             return true;
         }
@@ -896,7 +897,7 @@ public static class FormatConfigParser
         out string? error)
     {
         error = null;
-        if (!parent.TryGetProperty(name, out JsonElement element))
+        if (!parent.TryGetPropertyIgnoreCase(name, out JsonElement element))
         {
             return true;
         }
@@ -908,25 +909,25 @@ public static class FormatConfigParser
         }
 
         string? value = element.GetString();
-        if (value == "beforeAndAfter")
+        if (string.Equals(value, "beforeAndAfter", StringComparison.OrdinalIgnoreCase))
         {
             style = OperatorSpacingStyle.BeforeAndAfter;
             return true;
         }
 
-        if (value == "before")
+        if (string.Equals(value, "before", StringComparison.OrdinalIgnoreCase))
         {
             style = OperatorSpacingStyle.Before;
             return true;
         }
 
-        if (value == "after")
+        if (string.Equals(value, "after", StringComparison.OrdinalIgnoreCase))
         {
             style = OperatorSpacingStyle.After;
             return true;
         }
 
-        if (value == "none")
+        if (string.Equals(value, "none", StringComparison.OrdinalIgnoreCase))
         {
             style = OperatorSpacingStyle.None;
             return true;
@@ -943,7 +944,7 @@ public static class FormatConfigParser
         out string? error)
     {
         error = null;
-        if (!parent.TryGetProperty(name, out JsonElement element))
+        if (!parent.TryGetPropertyIgnoreCase(name, out JsonElement element))
         {
             return true;
         }
@@ -955,19 +956,19 @@ public static class FormatConfigParser
         }
 
         string? value = element.GetString();
-        if (value == "preserve")
+        if (string.Equals(value, "preserve", StringComparison.OrdinalIgnoreCase))
         {
             style = ListWrapStyle.Preserve;
             return true;
         }
 
-        if (value == "onePerLine")
+        if (string.Equals(value, "onePerLine", StringComparison.OrdinalIgnoreCase))
         {
             style = ListWrapStyle.OnePerLine;
             return true;
         }
 
-        if (value == "wrapWhenNeeded")
+        if (string.Equals(value, "wrapWhenNeeded", StringComparison.OrdinalIgnoreCase))
         {
             style = ListWrapStyle.WrapWhenNeeded;
             return true;
@@ -984,7 +985,7 @@ public static class FormatConfigParser
         out string? error)
     {
         error = null;
-        if (!parent.TryGetProperty(name, out JsonElement element))
+        if (!parent.TryGetPropertyIgnoreCase(name, out JsonElement element))
         {
             return true;
         }
@@ -996,19 +997,19 @@ public static class FormatConfigParser
         }
 
         string? value = element.GetString();
-        if (value == "preserve")
+        if (string.Equals(value, "preserve", StringComparison.OrdinalIgnoreCase))
         {
             placement = BracePlacement.Preserve;
             return true;
         }
 
-        if (value == "sameLine")
+        if (string.Equals(value, "sameLine", StringComparison.OrdinalIgnoreCase))
         {
             placement = BracePlacement.SameLine;
             return true;
         }
 
-        if (value == "nextLine")
+        if (string.Equals(value, "nextLine", StringComparison.OrdinalIgnoreCase))
         {
             placement = BracePlacement.NextLine;
             return true;
@@ -1021,7 +1022,7 @@ public static class FormatConfigParser
     private static bool ReadOptionalBoolean(JsonElement parent, string name, ref bool? value, out string? error)
     {
         error = null;
-        if (!parent.TryGetProperty(name, out JsonElement element))
+        if (!parent.TryGetPropertyIgnoreCase(name, out JsonElement element))
         {
             return true;
         }
@@ -1039,7 +1040,7 @@ public static class FormatConfigParser
     private static bool ReadBoolean(JsonElement parent, string name, ref bool value, out string? error)
     {
         error = null;
-        if (!parent.TryGetProperty(name, out JsonElement element))
+        if (!parent.TryGetPropertyIgnoreCase(name, out JsonElement element))
         {
             return true;
         }
@@ -1054,6 +1055,27 @@ public static class FormatConfigParser
         return true;
     }
 
+    private static bool TryGetPropertyIgnoreCase(this JsonElement parent, string name, out JsonElement element)
+    {
+        element = default;
+        if (parent.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        bool found = false;
+        foreach (JsonProperty property in parent.EnumerateObject())
+        {
+            if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                element = property.Value;
+                found = true;
+            }
+        }
+
+        return found;
+    }
+
     private static string? CheckProperties(
         JsonElement element,
         bool strict,
@@ -1065,7 +1087,7 @@ public static class FormatConfigParser
             bool found = false;
             foreach (string name in supported)
             {
-                if (property.NameEquals(name))
+                if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
                 {
                     found = true;
                     break;

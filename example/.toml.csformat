@@ -1,10 +1,130 @@
-# TOML configuration example.
-version = 1
-root = true
+# csformat TOML example. Save ONE chosen example as .csformat at the repository root.
+# Check it with: csformat --check-config .csformat
+# Keys are case-insensitive; this example uses PascalCase keys and values.
+# Preview changes with: csformat --diff
 
-[format]
-lineWidth = 100
-finalNewline = true
+Version = 1 # Required schema version.
+Root = true # Stop loading parent .csformat files above this directory.
+BaseStyle = "Default" # Start from the built-in style, then apply the settings below.
 
-[format.indentation]
-size = 4
+# With no include list, all discovered C# files are eligible.
+[Files]
+Exclude = ["**/bin/**", "**/obj/**"] # Ignore build output.
+
+# Overrides match paths after file selection and enable or disable formatting per file.
+[[Overrides]]
+Include = ["**/Generated/**", "**/*.g.cs"]
+Format = { Enabled = false } # Skip generated source files.
+
+[[Overrides]]
+Include = ["**/Migrations/**", "**/*.Designer.cs"]
+Format = { Enabled = false } # Skip migration and designer output.
+
+[Format]
+LineEnding = "LF" # Preserve, LF, or CRLF.
+LineWidth = 100 # Positive target width used by WrapWhenNeeded.
+BlankLinesBetweenMembers = 1 # 0 removes blank lines between type members.
+FinalNewline = true # Ensure the file ends with a newline.
+
+# Indentation: style is Space or Tab; size is the indent step.
+# TabWidth controls how many columns a Tab represents.
+[Format.Indentation]
+Style = "Space"
+Size = 4
+TabWidth = 4
+
+# true puts the following keyword or query clause on a new line.
+# false keeps it with the preceding block.
+[Format.NewLines]
+BeforeElse = false
+BeforeCatch = false
+BeforeFinally = false
+BeforeWhile = false
+BetweenQueryClauses = false
+
+# BinaryOperatorSpacing uses BeforeAndAfter, Before, After, or None.
+[Format.Spacing]
+SpaceAfterComma = true
+SpaceAroundOperators = true
+BinaryOperatorSpacing = "BeforeAndAfter"
+SpaceAfterControlKeyword = true
+SpaceAfterCast = true
+SpaceBeforeLineComment = true
+SpaceAroundBlockComments = true
+SpacesWithinParentheses = false
+SpacesWithinBrackets = false
+SpacesWithinAttributes = false
+SpacesWithinGenericDelimiters = false
+
+# Braces accept Preserve, SameLine, or NextLine.
+# IfStatements, Loops, and SwitchStatements specialize ControlBlocks.
+[Format.Braces]
+Types = "SameLine"
+Methods = "SameLine"
+Accessors = "SameLine"
+ControlBlocks = "SameLine"
+Initializers = "SameLine"
+Namespaces = "SameLine"
+Lambdas = "SameLine"
+AnonymousMethods = "SameLine"
+IfStatements = "NextLine"
+Loops = "SameLine"
+SwitchStatements = "Preserve"
+
+# SimpleBlocks: SingleLine or MultiLine.
+# SimpleEmbeddedStatements: Preserve, SameLine, or NextLine.
+[Format.Blocks]
+SimpleBlocks = "MultiLine"
+SimpleEmbeddedStatements = "SameLine"
+
+# Preserve keeps existing breaks; OnePerLine puts each list item on its own line;
+# WrapWhenNeeded wraps only when the expression exceeds LineWidth.
+[Format.Wrapping]
+# Call, type, attribute, and tuple lists.
+Arguments = "WrapWhenNeeded"
+ElementArguments = "WrapWhenNeeded"
+Parameters = "OnePerLine"
+BaseTypes = "WrapWhenNeeded"
+AttributeArguments = "WrapWhenNeeded"
+AttributeLists = "OnePerLine"
+TypeArguments = "WrapWhenNeeded"
+FunctionPointerParameters = "OnePerLine"
+TypeParameters = "WrapWhenNeeded"
+TypeConstraints = "OnePerLine"
+TupleExpressions = "WrapWhenNeeded"
+TupleTypes = "WrapWhenNeeded"
+# Initializer and collection lists.
+ObjectInitializer = "WrapWhenNeeded"
+AnonymousObjectInitializer = "WrapWhenNeeded"
+ArrayInitializer = "WrapWhenNeeded"
+EnumMembers = "OnePerLine"
+CollectionInitializer = "WrapWhenNeeded"
+CollectionExpressions = "WrapWhenNeeded"
+# Expressions, patterns, chains, and query clauses.
+FluentCalls = "WrapWhenNeeded"
+ConditionalAccessCalls = "WrapWhenNeeded"
+BinaryExpressions = "WrapWhenNeeded"
+Patterns = "WrapWhenNeeded"
+PropertyPatterns = "WrapWhenNeeded"
+ListPatterns = "WrapWhenNeeded"
+PositionalPatterns = "WrapWhenNeeded"
+RangeExpressions = "Preserve"
+ParenthesizedExpressions = "Preserve"
+LambdaBodies = "WrapWhenNeeded"
+ExpressionBodies = "WrapWhenNeeded"
+CastExpressions = "WrapWhenNeeded"
+AwaitExpressions = "WrapWhenNeeded"
+PrefixUnaryExpressions = "Preserve"
+PrefixKeywordExpressions = "WrapWhenNeeded"
+ThrowExpressions = "WrapWhenNeeded"
+NewExpressions = "WrapWhenNeeded"
+StackAllocExpressions = "WrapWhenNeeded"
+DefaultExpressions = "Preserve"
+CheckedExpressions = "WrapWhenNeeded"
+WithExpressions = "WrapWhenNeeded"
+AsExpressions = "WrapWhenNeeded"
+IsExpressions = "WrapWhenNeeded"
+ConditionalExpressions = "WrapWhenNeeded"
+SwitchExpressions = "WrapWhenNeeded"
+Assignments = "WrapWhenNeeded"
+QueryClauses = "OnePerLine"

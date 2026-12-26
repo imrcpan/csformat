@@ -1,12 +1,143 @@
-// JSONC configuration example. Comments are supported.
+// csformat JSONC example. Save ONE chosen example as .csformat at the repository root.
+// Check it with: csformat --check-config .csformat
+// Preview changes with: csformat --diff
+// JSONC supports these comments and trailing commas. Keys and values are case-insensitive.
 {
-  "version": 1,
-  "root": true,
+  "version": 1, // Required schema version.
+  "root": true, // Stop loading parent .csformat files above this directory.
+  "baseStyle": "Default", // Start from the built-in style, then apply the settings below.
+
+  // Workspace file selection. With no include list, all discovered C# files are eligible.
+  "files": {
+    "exclude": [
+      "**/bin/**", // Build output is not source code.
+      "**/obj/**" // Generated build files are not source code.
+    ]
+  },
+
+  // Overrides match paths after file selection. They enable or disable formatting per file.
+  "overrides": [
+    {
+      "include": ["**/Generated/**", "**/*.g.cs"],
+      "format": { "enabled": false } // Skip generated source files.
+    },
+    {
+      "include": ["**/Migrations/**", "**/*.Designer.cs"],
+      "format": { "enabled": false } // Skip migration and designer output.
+    }
+  ],
+
   "format": {
-    "lineWidth": 100,
-    "finalNewline": true,
+    // Indentation. style is Space or Tab; size is the indent step.
+    // tabWidth controls how many columns a Tab represents.
     "indentation": {
-      "size": 4
+      "style": "Space",
+      "size": 4,
+      "tabWidth": 4
+    },
+    "lineEnding": "LF", // Preserve, LF, or CRLF.
+    "lineWidth": 100, // Positive target width used by WrapWhenNeeded.
+    "blankLinesBetweenMembers": 1, // Number of blank lines between type members; 0 removes them.
+    "finalNewline": true, // Ensure the file ends with a newline.
+
+    // true puts the following keyword or query clause on a new line; false keeps it with the prior block.
+    "newLines": {
+      "beforeElse": false,
+      "beforeCatch": false,
+      "beforeFinally": false,
+      "beforeWhile": false,
+      "betweenQueryClauses": false
+    },
+
+    // Spacing flags add or remove spaces at the named syntax boundaries.
+    // binaryOperatorSpacing uses BeforeAndAfter, Before, After, or None.
+    "spacing": {
+      "spaceAfterComma": true,
+      "spaceAroundOperators": true,
+      "binaryOperatorSpacing": "BeforeAndAfter",
+      "spaceAfterControlKeyword": true,
+      "spaceAfterCast": true,
+      "spaceBeforeLineComment": true,
+      "spaceAroundBlockComments": true,
+      "spacesWithinParentheses": false,
+      "spacesWithinBrackets": false,
+      "spacesWithinAttributes": false,
+      "spacesWithinGenericDelimiters": false
+    },
+
+    // Braces accept Preserve, SameLine, or NextLine. The last three specialize controlBlocks.
+    "braces": {
+      "types": "SameLine",
+      "methods": "SameLine",
+      "accessors": "SameLine",
+      "controlBlocks": "SameLine",
+      "initializers": "SameLine",
+      "namespaces": "SameLine",
+      "lambdas": "SameLine",
+      "anonymousMethods": "SameLine",
+      "ifStatements": "NextLine",
+      "loops": "SameLine",
+      "switchStatements": "Preserve"
+    },
+
+    // simpleBlocks controls compact or expanded simple blocks.
+    // simpleEmbeddedStatements controls unbraced single statements.
+    "blocks": {
+      "simpleBlocks": "MultiLine",
+      "simpleEmbeddedStatements": "SameLine"
+    },
+
+    // Preserve keeps existing breaks; OnePerLine places each list item on its own line;
+    // WrapWhenNeeded wraps only when the expression exceeds lineWidth.
+    "wrapping": {
+      // Call, type, attribute, and tuple lists.
+      "arguments": "WrapWhenNeeded",
+      "elementArguments": "WrapWhenNeeded",
+      "parameters": "OnePerLine",
+      "baseTypes": "WrapWhenNeeded",
+      "attributeArguments": "WrapWhenNeeded",
+      "attributeLists": "OnePerLine",
+      "typeArguments": "WrapWhenNeeded",
+      "functionPointerParameters": "OnePerLine",
+      "typeParameters": "WrapWhenNeeded",
+      "typeConstraints": "OnePerLine",
+      "tupleExpressions": "WrapWhenNeeded",
+      "tupleTypes": "WrapWhenNeeded",
+      // Initializer and collection lists.
+      "objectInitializer": "WrapWhenNeeded",
+      "anonymousObjectInitializer": "WrapWhenNeeded",
+      "arrayInitializer": "WrapWhenNeeded",
+      "enumMembers": "OnePerLine",
+      "collectionInitializer": "WrapWhenNeeded",
+      "collectionExpressions": "WrapWhenNeeded",
+      // Expressions, patterns, chains, and query clauses.
+      "fluentCalls": "WrapWhenNeeded",
+      "conditionalAccessCalls": "WrapWhenNeeded",
+      "binaryExpressions": "WrapWhenNeeded",
+      "patterns": "WrapWhenNeeded",
+      "propertyPatterns": "WrapWhenNeeded",
+      "listPatterns": "WrapWhenNeeded",
+      "positionalPatterns": "WrapWhenNeeded",
+      "rangeExpressions": "Preserve",
+      "parenthesizedExpressions": "Preserve",
+      "lambdaBodies": "WrapWhenNeeded",
+      "expressionBodies": "WrapWhenNeeded",
+      "castExpressions": "WrapWhenNeeded",
+      "awaitExpressions": "WrapWhenNeeded",
+      "prefixUnaryExpressions": "Preserve",
+      "prefixKeywordExpressions": "WrapWhenNeeded",
+      "throwExpressions": "WrapWhenNeeded",
+      "newExpressions": "WrapWhenNeeded",
+      "stackAllocExpressions": "WrapWhenNeeded",
+      "defaultExpressions": "Preserve",
+      "checkedExpressions": "WrapWhenNeeded",
+      "withExpressions": "WrapWhenNeeded",
+      "asExpressions": "WrapWhenNeeded",
+      "isExpressions": "WrapWhenNeeded",
+      "conditionalExpressions": "WrapWhenNeeded",
+      "switchExpressions": "WrapWhenNeeded",
+      "assignments": "WrapWhenNeeded",
+      "queryClauses": "OnePerLine",
     }
   }
 }

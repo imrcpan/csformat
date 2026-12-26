@@ -10,6 +10,7 @@ bool checkOnlyMode = false;
 bool checkPass = false;
 bool diffOnly = false;
 bool stdinMode = false;
+bool explicitFileSelection = false;
 bool includeGenerated = false;
 bool strictConfig = false;
 bool explainConfig = false;
@@ -60,6 +61,21 @@ for (int index = 0; index < args.Length; index++)
     else if (argument == "--diff")
     {
         diffOnly = true;
+    }
+    else if (argument == "-f" || argument == "--file")
+    {
+        explicitFileSelection = true;
+        int firstPathIndex = index + 1;
+        while (index + 1 < args.Length && !args[index + 1].StartsWith("-", StringComparison.Ordinal))
+        {
+            paths.Add(args[++index]);
+        }
+
+        if (index + 1 == firstPathIndex)
+        {
+            Console.Error.WriteLine($"{argument} requires at least one source file path.");
+            return 2;
+        }
     }
     else if (argument == "--stdin")
     {
@@ -333,6 +349,11 @@ if (stdinMode)
         : checkOnly && result.HasChanges ? 2 : 0;
 }
 
+if (paths.Count == 0 && !validateConfig)
+{
+    paths.Add(Directory.GetCurrentDirectory());
+}
+
 if (paths.Count == 0 && !(validateConfig && configPathOverride != null))
 {
     WriteUsage(Console.Error);
@@ -345,6 +366,13 @@ var inputPaths = new List<string>();
 
 foreach (string path in paths)
 {
+    if (explicitFileSelection && Directory.Exists(path))
+    {
+        Console.Error.WriteLine($"{path}: --file accepts source files, not directories.");
+        failures++;
+        continue;
+    }
+
     if (!Directory.Exists(path))
     {
         inputPaths.Add(path);
@@ -897,7 +925,7 @@ static List<(string Path, FormatConfigResult Config)> LoadConfigChain(
 
 static void WriteUsage(TextWriter writer)
 {
-    writer.WriteLine("Usage: csformat [--help] [-v|--version] [--check] [--check-only [--check-pass]] [--diff] [-c|--config <path>] [--no-config] [--list-files] [--validate-config] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin [--stdin-filename <path>] | <file.cs|directory> [...]]");
+    writer.WriteLine("Usage: csformat [--help] [-v|--version] [--check] [--check-only [--check-pass]] [-f|--file <file.cs> [...]] [--diff] [-c|--config <path>] [--no-config] [--list-files] [--validate-config] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin [--stdin-filename <path>] | <file.cs|directory> [...]]");
 }
 
 static void WriteConfigExplanation(

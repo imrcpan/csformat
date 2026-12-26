@@ -19,6 +19,64 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task ExplicitFileListTouchesOnlyNamedFiles()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-file-list-{Guid.NewGuid():N}");
+        string nested = Path.Combine(root, "nested");
+        Directory.CreateDirectory(nested);
+        string first = Path.Combine(root, "First.cs");
+        string second = Path.Combine(nested, "Second.cs");
+        string ignored = Path.Combine(root, "Ignored.cs");
+        const string source = "class C{}\n";
+        const string invalid = "class {";
+        try
+        {
+            await File.WriteAllTextAsync(first, source);
+            await File.WriteAllTextAsync(second, source);
+            await File.WriteAllTextAsync(ignored, invalid);
+
+            CliResult result = await RunCli(string.Empty, "-f", first, second);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.NotEqual(source, await File.ReadAllTextAsync(first));
+            Assert.NotEqual(source, await File.ReadAllTextAsync(second));
+            Assert.Equal(invalid, await File.ReadAllTextAsync(ignored));
+            Assert.Empty(result.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task NoFileListFormatsTheCurrentWorkspaceRecursively()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-workspace-{Guid.NewGuid():N}");
+        string nested = Path.Combine(root, "nested");
+        Directory.CreateDirectory(nested);
+        string first = Path.Combine(root, "First.cs");
+        string second = Path.Combine(nested, "Second.cs");
+        const string source = "class C{}\n";
+        try
+        {
+            await File.WriteAllTextAsync(first, source);
+            await File.WriteAllTextAsync(second, source);
+
+            CliResult result = await RunCliInDirectory(string.Empty, root);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.NotEqual(source, await File.ReadAllTextAsync(first));
+            Assert.NotEqual(source, await File.ReadAllTextAsync(second));
+            Assert.Empty(result.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task CheckOnlyReportsStatusAndCheckPassControlsExitCode()
     {
         string root = Path.Combine(Path.GetTempPath(), $"csformat-check-only-{Guid.NewGuid():N}");
@@ -446,7 +504,15 @@ public sealed class CliStdinTests
         Assert.Empty(result.Stderr);
     }
 
-    private static async Task<CliResult> RunCli(string input, params string[] arguments)
+    private static Task<CliResult> RunCli(string input, params string[] arguments)
+    {
+        return RunCliInDirectory(input, null, arguments);
+    }
+
+    private static async Task<CliResult> RunCliInDirectory(
+        string input,
+        string? workingDirectory,
+        params string[] arguments)
     {
         string cliPath = await BuiltCliPath.Value;
         var startInfo = new ProcessStartInfo("dotnet")
@@ -454,7 +520,8 @@ public sealed class CliStdinTests
             UseShellExecute = false,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
-            RedirectStandardError = true
+            RedirectStandardError = true,
+            WorkingDirectory = workingDirectory ?? Environment.CurrentDirectory
         };
         startInfo.ArgumentList.Add(cliPath);
         foreach (string argument in arguments)

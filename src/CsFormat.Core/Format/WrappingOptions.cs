@@ -38,6 +38,8 @@ public sealed record WrappingOptions
 
     public ListWrapStyle TypeParameters { get; init; }
 
+    public ListWrapStyle TypeConstraints { get; init; }
+
     public ListWrapStyle TupleExpressions { get; init; }
 
     public ListWrapStyle TupleTypes { get; init; }

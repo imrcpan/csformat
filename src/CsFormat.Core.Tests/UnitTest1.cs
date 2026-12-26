@@ -6,6 +6,35 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsTypeConstraintsOnePerLine()
+    {
+        const string source = "class C<T> where T : IDisposable, new() {}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { TypeConstraints = ListWrapStyle.OnePerLine }
+        });
+
+        Assert.Contains("where T :\n    IDisposable,\n    new()", result.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsTypeConstraintsWhenTheirWidthIsExceeded()
+    {
+        const string source = "class C<T> where T : IDisposable, IComparable<T>, new() {}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 28,
+            Wrapping = new WrappingOptions { TypeConstraints = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 100 });
+
+        Assert.Contains("where T :\n", narrow.Text);
+        Assert.Contains("where T : IDisposable, IComparable<T>, new()", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsAnonymousObjectMembersOnePerLine()
     {
         const string source = "class C{object M(){return new{First=1,Second=2,Third=3};}}";
@@ -1093,6 +1122,7 @@ public sealed class CSharpFormatterTests
                   "attributeLists": "onePerLine",
                   "typeArguments": "wrapWhenNeeded",
                   "typeParameters": "onePerLine",
+                  "typeConstraints": "wrapWhenNeeded",
                   "tupleExpressions": "wrapWhenNeeded",
                   "tupleTypes": "onePerLine",
                   "objectInitializer": "onePerLine",
@@ -1165,6 +1195,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.AttributeLists);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.TypeArguments);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.TypeParameters);
+        Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.TypeConstraints);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.TupleExpressions);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.TupleTypes);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.Parameters);

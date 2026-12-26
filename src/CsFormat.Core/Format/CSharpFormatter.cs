@@ -229,7 +229,8 @@ public static class CSharpFormatter
                         || previous.Parent is BracketedArgumentListSyntax
                         || previous.Parent is AttributeListSyntax)
                 || previous.IsKind(SyntaxKind.LessThanToken) && IsGenericDelimiter(previous)
-                || previous.IsKind(SyntaxKind.ColonToken) && previous.Parent is BaseListSyntax)
+                || previous.IsKind(SyntaxKind.ColonToken)
+                    && (previous.Parent is BaseListSyntax || previous.Parent is TypeParameterConstraintClauseSyntax))
             && ShouldWrapList(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
@@ -448,6 +449,11 @@ public static class CSharpFormatter
         if (parent is TypeParameterListSyntax)
         {
             return options.Wrapping.TypeParameters;
+        }
+
+        if (parent is TypeParameterConstraintClauseSyntax)
+        {
+            return options.Wrapping.TypeConstraints;
         }
 
         if (parent is TupleExpressionSyntax)
@@ -743,6 +749,11 @@ public static class CSharpFormatter
             }
             else if (node is BaseListSyntax baseList
                 && IsContinuationList(baseList.Types, baseList.ColonToken, token, source, options))
+            {
+                indentation++;
+            }
+            else if (node is TypeParameterConstraintClauseSyntax constraintClause
+                && IsContinuationList(constraintClause.Constraints, constraintClause.ColonToken, token, source, options))
             {
                 indentation++;
             }

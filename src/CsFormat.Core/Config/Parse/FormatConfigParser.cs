@@ -472,6 +472,7 @@ public static class FormatConfigParser
                     "attributeLists",
                     "typeArguments",
                     "typeParameters",
+                    "typeConstraints",
                     "tupleExpressions",
                     "tupleTypes",
                     "objectInitializer",
@@ -497,6 +498,7 @@ public static class FormatConfigParser
                 ListWrapStyle attributeLists = options.Wrapping.AttributeLists;
                 ListWrapStyle typeArguments = options.Wrapping.TypeArguments;
                 ListWrapStyle typeParameters = options.Wrapping.TypeParameters;
+                ListWrapStyle typeConstraints = options.Wrapping.TypeConstraints;
                 ListWrapStyle tupleExpressions = options.Wrapping.TupleExpressions;
                 ListWrapStyle tupleTypes = options.Wrapping.TupleTypes;
                 ListWrapStyle objectInitializer = options.Wrapping.ObjectInitializer;
@@ -517,6 +519,7 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "attributeLists", ref attributeLists, out error)
                     || !ReadListWrap(wrappingElement, "typeArguments", ref typeArguments, out error)
                     || !ReadListWrap(wrappingElement, "typeParameters", ref typeParameters, out error)
+                    || !ReadListWrap(wrappingElement, "typeConstraints", ref typeConstraints, out error)
                     || !ReadListWrap(wrappingElement, "tupleExpressions", ref tupleExpressions, out error)
                     || !ReadListWrap(wrappingElement, "tupleTypes", ref tupleTypes, out error)
                     || !ReadListWrap(wrappingElement, "objectInitializer", ref objectInitializer, out error)
@@ -545,6 +548,7 @@ public static class FormatConfigParser
                         AttributeLists = attributeLists,
                         TypeArguments = typeArguments,
                         TypeParameters = typeParameters,
+                        TypeConstraints = typeConstraints,
                         TupleExpressions = tupleExpressions,
                         TupleTypes = tupleTypes,
                         ObjectInitializer = objectInitializer,

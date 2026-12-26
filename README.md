@@ -1,7 +1,14 @@
 
 # csformat
 
+[![NuGet](https://img.shields.io/nuget/v/csformat.svg)](https://www.nuget.org/packages/csformat)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A high performance, highly flexible CLI tool for formatting C# code.
+
+GitHub: [https://github.com/imrcpan/csformat](https://github.com/imrcpan/csformat)
+
+NuGet: [https://www.nuget.org/packages/csformat](https://www.nuget.org/packages/csformat)
 
 ## Why csformat
 
@@ -26,6 +33,14 @@ For example, in a project with 295 `.cs` files:
 All rules are written clearly in `.csformat`. Suitable for production.
 
 ## Usage
+
+Install:
+
+```sh
+dotnet tool install -g csformat
+```
+
+Run format:
 
 ```sh
 csformat

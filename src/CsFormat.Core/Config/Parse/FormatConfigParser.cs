@@ -482,6 +482,7 @@ public static class FormatConfigParser
                     "collectionInitializer",
                     "fluentCalls",
                     "binaryExpressions",
+                    "patterns",
                     "conditionalExpressions",
                     "switchExpressions",
                     "assignments");
@@ -508,6 +509,7 @@ public static class FormatConfigParser
                 ListWrapStyle collectionInitializer = options.Wrapping.CollectionInitializer;
                 ListWrapStyle fluentCalls = options.Wrapping.FluentCalls;
                 ListWrapStyle binaryExpressions = options.Wrapping.BinaryExpressions;
+                ListWrapStyle patterns = options.Wrapping.Patterns;
                 ListWrapStyle conditionalExpressions = options.Wrapping.ConditionalExpressions;
                 ListWrapStyle switchExpressions = options.Wrapping.SwitchExpressions;
                 ListWrapStyle assignments = options.Wrapping.Assignments;
@@ -529,6 +531,7 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "collectionInitializer", ref collectionInitializer, out error)
                     || !ReadListWrap(wrappingElement, "fluentCalls", ref fluentCalls, out error)
                     || !ReadListWrap(wrappingElement, "binaryExpressions", ref binaryExpressions, out error)
+                    || !ReadListWrap(wrappingElement, "patterns", ref patterns, out error)
                     || !ReadListWrap(wrappingElement, "conditionalExpressions", ref conditionalExpressions, out error)
                     || !ReadListWrap(wrappingElement, "switchExpressions", ref switchExpressions, out error)
                     || !ReadListWrap(wrappingElement, "assignments", ref assignments, out error))
@@ -558,6 +561,7 @@ public static class FormatConfigParser
                         CollectionInitializer = collectionInitializer,
                         FluentCalls = fluentCalls,
                         BinaryExpressions = binaryExpressions,
+                        Patterns = patterns,
                         ConditionalExpressions = conditionalExpressions,
                         SwitchExpressions = switchExpressions,
                         Assignments = assignments

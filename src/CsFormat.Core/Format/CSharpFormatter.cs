@@ -208,6 +208,13 @@ public static class CSharpFormatter
             return;
         }
 
+        if (ShouldWrapPattern(next, source, options))
+        {
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            return;
+        }
+
         if (ShouldWrapBinaryExpression(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
@@ -599,6 +606,33 @@ public static class CSharpFormatter
             return options.Wrapping.Assignments == ListWrapStyle.OnePerLine
                 || options.Wrapping.Assignments == ListWrapStyle.WrapWhenNeeded
                     && ExceedsWidth(root, source, options.LineWidth, options.TabWidth);
+        }
+
+        return false;
+    }
+
+    private static bool ShouldWrapPattern(SyntaxToken token, string source, FormatOptions options)
+    {
+        if (token.Parent is BinaryPatternSyntax expression && expression.OperatorToken == token)
+        {
+            if (options.Wrapping.Patterns == ListWrapStyle.OnePerLine)
+            {
+                return true;
+            }
+
+            if (options.Wrapping.Patterns != ListWrapStyle.WrapWhenNeeded)
+            {
+                return false;
+            }
+
+            SyntaxNode root = expression;
+            while (root.Parent is BinaryPatternSyntax parent
+                && (parent.Left == root || parent.Right == root))
+            {
+                root = parent;
+            }
+
+            return ExceedsWidth(root, source, options.LineWidth, options.TabWidth);
         }
 
         return false;

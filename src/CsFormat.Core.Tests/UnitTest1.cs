@@ -6,6 +6,37 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsPatternCombinatorsOnePerLine()
+    {
+        const string source = "class C{bool M(int value){return value is 1 or 2 or 3;}}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { Patterns = ListWrapStyle.OnePerLine }
+        });
+
+        Assert.Contains("value is 1\n", result.Text);
+        Assert.Contains("or 2\n", result.Text);
+        Assert.Contains("or 3", result.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsPatternCombinatorsWhenTheirWidthIsExceeded()
+    {
+        const string source = "class C{bool M(int value){return value is 1 or 2 or 3 or 4 or 5;}}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 45,
+            Wrapping = new WrappingOptions { Patterns = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 100 });
+
+        Assert.Contains("value is 1\n", narrow.Text);
+        Assert.Contains("value is 1 or 2 or 3 or 4 or 5", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsTypeConstraintsOnePerLine()
     {
         const string source = "class C<T> where T : IDisposable, new() {}";
@@ -1132,6 +1163,7 @@ public sealed class CSharpFormatterTests
                   "collectionInitializer": "preserve",
                   "fluentCalls": "wrapWhenNeeded",
                   "binaryExpressions": "wrapWhenNeeded",
+                  "patterns": "onePerLine",
                   "conditionalExpressions": "wrapWhenNeeded",
                   "switchExpressions": "onePerLine",
                   "assignments": "wrapWhenNeeded"
@@ -1206,6 +1238,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.CollectionInitializer);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.FluentCalls);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.BinaryExpressions);
+        Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.Patterns);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.ConditionalExpressions);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.SwitchExpressions);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Assignments);

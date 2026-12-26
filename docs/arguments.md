@@ -33,9 +33,9 @@ With no paths, csformat formats the current directory recursively. Use `-f` to p
 | `--include-generated` | Include generated C# files in workspace mode. |
 | `--line-width <columns>` | Override the maximum line width. |
 | `--indent-size <columns>` | Override indentation size. |
-| `--indent-style <space|tab>` | Override indentation style. |
+| `--indent-style <space\|tab>` | Override indentation style. |
 | `--final-newline`, `--no-final-newline` | Require or remove the final newline. |
-| `--line-ending <preserve|lf|crlf>` | Set the output line ending. |
+| `--line-ending <preserve\|lf\|crlf>` | Set the output line ending. |
 
 Examples:
 

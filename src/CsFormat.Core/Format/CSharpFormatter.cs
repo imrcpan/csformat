@@ -185,6 +185,13 @@ public static class CSharpFormatter
             return;
         }
 
+        if (ShouldWrapWithExpression(previous, source, options))
+        {
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            return;
+        }
+
         if (ShouldWrapCheckedExpression(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
@@ -660,6 +667,23 @@ public static class CSharpFormatter
         return style == ListWrapStyle.WrapWhenNeeded
             && token.Parent != null
             && ExceedsWidth(token.Parent, source, options.LineWidth, options.TabWidth);
+    }
+
+    private static bool ShouldWrapWithExpression(SyntaxToken token, string source, FormatOptions options)
+    {
+        if (token.Parent is not WithExpressionSyntax expression
+            || expression.WithKeyword != token)
+        {
+            return false;
+        }
+
+        if (options.Wrapping.WithExpressions == ListWrapStyle.OnePerLine)
+        {
+            return true;
+        }
+
+        return options.Wrapping.WithExpressions == ListWrapStyle.WrapWhenNeeded
+            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
     }
 
     private static bool ShouldWrapCheckedExpression(SyntaxToken token, string source, FormatOptions options)

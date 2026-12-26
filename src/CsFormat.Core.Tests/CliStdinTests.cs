@@ -19,6 +19,34 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task ExplicitConfigPathControlsFormattingOutsideSourceDirectory()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-config-{Guid.NewGuid():N}");
+        string sourceDirectory = Path.Combine(root, "source");
+        string configDirectory = Path.Combine(root, "config");
+        Directory.CreateDirectory(sourceDirectory);
+        Directory.CreateDirectory(configDirectory);
+        string path = Path.Combine(sourceDirectory, "Input.cs");
+        string configPath = Path.Combine(configDirectory, "custom.csformat");
+        try
+        {
+            await File.WriteAllTextAsync(path, "class C{}\n");
+            await File.WriteAllTextAsync(configPath, "{ \"version\": 1, \"format\": { \"finalNewline\": false } }");
+
+            CliResult result = await RunCli(string.Empty, "--config", configPath, path);
+            string formatted = await File.ReadAllTextAsync(path);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.False(formatted.EndsWith("\n", StringComparison.Ordinal));
+            Assert.Empty(result.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task StdinWritesFormattedOutputOnRepeatedPasses()
     {
         CliResult first = await RunCli("class C{}", "--stdin");

@@ -10,6 +10,7 @@ bool diffOnly = false;
 bool stdinMode = false;
 bool includeGenerated = false;
 bool strictConfig = false;
+bool explainConfig = false;
 bool quiet = false;
 bool verbose = false;
 int workerCount = 1;
@@ -50,6 +51,10 @@ for (int index = 0; index < args.Length; index++)
     else if (argument == "--strict-config")
     {
         strictConfig = true;
+    }
+    else if (argument == "--explain-config")
+    {
+        explainConfig = true;
     }
     else if (argument == "--quiet")
     {
@@ -156,7 +161,7 @@ for (int index = 0; index < args.Length; index++)
 
 if (stdinMode)
 {
-    if (paths.Count > 0 || includePatterns.Count > 0 || excludePatterns.Count > 0 || strictConfig)
+    if (paths.Count > 0 || includePatterns.Count > 0 || excludePatterns.Count > 0 || strictConfig || explainConfig)
     {
         Console.Error.WriteLine("--stdin cannot be combined with paths, file filters, or config options.");
         return 2;
@@ -234,8 +239,37 @@ var reportedConfigWarnings = new HashSet<string>(StringComparer.Ordinal);
 var reportedConfigErrors = new HashSet<string>(StringComparer.Ordinal);
 inputPaths = inputPaths
     .Distinct(StringComparer.Ordinal)
-    .Where(path => MatchesConfiguredFiles(path, configCache, configPathsCache, strictConfig, reportedConfigWarnings, reportedConfigErrors))
     .Order(StringComparer.Ordinal)
+    .ToList();
+
+if (explainConfig)
+{
+    int explanationFailures = 0;
+    foreach (string path in inputPaths)
+    {
+        try
+        {
+            FormatOptions editorOptions = EditorConfigParser.Parse(path);
+            List<(string Path, FormatConfigResult Config)> configs = LoadConfigChain(
+                path, editorOptions, configCache, configPathsCache, strictConfig);
+            WriteConfigExplanation(path, editorOptions, configs);
+            if (configs.Any(item => !item.Config.IsValid))
+            {
+                explanationFailures++;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Console.Error.WriteLine($"{path}: {exception.Message}");
+            explanationFailures++;
+        }
+    }
+
+    return explanationFailures > 0 ? 3 : 0;
+}
+
+inputPaths = inputPaths
+    .Where(path => MatchesConfiguredFiles(path, configCache, configPathsCache, strictConfig, reportedConfigWarnings, reportedConfigErrors))
     .ToList();
 var outputTexts = new string?[inputPaths.Count];
 var diagnostics = new string?[inputPaths.Count];
@@ -610,7 +644,35 @@ static List<(string Path, FormatConfigResult Config)> LoadConfigChain(
 
 static void WriteUsage(TextWriter writer)
 {
-    writer.WriteLine("Usage: csformat [--help] [--check] [--diff] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
+    writer.WriteLine("Usage: csformat [--help] [--check] [--diff] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
+}
+
+static void WriteConfigExplanation(
+    string sourcePath,
+    FormatOptions editorOptions,
+    IReadOnlyList<(string Path, FormatConfigResult Config)> configs)
+{
+    FormatOptions effective = editorOptions;
+    Console.WriteLine($"{sourcePath}:");
+    if (configs.Count == 0)
+    {
+        Console.WriteLine("  config: none");
+    }
+
+    foreach ((string configPath, FormatConfigResult config) in configs)
+    {
+        Console.WriteLine($"  config: {configPath} ({(config.IsValid ? "applied" : "invalid")})");
+        if (config.IsValid && config.Options != null)
+        {
+            effective = config.Options;
+        }
+        else if (!config.IsValid)
+        {
+            Console.WriteLine($"    error: {config.Error}");
+        }
+    }
+
+    Console.WriteLine($"  effective: lineWidth={effective.LineWidth}, indentSize={effective.IndentSize}, useTabs={effective.UseTabs}, finalNewline={effective.FinalNewline}");
 }
 
 static string[] FindConfigPaths(string sourcePath, ConcurrentDictionary<string, string[]> configPathsCache)

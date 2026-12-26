@@ -137,6 +137,33 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task ExplainConfigReportsConfigurationChainAndEffectiveOptions()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), $"csformat-explain-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, "Input.cs");
+        string configPath = Path.Combine(directory, ".csformat");
+        const string source = "class C{}\n";
+        try
+        {
+            await File.WriteAllTextAsync(path, source);
+            await File.WriteAllTextAsync(configPath, "{ \"version\": 1, \"format\": { \"lineWidth\": 80 } }");
+
+            CliResult result = await RunCli(string.Empty, "--explain-config", path);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Contains($"config: {configPath} (applied)", result.Stdout);
+            Assert.Contains("effective: lineWidth=80", result.Stdout);
+            Assert.Equal(source, await File.ReadAllTextAsync(path));
+            Assert.Empty(result.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task StdinDiffLeavesEmptyInputSilent()
     {
         CliResult result = await RunCli(string.Empty, "--stdin", "--diff");

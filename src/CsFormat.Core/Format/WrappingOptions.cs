@@ -80,6 +80,8 @@ public sealed record WrappingOptions
 
     public ListWrapStyle ExpressionBodies { get; init; }
 
+    public ListWrapStyle CastExpressions { get; init; }
+
     public ListWrapStyle ConditionalExpressions { get; init; }
 
     public ListWrapStyle SwitchExpressions { get; init; }

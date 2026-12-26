@@ -193,6 +193,77 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_WrapsGenericTypeArgumentsAndParametersIndependently()
+    {
+        const string source = "class Box<TLeft,TRight>{}class C{Box<First,Second> value;void M<TFirst,TSecond>(){}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions
+            {
+                TypeArguments = ListWrapStyle.OnePerLine,
+                TypeParameters = ListWrapStyle.OnePerLine
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("class Box<\n    TLeft,\n    TRight\n>", result.Text);
+        Assert.Contains("Box<\n        First,\n        Second\n    >", result.Text);
+        Assert.Contains("M<\n        TFirst,\n        TSecond\n    >()", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_WrapsGenericListsOnlyWhenLineWidthIsExceeded()
+    {
+        const string source = "class C{Dictionary<First,Second> value;}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 24,
+            Wrapping = new WrappingOptions { TypeArguments = ListWrapStyle.WrapWhenNeeded }
+        };
+        var wideOptions = narrowOptions with { LineWidth = 80 };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, wideOptions);
+
+        Assert.Contains("Dictionary<\n", narrow.Text);
+        Assert.Contains("Dictionary<First, Second>", wide.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsNestedGenericListsBySyntaxDepth()
+    {
+        const string source = "class C{Dictionary<First,List<Second>> value;}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions { TypeArguments = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("Dictionary<\n", result.Text);
+        Assert.Contains("List<\n", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_LeavesComparisonsShiftsAndUnboundGenericsAlone()
+    {
+        const string source = "class C{bool M(int x,int y){var type=typeof(Dictionary<,>);return x<y&&x<<1>0;}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions { TypeArguments = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.DoesNotContain("Dictionary<\n", result.Text);
+        Assert.Contains("x < y", result.Text);
+        Assert.Contains("x << 1", result.Text);
+    }
+
+    [Fact]
     public void Format_IndentsNestedBinaryContinuationsBySyntaxDepth()
     {
         const string source = "class C{void M(){Call(alpha+beta+gamma);}}";
@@ -752,6 +823,8 @@ public sealed class CSharpFormatterTests
                 "wrapping": {
                   "arguments": "wrapWhenNeeded",
                   "parameters": "preserve",
+                  "typeArguments": "wrapWhenNeeded",
+                  "typeParameters": "onePerLine",
                   "objectInitializer": "onePerLine",
                   "collectionInitializer": "preserve",
                   "fluentCalls": "wrapWhenNeeded",
@@ -813,6 +886,8 @@ public sealed class CSharpFormatterTests
         Assert.Equal(SimpleEmbeddedStatementPlacement.NextLine, result.Options.SimpleEmbeddedStatements);
         Assert.True(result.Options.SpacesWithinGenericDelimiters);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Arguments);
+        Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.TypeArguments);
+        Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.TypeParameters);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.Parameters);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ObjectInitializer);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.CollectionInitializer);

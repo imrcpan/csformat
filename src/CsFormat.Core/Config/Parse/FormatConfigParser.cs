@@ -466,6 +466,8 @@ public static class FormatConfigParser
                     warnings,
                     "arguments",
                     "parameters",
+                    "typeArguments",
+                    "typeParameters",
                     "objectInitializer",
                     "collectionInitializer",
                     "fluentCalls",
@@ -480,6 +482,8 @@ public static class FormatConfigParser
 
                 ListWrapStyle arguments = options.Wrapping.Arguments;
                 ListWrapStyle parameters = options.Wrapping.Parameters;
+                ListWrapStyle typeArguments = options.Wrapping.TypeArguments;
+                ListWrapStyle typeParameters = options.Wrapping.TypeParameters;
                 ListWrapStyle objectInitializer = options.Wrapping.ObjectInitializer;
                 ListWrapStyle collectionInitializer = options.Wrapping.CollectionInitializer;
                 ListWrapStyle fluentCalls = options.Wrapping.FluentCalls;
@@ -489,6 +493,8 @@ public static class FormatConfigParser
                 ListWrapStyle assignments = options.Wrapping.Assignments;
                 if (!ReadListWrap(wrappingElement, "arguments", ref arguments, out string? error)
                     || !ReadListWrap(wrappingElement, "parameters", ref parameters, out error)
+                    || !ReadListWrap(wrappingElement, "typeArguments", ref typeArguments, out error)
+                    || !ReadListWrap(wrappingElement, "typeParameters", ref typeParameters, out error)
                     || !ReadListWrap(wrappingElement, "objectInitializer", ref objectInitializer, out error)
                     || !ReadListWrap(wrappingElement, "collectionInitializer", ref collectionInitializer, out error)
                     || !ReadListWrap(wrappingElement, "fluentCalls", ref fluentCalls, out error)
@@ -506,6 +512,8 @@ public static class FormatConfigParser
                     {
                         Arguments = arguments,
                         Parameters = parameters,
+                        TypeArguments = typeArguments,
+                        TypeParameters = typeParameters,
                         ObjectInitializer = objectInitializer,
                         CollectionInitializer = collectionInitializer,
                         FluentCalls = fluentCalls,

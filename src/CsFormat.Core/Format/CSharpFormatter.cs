@@ -224,7 +224,8 @@ public static class CSharpFormatter
 
         if ((previous.IsKind(SyntaxKind.OpenParenToken)
                 || previous.IsKind(SyntaxKind.OpenBraceToken)
-                || previous.IsKind(SyntaxKind.OpenBracketToken) && previous.Parent is CollectionExpressionSyntax)
+                || previous.IsKind(SyntaxKind.OpenBracketToken) && previous.Parent is CollectionExpressionSyntax
+                || previous.IsKind(SyntaxKind.LessThanToken) && IsGenericDelimiter(previous))
             && ShouldWrapList(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
@@ -241,7 +242,8 @@ public static class CSharpFormatter
 
         if ((next.IsKind(SyntaxKind.CloseParenToken)
                 || next.IsKind(SyntaxKind.CloseBraceToken) && next.Parent is InitializerExpressionSyntax
-                || next.IsKind(SyntaxKind.CloseBracketToken) && next.Parent is CollectionExpressionSyntax)
+                || next.IsKind(SyntaxKind.CloseBracketToken) && next.Parent is CollectionExpressionSyntax
+                || next.IsKind(SyntaxKind.GreaterThanToken) && IsGenericDelimiter(next))
             && ShouldWrapList(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
@@ -408,6 +410,16 @@ public static class CSharpFormatter
             return options.Wrapping.Parameters;
         }
 
+        if (parent is TypeArgumentListSyntax)
+        {
+            return options.Wrapping.TypeArguments;
+        }
+
+        if (parent is TypeParameterListSyntax)
+        {
+            return options.Wrapping.TypeParameters;
+        }
+
         if (parent is CollectionExpressionSyntax)
         {
             return options.Wrapping.CollectionInitializer;
@@ -437,6 +449,12 @@ public static class CSharpFormatter
 
     private static bool ShouldWrapList(SyntaxToken token, string source, FormatOptions options)
     {
+        if (token.Parent is TypeArgumentListSyntax typeArgumentList
+            && typeArgumentList.Arguments.All(argument => argument is OmittedTypeArgumentSyntax))
+        {
+            return false;
+        }
+
         ListWrapStyle style = GetListWrapStyle(token, options);
         if (style == ListWrapStyle.OnePerLine)
         {

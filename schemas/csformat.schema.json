@@ -178,6 +178,7 @@
             "positionalPatterns": { "$ref": "#/$defs/listWrapStyle" },
             "rangeExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "parenthesizedExpressions": { "$ref": "#/$defs/listWrapStyle" },
+            "lambdaBodies": { "$ref": "#/$defs/listWrapStyle" },
             "conditionalExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "switchExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "assignments": { "$ref": "#/$defs/listWrapStyle" },

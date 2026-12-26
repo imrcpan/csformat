@@ -185,6 +185,13 @@ public static class CSharpFormatter
             return;
         }
 
+        if (ShouldWrapLambdaBody(previous, source, options))
+        {
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            return;
+        }
+
         if (ShouldWrapConditionalExpression(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
@@ -583,6 +590,24 @@ public static class CSharpFormatter
         return style == ListWrapStyle.WrapWhenNeeded
             && token.Parent != null
             && ExceedsWidth(token.Parent, source, options.LineWidth, options.TabWidth);
+    }
+
+    private static bool ShouldWrapLambdaBody(SyntaxToken token, string source, FormatOptions options)
+    {
+        if (token.Parent is not LambdaExpressionSyntax lambda
+            || lambda.ArrowToken != token
+            || lambda.Body is not ExpressionSyntax)
+        {
+            return false;
+        }
+
+        if (options.Wrapping.LambdaBodies == ListWrapStyle.OnePerLine)
+        {
+            return true;
+        }
+
+        return options.Wrapping.LambdaBodies == ListWrapStyle.WrapWhenNeeded
+            && ExceedsWidth(lambda, source, options.LineWidth, options.TabWidth);
     }
 
     private static bool ShouldWrapConditionalExpression(SyntaxToken token, string source, FormatOptions options)

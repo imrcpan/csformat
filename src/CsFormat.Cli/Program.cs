@@ -13,6 +13,7 @@ bool strictConfig = false;
 bool explainConfig = false;
 bool noConfig = false;
 bool listFiles = false;
+bool validateConfig = false;
 bool quiet = false;
 bool verbose = false;
 int workerCount = 1;
@@ -96,6 +97,10 @@ for (int index = 0; index < args.Length; index++)
     else if (argument == "--list-files")
     {
         listFiles = true;
+    }
+    else if (argument == "--validate-config")
+    {
+        validateConfig = true;
     }
     else if (argument == "--quiet")
     {
@@ -202,7 +207,7 @@ for (int index = 0; index < args.Length; index++)
 
 if (stdinMode)
 {
-    if (paths.Count > 0 || includePatterns.Count > 0 || excludePatterns.Count > 0 || strictConfig || explainConfig || configPathOverride != null || listFiles)
+    if (paths.Count > 0 || includePatterns.Count > 0 || excludePatterns.Count > 0 || strictConfig || explainConfig || configPathOverride != null || listFiles || validateConfig)
     {
         Console.Error.WriteLine("--stdin cannot be combined with paths, file filters, or config options.");
         return 2;
@@ -246,7 +251,7 @@ if (stdinMode)
     return checkOnly && result.HasChanges ? 2 : 0;
 }
 
-if (paths.Count == 0)
+if (paths.Count == 0 && !(validateConfig && configPathOverride != null))
 {
     WriteUsage(Console.Error);
     return 2;
@@ -282,6 +287,81 @@ inputPaths = inputPaths
     .Distinct(StringComparer.Ordinal)
     .Order(StringComparer.Ordinal)
     .ToList();
+
+if (validateConfig)
+{
+    int validationFailures = 0;
+    if (configPathOverride != null && paths.Count == 0)
+    {
+        string fullConfigPath = Path.GetFullPath(configPathOverride);
+        try
+        {
+            FormatConfigResult config = FormatConfigParser.Parse(
+                File.ReadAllText(fullConfigPath), strictConfig, new FormatOptions());
+            Console.WriteLine($"{fullConfigPath}: {(config.IsValid ? "valid" : "invalid")}");
+            if (!config.IsValid)
+            {
+                Console.WriteLine($"  error: {config.Error}");
+                validationFailures++;
+            }
+            else if (config.Warnings != null)
+            {
+                foreach (string warning in config.Warnings)
+                {
+                    Console.WriteLine($"  warning: {warning}");
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Console.Error.WriteLine($"{fullConfigPath}: {exception.Message}");
+            validationFailures++;
+        }
+    }
+    else
+    {
+        foreach (string path in inputPaths)
+        {
+            try
+            {
+                FormatOptions editorOptions = EditorConfigParser.Parse(path);
+                List<(string Path, FormatConfigResult Config)> configs = LoadConfigChain(
+                    path, editorOptions, configCache, configPathsCache, strictConfig, configPathOverride, noConfig);
+                if (configs.Count == 0)
+                {
+                    Console.WriteLine($"{path}: no configuration files");
+                    continue;
+                }
+
+                foreach ((string configPath, FormatConfigResult config) in configs)
+                {
+                    Console.WriteLine($"{configPath}: {(config.IsValid ? "valid" : "invalid")}");
+                    if (!config.IsValid)
+                    {
+                        Console.WriteLine($"  error: {config.Error}");
+                        validationFailures++;
+                        break;
+                    }
+
+                    if (config.Warnings != null)
+                    {
+                        foreach (string warning in config.Warnings)
+                        {
+                            Console.WriteLine($"  warning: {warning}");
+                        }
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                Console.Error.WriteLine($"{path}: {exception.Message}");
+                validationFailures++;
+            }
+        }
+    }
+
+    return validationFailures > 0 ? 3 : 0;
+}
 
 if (explainConfig)
 {
@@ -711,7 +791,7 @@ static List<(string Path, FormatConfigResult Config)> LoadConfigChain(
 
 static void WriteUsage(TextWriter writer)
 {
-    writer.WriteLine("Usage: csformat [--help] [--version] [--check] [--diff] [--config <path>] [--no-config] [--list-files] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
+    writer.WriteLine("Usage: csformat [--help] [--version] [--check] [--diff] [--config <path>] [--no-config] [--list-files] [--validate-config] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
 }
 
 static void WriteConfigExplanation(

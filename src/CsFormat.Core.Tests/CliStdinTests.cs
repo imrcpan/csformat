@@ -100,6 +100,63 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task ValidateConfigReportsValidAndInvalidExplicitFiles()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-validate-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        string configPath = Path.Combine(root, "custom.csformat");
+        try
+        {
+            await File.WriteAllTextAsync(configPath, "{ \"version\": 1 }");
+            CliResult valid = await RunCli(string.Empty, "--validate-config", "--config", configPath);
+
+            await File.WriteAllTextAsync(configPath, "{ \"version\": 99 }");
+            CliResult invalid = await RunCli(string.Empty, "--validate-config", "--config", configPath);
+
+            Assert.Equal(0, valid.ExitCode);
+            Assert.Contains("valid", valid.Stdout, StringComparison.Ordinal);
+            Assert.Empty(valid.Stderr);
+            Assert.Equal(3, invalid.ExitCode);
+            Assert.Contains("invalid", invalid.Stdout, StringComparison.Ordinal);
+            Assert.Contains("error:", invalid.Stdout, StringComparison.Ordinal);
+            Assert.Empty(invalid.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ValidateConfigChecksDiscoveredConfigurationChain()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-validate-chain-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        string sourcePath = Path.Combine(root, "Input.cs");
+        string configPath = Path.Combine(root, ".csformat");
+        try
+        {
+            await File.WriteAllTextAsync(sourcePath, "class C{}\n");
+            await File.WriteAllTextAsync(configPath, "{ \"version\": 1 }");
+            CliResult valid = await RunCli(string.Empty, "--validate-config", sourcePath);
+
+            await File.WriteAllTextAsync(configPath, "{ \"version\": 99 }");
+            CliResult invalid = await RunCli(string.Empty, "--validate-config", sourcePath);
+
+            Assert.Equal(0, valid.ExitCode);
+            Assert.Contains($"{configPath}: valid", valid.Stdout, StringComparison.Ordinal);
+            Assert.Equal(3, invalid.ExitCode);
+            Assert.Contains($"{configPath}: invalid", invalid.Stdout, StringComparison.Ordinal);
+            Assert.Empty(valid.Stderr);
+            Assert.Empty(invalid.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task StdinWritesFormattedOutputOnRepeatedPasses()
     {
         CliResult first = await RunCli("class C{}", "--stdin");

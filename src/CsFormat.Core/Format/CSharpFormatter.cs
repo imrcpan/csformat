@@ -263,7 +263,8 @@ public static class CSharpFormatter
                 || next.IsKind(SyntaxKind.CloseBraceToken)
                     && (next.Parent is InitializerExpressionSyntax
                         || next.Parent is AnonymousObjectCreationExpressionSyntax
-                        || next.Parent is EnumDeclarationSyntax)
+                        || next.Parent is EnumDeclarationSyntax
+                        || next.Parent is PropertyPatternClauseSyntax)
                 || next.IsKind(SyntaxKind.CloseBracketToken)
                     && (next.Parent is CollectionExpressionSyntax
                         || next.Parent is BracketedArgumentListSyntax
@@ -480,6 +481,11 @@ public static class CSharpFormatter
         if (parent is TypeParameterConstraintClauseSyntax)
         {
             return options.Wrapping.TypeConstraints;
+        }
+
+        if (parent is PropertyPatternClauseSyntax)
+        {
+            return options.Wrapping.PropertyPatterns;
         }
 
         if (parent is TupleExpressionSyntax)

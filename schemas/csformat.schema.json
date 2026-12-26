@@ -173,6 +173,7 @@
             "conditionalAccessCalls": { "$ref": "#/$defs/listWrapStyle" },
             "binaryExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "patterns": { "$ref": "#/$defs/listWrapStyle" },
+            "propertyPatterns": { "$ref": "#/$defs/listWrapStyle" },
             "conditionalExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "switchExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "assignments": { "$ref": "#/$defs/listWrapStyle" },

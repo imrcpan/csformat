@@ -486,6 +486,7 @@ public static class FormatConfigParser
                     "conditionalAccessCalls",
                     "binaryExpressions",
                     "patterns",
+                    "propertyPatterns",
                     "conditionalExpressions",
                     "switchExpressions",
                     "assignments",
@@ -517,6 +518,7 @@ public static class FormatConfigParser
                 ListWrapStyle conditionalAccessCalls = options.Wrapping.ConditionalAccessCalls;
                 ListWrapStyle binaryExpressions = options.Wrapping.BinaryExpressions;
                 ListWrapStyle patterns = options.Wrapping.Patterns;
+                ListWrapStyle propertyPatterns = options.Wrapping.PropertyPatterns;
                 ListWrapStyle conditionalExpressions = options.Wrapping.ConditionalExpressions;
                 ListWrapStyle switchExpressions = options.Wrapping.SwitchExpressions;
                 ListWrapStyle assignments = options.Wrapping.Assignments;
@@ -542,6 +544,7 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "conditionalAccessCalls", ref conditionalAccessCalls, out error)
                     || !ReadListWrap(wrappingElement, "binaryExpressions", ref binaryExpressions, out error)
                     || !ReadListWrap(wrappingElement, "patterns", ref patterns, out error)
+                    || !ReadListWrap(wrappingElement, "propertyPatterns", ref propertyPatterns, out error)
                     || !ReadListWrap(wrappingElement, "conditionalExpressions", ref conditionalExpressions, out error)
                     || !ReadListWrap(wrappingElement, "switchExpressions", ref switchExpressions, out error)
                     || !ReadListWrap(wrappingElement, "assignments", ref assignments, out error)
@@ -587,6 +590,7 @@ public static class FormatConfigParser
                         ConditionalAccessCalls = conditionalAccessCalls,
                         BinaryExpressions = binaryExpressions,
                         Patterns = patterns,
+                        PropertyPatterns = propertyPatterns,
                         ConditionalExpressions = conditionalExpressions,
                         SwitchExpressions = switchExpressions,
                         Assignments = assignments,

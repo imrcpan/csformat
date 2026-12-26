@@ -185,6 +185,13 @@ public static class CSharpFormatter
             return;
         }
 
+        if (ShouldWrapNewExpression(previous, source, options))
+        {
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            return;
+        }
+
         if (ShouldWrapThrowOperand(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
@@ -632,6 +639,32 @@ public static class CSharpFormatter
         return style == ListWrapStyle.WrapWhenNeeded
             && token.Parent != null
             && ExceedsWidth(token.Parent, source, options.LineWidth, options.TabWidth);
+    }
+
+    private static bool ShouldWrapNewExpression(SyntaxToken token, string source, FormatOptions options)
+    {
+        SyntaxNode? expression = token.Parent;
+        bool isNewKeyword = expression is ObjectCreationExpressionSyntax objectCreation
+                && objectCreation.NewKeyword == token
+            || expression is ImplicitObjectCreationExpressionSyntax implicitObjectCreation
+                && implicitObjectCreation.NewKeyword == token
+            || expression is AnonymousObjectCreationExpressionSyntax anonymousObjectCreation
+                && anonymousObjectCreation.NewKeyword == token
+            || expression is ArrayCreationExpressionSyntax arrayCreation
+                && arrayCreation.NewKeyword == token;
+        if (!isNewKeyword)
+        {
+            return false;
+        }
+
+        if (options.Wrapping.NewExpressions == ListWrapStyle.OnePerLine)
+        {
+            return true;
+        }
+
+        return options.Wrapping.NewExpressions == ListWrapStyle.WrapWhenNeeded
+            && expression != null
+            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
     }
 
     private static bool ShouldWrapThrowOperand(SyntaxToken token, string source, FormatOptions options)

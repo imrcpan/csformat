@@ -185,6 +185,13 @@ public static class CSharpFormatter
             return;
         }
 
+        if (ShouldWrapStackAllocExpression(previous, source, options))
+        {
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            return;
+        }
+
         if (ShouldWrapNewExpression(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
@@ -639,6 +646,23 @@ public static class CSharpFormatter
         return style == ListWrapStyle.WrapWhenNeeded
             && token.Parent != null
             && ExceedsWidth(token.Parent, source, options.LineWidth, options.TabWidth);
+    }
+
+    private static bool ShouldWrapStackAllocExpression(SyntaxToken token, string source, FormatOptions options)
+    {
+        if (token.Parent is not StackAllocArrayCreationExpressionSyntax expression
+            || expression.StackAllocKeyword != token)
+        {
+            return false;
+        }
+
+        if (options.Wrapping.StackAllocExpressions == ListWrapStyle.OnePerLine)
+        {
+            return true;
+        }
+
+        return options.Wrapping.StackAllocExpressions == ListWrapStyle.WrapWhenNeeded
+            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
     }
 
     private static bool ShouldWrapNewExpression(SyntaxToken token, string source, FormatOptions options)

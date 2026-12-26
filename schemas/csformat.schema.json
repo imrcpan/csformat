@@ -186,6 +186,7 @@
             "prefixKeywordExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "throwExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "newExpressions": { "$ref": "#/$defs/listWrapStyle" },
+            "stackAllocExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "conditionalExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "switchExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "assignments": { "$ref": "#/$defs/listWrapStyle" },

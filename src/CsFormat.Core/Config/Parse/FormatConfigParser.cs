@@ -499,6 +499,7 @@ public static class FormatConfigParser
                     "prefixKeywordExpressions",
                     "throwExpressions",
                     "newExpressions",
+                    "stackAllocExpressions",
                     "conditionalExpressions",
                     "switchExpressions",
                     "assignments",
@@ -543,6 +544,7 @@ public static class FormatConfigParser
                 ListWrapStyle prefixKeywordExpressions = options.Wrapping.PrefixKeywordExpressions;
                 ListWrapStyle throwExpressions = options.Wrapping.ThrowExpressions;
                 ListWrapStyle newExpressions = options.Wrapping.NewExpressions;
+                ListWrapStyle stackAllocExpressions = options.Wrapping.StackAllocExpressions;
                 ListWrapStyle conditionalExpressions = options.Wrapping.ConditionalExpressions;
                 ListWrapStyle switchExpressions = options.Wrapping.SwitchExpressions;
                 ListWrapStyle assignments = options.Wrapping.Assignments;
@@ -581,6 +583,7 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "prefixKeywordExpressions", ref prefixKeywordExpressions, out error)
                     || !ReadListWrap(wrappingElement, "throwExpressions", ref throwExpressions, out error)
                     || !ReadListWrap(wrappingElement, "newExpressions", ref newExpressions, out error)
+                    || !ReadListWrap(wrappingElement, "stackAllocExpressions", ref stackAllocExpressions, out error)
                     || !ReadListWrap(wrappingElement, "conditionalExpressions", ref conditionalExpressions, out error)
                     || !ReadListWrap(wrappingElement, "switchExpressions", ref switchExpressions, out error)
                     || !ReadListWrap(wrappingElement, "assignments", ref assignments, out error)
@@ -639,6 +642,7 @@ public static class FormatConfigParser
                         PrefixKeywordExpressions = prefixKeywordExpressions,
                         ThrowExpressions = throwExpressions,
                         NewExpressions = newExpressions,
+                        StackAllocExpressions = stackAllocExpressions,
                         ConditionalExpressions = conditionalExpressions,
                         SwitchExpressions = switchExpressions,
                         Assignments = assignments,

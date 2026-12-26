@@ -84,6 +84,8 @@ public sealed record WrappingOptions
 
     public ListWrapStyle AwaitExpressions { get; init; }
 
+    public ListWrapStyle PrefixUnaryExpressions { get; init; }
+
     public ListWrapStyle ConditionalExpressions { get; init; }
 
     public ListWrapStyle SwitchExpressions { get; init; }

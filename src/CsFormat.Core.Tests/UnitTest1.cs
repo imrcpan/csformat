@@ -6,6 +6,35 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsPrefixUnaryExpressionsOnePerLine()
+    {
+        const string source = "class C{bool M(bool first,bool second){return !first&&second;}}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { PrefixUnaryExpressions = ListWrapStyle.OnePerLine }
+        });
+
+        Assert.Contains("!\n            first", result.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsPrefixUnaryExpressionsWhenTheirWidthIsExceeded()
+    {
+        const string source = "class C{bool M(bool first,bool second){return !VeryLongBooleanProperty&&second;}}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 42,
+            Wrapping = new WrappingOptions { PrefixUnaryExpressions = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 120 });
+
+        Assert.Contains("!\n", narrow.Text);
+        Assert.Contains("!VeryLongBooleanProperty", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsAwaitExpressionsOnePerLine()
     {
         const string source = "class C{async Task<int> M(){return await VeryLongServiceName.GetValueAsync();}}";
@@ -1549,6 +1578,7 @@ public sealed class CSharpFormatterTests
                   "expressionBodies": "onePerLine",
                   "castExpressions": "wrapWhenNeeded",
                   "awaitExpressions": "onePerLine",
+                  "prefixUnaryExpressions": "wrapWhenNeeded",
                   "conditionalExpressions": "wrapWhenNeeded",
                   "switchExpressions": "onePerLine",
                   "assignments": "wrapWhenNeeded",
@@ -1637,6 +1667,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ExpressionBodies);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.CastExpressions);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.AwaitExpressions);
+        Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.PrefixUnaryExpressions);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.ConditionalExpressions);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.SwitchExpressions);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Assignments);

@@ -6,6 +6,37 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsAnonymousObjectMembersOnePerLine()
+    {
+        const string source = "class C{object M(){return new{First=1,Second=2,Third=3};}}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { AnonymousObjectInitializer = ListWrapStyle.OnePerLine }
+        });
+
+        Assert.Contains("First=1,\n", result.Text);
+        Assert.Contains("Second=2,\n", result.Text);
+        Assert.Contains("Third=3", result.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsAnonymousObjectMembersWhenTheirWidthIsExceeded()
+    {
+        const string source = "class C{object M(){return new{First=1,Second=2,Third=3};}}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 20,
+            Wrapping = new WrappingOptions { AnonymousObjectInitializer = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 80 });
+
+        Assert.Contains("new {\n", narrow.Text);
+        Assert.Contains("new {First=1, Second=2, Third=3}", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsEnumMembersOnePerLine()
     {
         const string source = "enum E{First,Second,Third}";
@@ -1065,6 +1096,7 @@ public sealed class CSharpFormatterTests
                   "tupleExpressions": "wrapWhenNeeded",
                   "tupleTypes": "onePerLine",
                   "objectInitializer": "onePerLine",
+                  "anonymousObjectInitializer": "wrapWhenNeeded",
                   "arrayInitializer": "wrapWhenNeeded",
                   "enumMembers": "onePerLine",
                   "collectionInitializer": "preserve",
@@ -1137,6 +1169,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.TupleTypes);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.Parameters);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ObjectInitializer);
+        Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.AnonymousObjectInitializer);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.ArrayInitializer);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.EnumMembers);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.CollectionInitializer);

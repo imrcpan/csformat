@@ -246,7 +246,9 @@ public static class CSharpFormatter
 
         if ((next.IsKind(SyntaxKind.CloseParenToken)
                 || next.IsKind(SyntaxKind.CloseBraceToken)
-                    && (next.Parent is InitializerExpressionSyntax || next.Parent is EnumDeclarationSyntax)
+                    && (next.Parent is InitializerExpressionSyntax
+                        || next.Parent is AnonymousObjectCreationExpressionSyntax
+                        || next.Parent is EnumDeclarationSyntax)
                 || next.IsKind(SyntaxKind.CloseBracketToken)
                     && (next.Parent is CollectionExpressionSyntax
                         || next.Parent is BracketedArgumentListSyntax
@@ -468,6 +470,11 @@ public static class CSharpFormatter
             return options.Wrapping.EnumMembers;
         }
 
+        if (parent is AnonymousObjectCreationExpressionSyntax)
+        {
+            return options.Wrapping.AnonymousObjectInitializer;
+        }
+
         if (parent is InitializerExpressionSyntax initializer)
         {
             if (initializer.IsKind(SyntaxKind.ObjectInitializerExpression))
@@ -491,7 +498,9 @@ public static class CSharpFormatter
 
     private static bool IsConditionalListBrace(SyntaxToken token, FormatOptions options)
     {
-        return (token.Parent is InitializerExpressionSyntax || token.Parent is EnumDeclarationSyntax)
+        return (token.Parent is InitializerExpressionSyntax
+                || token.Parent is AnonymousObjectCreationExpressionSyntax
+                || token.Parent is EnumDeclarationSyntax)
             && GetListWrapStyle(token, options) == ListWrapStyle.WrapWhenNeeded;
     }
 

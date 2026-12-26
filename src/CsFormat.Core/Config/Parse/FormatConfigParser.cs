@@ -475,6 +475,7 @@ public static class FormatConfigParser
                     "tupleExpressions",
                     "tupleTypes",
                     "objectInitializer",
+                    "anonymousObjectInitializer",
                     "arrayInitializer",
                     "enumMembers",
                     "collectionInitializer",
@@ -499,6 +500,7 @@ public static class FormatConfigParser
                 ListWrapStyle tupleExpressions = options.Wrapping.TupleExpressions;
                 ListWrapStyle tupleTypes = options.Wrapping.TupleTypes;
                 ListWrapStyle objectInitializer = options.Wrapping.ObjectInitializer;
+                ListWrapStyle anonymousObjectInitializer = options.Wrapping.AnonymousObjectInitializer;
                 ListWrapStyle arrayInitializer = options.Wrapping.ArrayInitializer;
                 ListWrapStyle enumMembers = options.Wrapping.EnumMembers;
                 ListWrapStyle collectionInitializer = options.Wrapping.CollectionInitializer;
@@ -518,6 +520,7 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "tupleExpressions", ref tupleExpressions, out error)
                     || !ReadListWrap(wrappingElement, "tupleTypes", ref tupleTypes, out error)
                     || !ReadListWrap(wrappingElement, "objectInitializer", ref objectInitializer, out error)
+                    || !ReadListWrap(wrappingElement, "anonymousObjectInitializer", ref anonymousObjectInitializer, out error)
                     || !ReadListWrap(wrappingElement, "arrayInitializer", ref arrayInitializer, out error)
                     || !ReadListWrap(wrappingElement, "enumMembers", ref enumMembers, out error)
                     || !ReadListWrap(wrappingElement, "collectionInitializer", ref collectionInitializer, out error)
@@ -545,6 +548,7 @@ public static class FormatConfigParser
                         TupleExpressions = tupleExpressions,
                         TupleTypes = tupleTypes,
                         ObjectInitializer = objectInitializer,
+                        AnonymousObjectInitializer = anonymousObjectInitializer,
                         ArrayInitializer = arrayInitializer,
                         EnumMembers = enumMembers,
                         CollectionInitializer = collectionInitializer,

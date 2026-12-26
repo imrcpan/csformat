@@ -162,6 +162,7 @@
             "tupleExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "tupleTypes": { "$ref": "#/$defs/listWrapStyle" },
             "objectInitializer": { "$ref": "#/$defs/listWrapStyle" },
+            "anonymousObjectInitializer": { "$ref": "#/$defs/listWrapStyle" },
             "arrayInitializer": { "$ref": "#/$defs/listWrapStyle" },
             "enumMembers": { "$ref": "#/$defs/listWrapStyle" },
             "collectionInitializer": { "$ref": "#/$defs/listWrapStyle" },

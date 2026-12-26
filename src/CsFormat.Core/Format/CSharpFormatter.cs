@@ -239,7 +239,8 @@ public static class CSharpFormatter
         if ((previous.IsKind(SyntaxKind.OpenParenToken)
                 || previous.IsKind(SyntaxKind.OpenBraceToken)
                 || previous.IsKind(SyntaxKind.OpenBracketToken)
-                    && (previous.Parent is CollectionExpressionSyntax
+                    && (previous.Parent is ListPatternSyntax
+                        || previous.Parent is CollectionExpressionSyntax
                         || previous.Parent is BracketedArgumentListSyntax
                         || previous.Parent is AttributeListSyntax)
                 || previous.IsKind(SyntaxKind.LessThanToken) && IsGenericDelimiter(previous)
@@ -266,7 +267,8 @@ public static class CSharpFormatter
                         || next.Parent is EnumDeclarationSyntax
                         || next.Parent is PropertyPatternClauseSyntax)
                 || next.IsKind(SyntaxKind.CloseBracketToken)
-                    && (next.Parent is CollectionExpressionSyntax
+                    && (next.Parent is ListPatternSyntax
+                        || next.Parent is CollectionExpressionSyntax
                         || next.Parent is BracketedArgumentListSyntax
                         || next.Parent is AttributeListSyntax)
                 || next.IsKind(SyntaxKind.GreaterThanToken) && IsGenericDelimiter(next))
@@ -486,6 +488,11 @@ public static class CSharpFormatter
         if (parent is PropertyPatternClauseSyntax)
         {
             return options.Wrapping.PropertyPatterns;
+        }
+
+        if (parent is ListPatternSyntax)
+        {
+            return options.Wrapping.ListPatterns;
         }
 
         if (parent is TupleExpressionSyntax)
@@ -850,6 +857,11 @@ public static class CSharpFormatter
             }
             else if (node is TypeParameterConstraintClauseSyntax constraintClause
                 && IsContinuationList(constraintClause.Constraints, constraintClause.ColonToken, token, source, options))
+            {
+                indentation++;
+            }
+            else if (node is ListPatternSyntax listPattern
+                && IsContinuationList(listPattern.Patterns, listPattern.OpenBracketToken, token, source, options))
             {
                 indentation++;
             }

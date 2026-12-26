@@ -487,6 +487,7 @@ public static class FormatConfigParser
                     "binaryExpressions",
                     "patterns",
                     "propertyPatterns",
+                    "listPatterns",
                     "conditionalExpressions",
                     "switchExpressions",
                     "assignments",
@@ -519,6 +520,7 @@ public static class FormatConfigParser
                 ListWrapStyle binaryExpressions = options.Wrapping.BinaryExpressions;
                 ListWrapStyle patterns = options.Wrapping.Patterns;
                 ListWrapStyle propertyPatterns = options.Wrapping.PropertyPatterns;
+                ListWrapStyle listPatterns = options.Wrapping.ListPatterns;
                 ListWrapStyle conditionalExpressions = options.Wrapping.ConditionalExpressions;
                 ListWrapStyle switchExpressions = options.Wrapping.SwitchExpressions;
                 ListWrapStyle assignments = options.Wrapping.Assignments;
@@ -545,6 +547,7 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "binaryExpressions", ref binaryExpressions, out error)
                     || !ReadListWrap(wrappingElement, "patterns", ref patterns, out error)
                     || !ReadListWrap(wrappingElement, "propertyPatterns", ref propertyPatterns, out error)
+                    || !ReadListWrap(wrappingElement, "listPatterns", ref listPatterns, out error)
                     || !ReadListWrap(wrappingElement, "conditionalExpressions", ref conditionalExpressions, out error)
                     || !ReadListWrap(wrappingElement, "switchExpressions", ref switchExpressions, out error)
                     || !ReadListWrap(wrappingElement, "assignments", ref assignments, out error)
@@ -591,6 +594,7 @@ public static class FormatConfigParser
                         BinaryExpressions = binaryExpressions,
                         Patterns = patterns,
                         PropertyPatterns = propertyPatterns,
+                        ListPatterns = listPatterns,
                         ConditionalExpressions = conditionalExpressions,
                         SwitchExpressions = switchExpressions,
                         Assignments = assignments,

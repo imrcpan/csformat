@@ -68,6 +68,8 @@ public sealed record WrappingOptions
 
     public ListWrapStyle PropertyPatterns { get; init; }
 
+    public ListWrapStyle ListPatterns { get; init; }
+
     public ListWrapStyle ConditionalExpressions { get; init; }
 
     public ListWrapStyle SwitchExpressions { get; init; }

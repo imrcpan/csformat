@@ -492,6 +492,7 @@ public static class FormatConfigParser
                     "rangeExpressions",
                     "parenthesizedExpressions",
                     "lambdaBodies",
+                    "expressionBodies",
                     "conditionalExpressions",
                     "switchExpressions",
                     "assignments",
@@ -529,6 +530,7 @@ public static class FormatConfigParser
                 ListWrapStyle rangeExpressions = options.Wrapping.RangeExpressions;
                 ListWrapStyle parenthesizedExpressions = options.Wrapping.ParenthesizedExpressions;
                 ListWrapStyle lambdaBodies = options.Wrapping.LambdaBodies;
+                ListWrapStyle expressionBodies = options.Wrapping.ExpressionBodies;
                 ListWrapStyle conditionalExpressions = options.Wrapping.ConditionalExpressions;
                 ListWrapStyle switchExpressions = options.Wrapping.SwitchExpressions;
                 ListWrapStyle assignments = options.Wrapping.Assignments;
@@ -560,6 +562,7 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "rangeExpressions", ref rangeExpressions, out error)
                     || !ReadListWrap(wrappingElement, "parenthesizedExpressions", ref parenthesizedExpressions, out error)
                     || !ReadListWrap(wrappingElement, "lambdaBodies", ref lambdaBodies, out error)
+                    || !ReadListWrap(wrappingElement, "expressionBodies", ref expressionBodies, out error)
                     || !ReadListWrap(wrappingElement, "conditionalExpressions", ref conditionalExpressions, out error)
                     || !ReadListWrap(wrappingElement, "switchExpressions", ref switchExpressions, out error)
                     || !ReadListWrap(wrappingElement, "assignments", ref assignments, out error)
@@ -611,6 +614,7 @@ public static class FormatConfigParser
                         RangeExpressions = rangeExpressions,
                         ParenthesizedExpressions = parenthesizedExpressions,
                         LambdaBodies = lambdaBodies,
+                        ExpressionBodies = expressionBodies,
                         ConditionalExpressions = conditionalExpressions,
                         SwitchExpressions = switchExpressions,
                         Assignments = assignments,

@@ -185,6 +185,13 @@ public static class CSharpFormatter
             return;
         }
 
+        if (ShouldWrapExpressionBody(previous, source, options))
+        {
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            return;
+        }
+
         if (ShouldWrapLambdaBody(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
@@ -590,6 +597,23 @@ public static class CSharpFormatter
         return style == ListWrapStyle.WrapWhenNeeded
             && token.Parent != null
             && ExceedsWidth(token.Parent, source, options.LineWidth, options.TabWidth);
+    }
+
+    private static bool ShouldWrapExpressionBody(SyntaxToken token, string source, FormatOptions options)
+    {
+        if (token.Parent is not ArrowExpressionClauseSyntax clause || clause.ArrowToken != token)
+        {
+            return false;
+        }
+
+        if (options.Wrapping.ExpressionBodies == ListWrapStyle.OnePerLine)
+        {
+            return true;
+        }
+
+        return options.Wrapping.ExpressionBodies == ListWrapStyle.WrapWhenNeeded
+            && clause.Parent != null
+            && ExceedsWidth(clause.Parent, source, options.LineWidth, options.TabWidth);
     }
 
     private static bool ShouldWrapLambdaBody(SyntaxToken token, string source, FormatOptions options)

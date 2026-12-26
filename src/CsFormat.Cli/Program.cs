@@ -386,6 +386,7 @@ if (explainConfig)
                 lineEndingOverride);
             WriteConfigExplanation(
                 path,
+                editorOptions,
                 configs,
                 effective,
                 lineWidthOverride,
@@ -805,6 +806,7 @@ static void WriteUsage(TextWriter writer)
 
 static void WriteConfigExplanation(
     string sourcePath,
+    FormatOptions editorOptions,
     IReadOnlyList<(string Path, FormatConfigResult Config)> configs,
     FormatOptions effective,
     int? lineWidthOverride,
@@ -883,6 +885,76 @@ static void WriteConfigExplanation(
     }
 
     Console.WriteLine($"  command-line overrides: {(commandLineOverrides.Count == 0 ? "none" : string.Join(", ", commandLineOverrides))}");
+
+    FormatOptions defaults = new();
+    string lineWidthSource = editorOptions.LineWidth == defaults.LineWidth ? "built-in defaults" : "EditorConfig";
+    string indentSizeSource = editorOptions.IndentSize == defaults.IndentSize ? "built-in defaults" : "EditorConfig";
+    string useTabsSource = editorOptions.UseTabs == defaults.UseTabs ? "built-in defaults" : "EditorConfig";
+    string finalNewlineSource = editorOptions.FinalNewline == defaults.FinalNewline ? "built-in defaults" : "EditorConfig";
+    string lineEndingSource = editorOptions.NewLine == defaults.NewLine ? "built-in defaults" : "EditorConfig";
+    FormatOptions previous = editorOptions;
+    foreach ((string configPath, FormatConfigResult config) in configs)
+    {
+        if (!config.IsValid || config.Options == null)
+        {
+            continue;
+        }
+
+        FormatOptions configured = config.Options;
+        if (configured.LineWidth != previous.LineWidth)
+        {
+            lineWidthSource = configPath;
+        }
+
+        if (configured.IndentSize != previous.IndentSize)
+        {
+            indentSizeSource = configPath;
+        }
+
+        if (configured.UseTabs != previous.UseTabs)
+        {
+            useTabsSource = configPath;
+        }
+
+        if (configured.FinalNewline != previous.FinalNewline)
+        {
+            finalNewlineSource = configPath;
+        }
+
+        if (configured.NewLine != previous.NewLine)
+        {
+            lineEndingSource = configPath;
+        }
+
+        previous = configured;
+    }
+
+    if (lineWidthOverride != null)
+    {
+        lineWidthSource = "command line";
+    }
+
+    if (indentSizeOverride != null)
+    {
+        indentSizeSource = "command line";
+    }
+
+    if (useTabsOverride != null)
+    {
+        useTabsSource = "command line";
+    }
+
+    if (finalNewlineOverride != null)
+    {
+        finalNewlineSource = "command line";
+    }
+
+    if (lineEndingOverrideSet)
+    {
+        lineEndingSource = "command line";
+    }
+
+    Console.WriteLine($"  sources: lineWidth={lineWidthSource}, indentSize={indentSizeSource}, useTabs={useTabsSource}, finalNewline={finalNewlineSource}, lineEnding={lineEndingSource}");
     Console.WriteLine($"  effective: lineWidth={effective.LineWidth}, indentSize={effective.IndentSize}, useTabs={effective.UseTabs}, finalNewline={effective.FinalNewline}, lineEnding={effective.NewLine switch { "\n" => "lf", "\r\n" => "crlf", _ => "preserve" }}");
 }
 

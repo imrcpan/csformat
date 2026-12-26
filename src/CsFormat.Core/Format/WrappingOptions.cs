@@ -94,6 +94,8 @@ public sealed record WrappingOptions
 
     public ListWrapStyle StackAllocExpressions { get; init; }
 
+    public ListWrapStyle DefaultExpressions { get; init; }
+
     public ListWrapStyle ConditionalExpressions { get; init; }
 
     public ListWrapStyle SwitchExpressions { get; init; }

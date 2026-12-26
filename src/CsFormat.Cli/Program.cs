@@ -252,7 +252,18 @@ if (explainConfig)
             FormatOptions editorOptions = EditorConfigParser.Parse(path);
             List<(string Path, FormatConfigResult Config)> configs = LoadConfigChain(
                 path, editorOptions, configCache, configPathsCache, strictConfig);
-            WriteConfigExplanation(path, editorOptions, configs);
+            FormatOptions effective = configs.Count == 0
+                ? editorOptions
+                : configs[^1].Config.Options ?? editorOptions;
+            effective = ApplyCommandLineOverrides(
+                effective,
+                lineWidthOverride,
+                indentSizeOverride,
+                useTabsOverride,
+                finalNewlineOverride,
+                lineEndingOverrideSet,
+                lineEndingOverride);
+            WriteConfigExplanation(path, editorOptions, configs, effective);
             if (configs.Any(item => !item.Config.IsValid))
             {
                 explanationFailures++;
@@ -650,9 +661,9 @@ static void WriteUsage(TextWriter writer)
 static void WriteConfigExplanation(
     string sourcePath,
     FormatOptions editorOptions,
-    IReadOnlyList<(string Path, FormatConfigResult Config)> configs)
+    IReadOnlyList<(string Path, FormatConfigResult Config)> configs,
+    FormatOptions effective)
 {
-    FormatOptions effective = editorOptions;
     Console.WriteLine($"{sourcePath}:");
     if (configs.Count == 0)
     {
@@ -662,11 +673,7 @@ static void WriteConfigExplanation(
     foreach ((string configPath, FormatConfigResult config) in configs)
     {
         Console.WriteLine($"  config: {configPath} ({(config.IsValid ? "applied" : "invalid")})");
-        if (config.IsValid && config.Options != null)
-        {
-            effective = config.Options;
-        }
-        else if (!config.IsValid)
+        if (!config.IsValid)
         {
             Console.WriteLine($"    error: {config.Error}");
         }

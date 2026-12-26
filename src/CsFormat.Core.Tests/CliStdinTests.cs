@@ -150,12 +150,16 @@ public sealed class CliStdinTests
             await File.WriteAllTextAsync(configPath, "{ \"version\": 1, \"format\": { \"lineWidth\": 80 } }");
 
             CliResult result = await RunCli(string.Empty, "--explain-config", path);
+            CliResult overridden = await RunCli(string.Empty, "--explain-config", "--line-width", "120", path);
 
             Assert.Equal(0, result.ExitCode);
+            Assert.Equal(0, overridden.ExitCode);
             Assert.Contains($"config: {configPath} (applied)", result.Stdout);
             Assert.Contains("effective: lineWidth=80", result.Stdout);
+            Assert.Contains("effective: lineWidth=120", overridden.Stdout);
             Assert.Equal(source, await File.ReadAllTextAsync(path));
             Assert.Empty(result.Stderr);
+            Assert.Empty(overridden.Stderr);
         }
         finally
         {

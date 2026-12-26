@@ -665,7 +665,7 @@ public sealed class CliStdinTests
             "bin",
             configuration,
             targetFramework,
-            "CsFormat.Cli.dll");
+            "csformat.dll");
         var buildInfo = new ProcessStartInfo("dotnet")
         {
             UseShellExecute = false,

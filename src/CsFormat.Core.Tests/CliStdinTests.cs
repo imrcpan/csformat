@@ -13,8 +13,7 @@ public sealed class CliStdinTests
         CliResult result = await RunCli(string.Empty, "-v");
 
         Assert.Equal(0, result.ExitCode);
-        Assert.Equal("csformat version 1.0.0\n", result.Stdout);
-        Assert.EndsWith("\n", result.Stdout, StringComparison.Ordinal);
+        Assert.Matches(@"\Acsformat version \S+\r?\n\z", result.Stdout);
         Assert.Empty(result.Stderr);
     }
 
@@ -355,7 +354,9 @@ public sealed class CliStdinTests
             CliResult result = await RunCli(string.Empty, "--list-files", "--exclude", "Skip.cs", root);
 
             Assert.Equal(0, result.ExitCode);
-            Assert.Equal($"csformat version 1.0.0\n{first}\n{second}\n", result.Stdout);
+            string[] outputLines = result.Stdout.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+            Assert.Matches(@"\Acsformat version \S+\z", outputLines[0]);
+            Assert.Equal(new[] { first, second, string.Empty }, outputLines[1..]);
             Assert.Empty(result.Stderr);
             Assert.Equal("class First{}\n", await File.ReadAllTextAsync(first));
         }

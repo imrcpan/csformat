@@ -46,6 +46,8 @@ public sealed record WrappingOptions
 
     public ListWrapStyle ArrayInitializer { get; init; }
 
+    public ListWrapStyle EnumMembers { get; init; }
+
     public ListWrapStyle CollectionInitializer { get; init; }
 
     public ListWrapStyle FluentCalls { get; init; }

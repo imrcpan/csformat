@@ -6,6 +6,35 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsEnumMembersOnePerLine()
+    {
+        const string source = "enum E{First,Second,Third}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { EnumMembers = ListWrapStyle.OnePerLine }
+        });
+
+        Assert.Contains("First,\n    Second,\n    Third\n}", result.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsEnumMembersWhenTheirWidthIsExceeded()
+    {
+        const string source = "enum E{First,Second,Third}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 18,
+            Wrapping = new WrappingOptions { EnumMembers = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 80 });
+
+        Assert.Contains("{\n", narrow.Text);
+        Assert.Contains("enum E {First, Second, Third}", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsAttributeListsOnePerLine()
     {
         const string source = "[First,Second] class C{}";
@@ -1037,6 +1066,7 @@ public sealed class CSharpFormatterTests
                   "tupleTypes": "onePerLine",
                   "objectInitializer": "onePerLine",
                   "arrayInitializer": "wrapWhenNeeded",
+                  "enumMembers": "onePerLine",
                   "collectionInitializer": "preserve",
                   "fluentCalls": "wrapWhenNeeded",
                   "binaryExpressions": "wrapWhenNeeded",
@@ -1108,6 +1138,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.Parameters);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ObjectInitializer);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.ArrayInitializer);
+        Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.EnumMembers);
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.CollectionInitializer);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.FluentCalls);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.BinaryExpressions);

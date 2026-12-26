@@ -245,7 +245,8 @@ public static class CSharpFormatter
         }
 
         if ((next.IsKind(SyntaxKind.CloseParenToken)
-                || next.IsKind(SyntaxKind.CloseBraceToken) && next.Parent is InitializerExpressionSyntax
+                || next.IsKind(SyntaxKind.CloseBraceToken)
+                    && (next.Parent is InitializerExpressionSyntax || next.Parent is EnumDeclarationSyntax)
                 || next.IsKind(SyntaxKind.CloseBracketToken)
                     && (next.Parent is CollectionExpressionSyntax
                         || next.Parent is BracketedArgumentListSyntax
@@ -334,7 +335,7 @@ public static class CSharpFormatter
 
         if (previous.IsKind(SyntaxKind.OpenBraceToken)
             && IsBlockBrace(previous)
-            && !IsConditionalInitializer(previous, options)
+            && !IsConditionalListBrace(previous, options)
             && !next.IsKind(SyntaxKind.CloseBraceToken))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
@@ -344,7 +345,7 @@ public static class CSharpFormatter
 
         if (next.IsKind(SyntaxKind.CloseBraceToken)
             && IsBlockBrace(next)
-            && !IsConditionalInitializer(next, options))
+            && !IsConditionalListBrace(next, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendContinuationIndent(output, indentation, next, source, options, depth);
@@ -462,6 +463,11 @@ public static class CSharpFormatter
             return options.Wrapping.CollectionInitializer;
         }
 
+        if (parent is EnumDeclarationSyntax)
+        {
+            return options.Wrapping.EnumMembers;
+        }
+
         if (parent is InitializerExpressionSyntax initializer)
         {
             if (initializer.IsKind(SyntaxKind.ObjectInitializerExpression))
@@ -483,9 +489,9 @@ public static class CSharpFormatter
         return ListWrapStyle.Preserve;
     }
 
-    private static bool IsConditionalInitializer(SyntaxToken token, FormatOptions options)
+    private static bool IsConditionalListBrace(SyntaxToken token, FormatOptions options)
     {
-        return token.Parent is InitializerExpressionSyntax
+        return (token.Parent is InitializerExpressionSyntax || token.Parent is EnumDeclarationSyntax)
             && GetListWrapStyle(token, options) == ListWrapStyle.WrapWhenNeeded;
     }
 

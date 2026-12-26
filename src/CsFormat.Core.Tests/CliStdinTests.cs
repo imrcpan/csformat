@@ -8,6 +8,17 @@ public sealed class CliStdinTests
     private static readonly Lazy<Task<string>> BuiltCliPath = new(BuildCliAsync);
 
     [Fact]
+    public async Task VersionWritesVersionAndExitsSuccessfully()
+    {
+        CliResult result = await RunCli(string.Empty, "--version");
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.StartsWith("csformat ", result.Stdout, StringComparison.Ordinal);
+        Assert.EndsWith("\n", result.Stdout, StringComparison.Ordinal);
+        Assert.Empty(result.Stderr);
+    }
+
+    [Fact]
     public async Task StdinWritesFormattedOutputOnRepeatedPasses()
     {
         CliResult first = await RunCli("class C{}", "--stdin");

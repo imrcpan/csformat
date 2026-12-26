@@ -32,6 +32,12 @@ for (int index = 0; index < args.Length; index++)
         WriteUsage(Console.Out);
         return 0;
     }
+    else if (argument == "--version")
+    {
+        Version? version = typeof(CSharpFormatter).Assembly.GetName().Version;
+        Console.WriteLine($"csformat {version?.ToString(3) ?? "unknown"}");
+        return 0;
+    }
     else if (argument == "--check")
     {
         checkOnly = true;
@@ -655,7 +661,7 @@ static List<(string Path, FormatConfigResult Config)> LoadConfigChain(
 
 static void WriteUsage(TextWriter writer)
 {
-    writer.WriteLine("Usage: csformat [--help] [--check] [--diff] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
+    writer.WriteLine("Usage: csformat [--help] [--version] [--check] [--diff] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
 }
 
 static void WriteConfigExplanation(

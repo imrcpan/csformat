@@ -6,6 +6,8 @@ using CsFormat.Core.Format;
 var configCache = new ConcurrentDictionary<(string Path, FormatOptions Defaults, bool Strict), FormatConfigResult>();
 var configPathsCache = new ConcurrentDictionary<string, string[]>(StringComparer.Ordinal);
 bool checkOnly = false;
+bool checkOnlyMode = false;
+bool checkPass = false;
 bool diffOnly = false;
 bool stdinMode = false;
 bool includeGenerated = false;
@@ -45,6 +47,15 @@ for (int index = 0; index < args.Length; index++)
     else if (argument == "--check")
     {
         checkOnly = true;
+    }
+    else if (argument == "--check-only")
+    {
+        checkOnly = true;
+        checkOnlyMode = true;
+    }
+    else if (argument == "--check-pass")
+    {
+        checkPass = true;
     }
     else if (argument == "--diff")
     {
@@ -217,6 +228,12 @@ for (int index = 0; index < args.Length; index++)
     }
 }
 
+if (checkPass && !checkOnlyMode)
+{
+    Console.Error.WriteLine("--check-pass requires --check-only.");
+    return 2;
+}
+
 if (stdinFilenameOverride != null && !stdinMode)
 {
     Console.Error.WriteLine("--stdin-filename requires --stdin.");
@@ -294,6 +311,11 @@ if (stdinMode)
             : "stdin: already formatted.");
     }
 
+    if (checkOnlyMode && !quiet)
+    {
+        Console.WriteLine(result.HasChanges ? "stdin: needs formatting" : "stdin: formatted");
+    }
+
     if (diffOnly)
     {
         if (result.HasChanges)
@@ -306,7 +328,9 @@ if (stdinMode)
         Console.Write(result.Text);
     }
 
-    return checkOnly && result.HasChanges ? 2 : 0;
+    return checkOnlyMode
+        ? checkPass && result.HasChanges ? 1 : 0
+        : checkOnly && result.HasChanges ? 2 : 0;
 }
 
 if (paths.Count == 0 && !(validateConfig && configPathOverride != null))
@@ -570,10 +594,18 @@ for (int index = 0; index < inputPaths.Count; index++)
     if (changed[index])
     {
         changedFiles++;
-        if (checkOnly && !diffOnly && !quiet)
+        if (checkOnlyMode && !quiet)
+        {
+            Console.WriteLine($"{path}: needs formatting");
+        }
+        else if (checkOnly && !diffOnly && !quiet)
         {
             Console.WriteLine(path);
         }
+    }
+    else if (checkOnlyMode && !failed[index] && !quiet)
+    {
+        Console.WriteLine($"{path}: formatted");
     }
 
     if (outputTexts[index] != null)
@@ -587,7 +619,13 @@ if (verbose && !quiet)
     Console.Error.WriteLine($"Processed {inputPaths.Count} files; {changedFiles} had formatting changes; {failures} failed.");
 }
 
-return configurationFailures > 0 ? 3 : failures > 0 ? 1 : checkOnly && changedFiles > 0 ? 2 : 0;
+return configurationFailures > 0
+    ? 3
+    : failures > 0
+        ? 1
+        : checkOnlyMode
+            ? checkPass && changedFiles > 0 ? 1 : 0
+            : checkOnly && changedFiles > 0 ? 2 : 0;
 
 static FormatOptions ApplyCommandLineOverrides(
     FormatOptions options,
@@ -859,7 +897,7 @@ static List<(string Path, FormatConfigResult Config)> LoadConfigChain(
 
 static void WriteUsage(TextWriter writer)
 {
-    writer.WriteLine("Usage: csformat [--help] [-v|--version] [--check] [--diff] [-c|--config <path>] [--no-config] [--list-files] [--validate-config] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin [--stdin-filename <path>] | <file.cs|directory> [...]]");
+    writer.WriteLine("Usage: csformat [--help] [-v|--version] [--check] [--check-only [--check-pass]] [--diff] [-c|--config <path>] [--no-config] [--list-files] [--validate-config] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin [--stdin-filename <path>] | <file.cs|directory> [...]]");
 }
 
 static void WriteConfigExplanation(

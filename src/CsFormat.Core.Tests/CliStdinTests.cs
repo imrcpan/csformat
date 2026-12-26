@@ -19,6 +19,39 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task CheckOnlyReportsStatusAndCheckPassControlsExitCode()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-check-only-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        string path = Path.Combine(root, "Input.cs");
+        const string unformatted = "class C{}\n";
+        try
+        {
+            await File.WriteAllTextAsync(path, unformatted);
+
+            CliResult reportOnly = await RunCli(string.Empty, "--check-only", path);
+            CliResult failOnChanges = await RunCli(string.Empty, "--check-only", "--check-pass", path);
+
+            Assert.Equal(0, reportOnly.ExitCode);
+            Assert.Contains("needs formatting", reportOnly.Stdout);
+            Assert.Equal(1, failOnChanges.ExitCode);
+            Assert.Equal(unformatted, await File.ReadAllTextAsync(path));
+
+            string formatted = CSharpFormatter.Format(unformatted).Text;
+            await File.WriteAllTextAsync(path, formatted);
+            CliResult passes = await RunCli(string.Empty, "--check-only", "--check-pass", path);
+
+            Assert.Equal(0, passes.ExitCode);
+            Assert.Contains("formatted", passes.Stdout);
+            Assert.Equal(formatted, await File.ReadAllTextAsync(path));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ConfigShortOptionLoadsCustomTomlPath()
     {
         string root = Path.Combine(Path.GetTempPath(), $"csformat-custom-config-{Guid.NewGuid():N}");

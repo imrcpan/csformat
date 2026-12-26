@@ -497,6 +497,7 @@ public static class FormatConfigParser
                     "awaitExpressions",
                     "prefixUnaryExpressions",
                     "prefixKeywordExpressions",
+                    "throwExpressions",
                     "conditionalExpressions",
                     "switchExpressions",
                     "assignments",
@@ -539,6 +540,7 @@ public static class FormatConfigParser
                 ListWrapStyle awaitExpressions = options.Wrapping.AwaitExpressions;
                 ListWrapStyle prefixUnaryExpressions = options.Wrapping.PrefixUnaryExpressions;
                 ListWrapStyle prefixKeywordExpressions = options.Wrapping.PrefixKeywordExpressions;
+                ListWrapStyle throwExpressions = options.Wrapping.ThrowExpressions;
                 ListWrapStyle conditionalExpressions = options.Wrapping.ConditionalExpressions;
                 ListWrapStyle switchExpressions = options.Wrapping.SwitchExpressions;
                 ListWrapStyle assignments = options.Wrapping.Assignments;
@@ -575,6 +577,7 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "awaitExpressions", ref awaitExpressions, out error)
                     || !ReadListWrap(wrappingElement, "prefixUnaryExpressions", ref prefixUnaryExpressions, out error)
                     || !ReadListWrap(wrappingElement, "prefixKeywordExpressions", ref prefixKeywordExpressions, out error)
+                    || !ReadListWrap(wrappingElement, "throwExpressions", ref throwExpressions, out error)
                     || !ReadListWrap(wrappingElement, "conditionalExpressions", ref conditionalExpressions, out error)
                     || !ReadListWrap(wrappingElement, "switchExpressions", ref switchExpressions, out error)
                     || !ReadListWrap(wrappingElement, "assignments", ref assignments, out error)
@@ -631,6 +634,7 @@ public static class FormatConfigParser
                         AwaitExpressions = awaitExpressions,
                         PrefixUnaryExpressions = prefixUnaryExpressions,
                         PrefixKeywordExpressions = prefixKeywordExpressions,
+                        ThrowExpressions = throwExpressions,
                         ConditionalExpressions = conditionalExpressions,
                         SwitchExpressions = switchExpressions,
                         Assignments = assignments,

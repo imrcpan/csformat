@@ -88,6 +88,8 @@ public sealed record WrappingOptions
 
     public ListWrapStyle PrefixKeywordExpressions { get; init; }
 
+    public ListWrapStyle ThrowExpressions { get; init; }
+
     public ListWrapStyle ConditionalExpressions { get; init; }
 
     public ListWrapStyle SwitchExpressions { get; init; }

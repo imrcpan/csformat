@@ -185,6 +185,13 @@ public static class CSharpFormatter
             return;
         }
 
+        if (ShouldWrapThrowOperand(previous, source, options))
+        {
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            return;
+        }
+
         if (ShouldWrapPrefixKeywordOperand(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
@@ -625,6 +632,22 @@ public static class CSharpFormatter
         return style == ListWrapStyle.WrapWhenNeeded
             && token.Parent != null
             && ExceedsWidth(token.Parent, source, options.LineWidth, options.TabWidth);
+    }
+
+    private static bool ShouldWrapThrowOperand(SyntaxToken token, string source, FormatOptions options)
+    {
+        if (token.Parent is not ThrowExpressionSyntax expression || expression.ThrowKeyword != token)
+        {
+            return false;
+        }
+
+        if (options.Wrapping.ThrowExpressions == ListWrapStyle.OnePerLine)
+        {
+            return true;
+        }
+
+        return options.Wrapping.ThrowExpressions == ListWrapStyle.WrapWhenNeeded
+            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
     }
 
     private static bool ShouldWrapPrefixKeywordOperand(SyntaxToken token, string source, FormatOptions options)

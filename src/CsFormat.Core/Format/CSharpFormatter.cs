@@ -453,6 +453,11 @@ public static class CSharpFormatter
             return options.Wrapping.TypeArguments;
         }
 
+        if (parent is FunctionPointerParameterListSyntax)
+        {
+            return options.Wrapping.FunctionPointerParameters;
+        }
+
         if (parent is TypeParameterListSyntax)
         {
             return options.Wrapping.TypeParameters;
@@ -813,6 +818,11 @@ public static class CSharpFormatter
             }
             else if (node is TypeParameterListSyntax typeParameterList
                 && IsContinuationList(typeParameterList.Parameters, typeParameterList.LessThanToken, token, source, options))
+            {
+                indentation++;
+            }
+            else if (node is FunctionPointerParameterListSyntax functionPointerParameterList
+                && IsContinuationList(functionPointerParameterList.Parameters, functionPointerParameterList.LessThanToken, token, source, options))
             {
                 indentation++;
             }
@@ -1296,7 +1306,9 @@ public static class CSharpFormatter
         return token.Parent is TypeArgumentListSyntax argumentList
                 && (argumentList.LessThanToken == token || argumentList.GreaterThanToken == token)
             || token.Parent is TypeParameterListSyntax parameterList
-                && (parameterList.LessThanToken == token || parameterList.GreaterThanToken == token);
+                && (parameterList.LessThanToken == token || parameterList.GreaterThanToken == token)
+            || token.Parent is FunctionPointerParameterListSyntax functionPointerParameterList
+                && (functionPointerParameterList.LessThanToken == token || functionPointerParameterList.GreaterThanToken == token);
     }
 
     private static bool GetBracketSpacing(SyntaxToken token, FormatOptions options)

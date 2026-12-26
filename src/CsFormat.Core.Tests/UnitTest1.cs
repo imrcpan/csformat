@@ -6,6 +6,38 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsFunctionPointerParametersOnePerLine()
+    {
+        const string source = "unsafe class C{delegate*<int,string,void> field;}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { FunctionPointerParameters = ListWrapStyle.OnePerLine }
+        });
+
+        Assert.Contains("delegate*<\n", result.Text);
+        Assert.Contains("int,\n", result.Text);
+        Assert.Contains("string,\n", result.Text);
+        Assert.Contains("void\n", result.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsFunctionPointerParametersWhenTheirWidthIsExceeded()
+    {
+        const string source = "unsafe class C{delegate*<VeryLongParameterType,AnotherLongParameterType,void> field;}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 40,
+            Wrapping = new WrappingOptions { FunctionPointerParameters = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 120 });
+
+        Assert.Contains("delegate*<\n", narrow.Text);
+        Assert.Contains("delegate*<VeryLongParameterType, AnotherLongParameterType, void>", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsPatternCombinatorsOnePerLine()
     {
         const string source = "class C{bool M(int value){return value is 1 or 2 or 3;}}";
@@ -1152,6 +1184,7 @@ public sealed class CSharpFormatterTests
                   "attributeArguments": "wrapWhenNeeded",
                   "attributeLists": "onePerLine",
                   "typeArguments": "wrapWhenNeeded",
+                  "functionPointerParameters": "onePerLine",
                   "typeParameters": "onePerLine",
                   "typeConstraints": "wrapWhenNeeded",
                   "tupleExpressions": "wrapWhenNeeded",
@@ -1226,6 +1259,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.AttributeArguments);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.AttributeLists);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.TypeArguments);
+        Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.FunctionPointerParameters);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.TypeParameters);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.TypeConstraints);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.TupleExpressions);

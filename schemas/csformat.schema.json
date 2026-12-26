@@ -158,6 +158,7 @@
             "attributeArguments": { "$ref": "#/$defs/listWrapStyle" },
             "attributeLists": { "$ref": "#/$defs/listWrapStyle" },
             "typeArguments": { "$ref": "#/$defs/listWrapStyle" },
+            "functionPointerParameters": { "$ref": "#/$defs/listWrapStyle" },
             "typeParameters": { "$ref": "#/$defs/listWrapStyle" },
             "typeConstraints": { "$ref": "#/$defs/listWrapStyle" },
             "tupleExpressions": { "$ref": "#/$defs/listWrapStyle" },

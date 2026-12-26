@@ -36,6 +36,8 @@ public sealed record WrappingOptions
 
     public ListWrapStyle TypeArguments { get; init; }
 
+    public ListWrapStyle FunctionPointerParameters { get; init; }
+
     public ListWrapStyle TypeParameters { get; init; }
 
     public ListWrapStyle TypeConstraints { get; init; }

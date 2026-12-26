@@ -471,6 +471,7 @@ public static class FormatConfigParser
                     "attributeArguments",
                     "attributeLists",
                     "typeArguments",
+                    "functionPointerParameters",
                     "typeParameters",
                     "typeConstraints",
                     "tupleExpressions",
@@ -498,6 +499,7 @@ public static class FormatConfigParser
                 ListWrapStyle attributeArguments = options.Wrapping.AttributeArguments;
                 ListWrapStyle attributeLists = options.Wrapping.AttributeLists;
                 ListWrapStyle typeArguments = options.Wrapping.TypeArguments;
+                ListWrapStyle functionPointerParameters = options.Wrapping.FunctionPointerParameters;
                 ListWrapStyle typeParameters = options.Wrapping.TypeParameters;
                 ListWrapStyle typeConstraints = options.Wrapping.TypeConstraints;
                 ListWrapStyle tupleExpressions = options.Wrapping.TupleExpressions;
@@ -520,6 +522,7 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "attributeArguments", ref attributeArguments, out error)
                     || !ReadListWrap(wrappingElement, "attributeLists", ref attributeLists, out error)
                     || !ReadListWrap(wrappingElement, "typeArguments", ref typeArguments, out error)
+                    || !ReadListWrap(wrappingElement, "functionPointerParameters", ref functionPointerParameters, out error)
                     || !ReadListWrap(wrappingElement, "typeParameters", ref typeParameters, out error)
                     || !ReadListWrap(wrappingElement, "typeConstraints", ref typeConstraints, out error)
                     || !ReadListWrap(wrappingElement, "tupleExpressions", ref tupleExpressions, out error)
@@ -550,6 +553,7 @@ public static class FormatConfigParser
                         AttributeArguments = attributeArguments,
                         AttributeLists = attributeLists,
                         TypeArguments = typeArguments,
+                        FunctionPointerParameters = functionPointerParameters,
                         TypeParameters = typeParameters,
                         TypeConstraints = typeConstraints,
                         TupleExpressions = tupleExpressions,

@@ -222,6 +222,13 @@ public static class CSharpFormatter
             return;
         }
 
+        if (ShouldWrapConditionalAccessChain(next, source, options))
+        {
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            return;
+        }
+
         if (next.IsKind(SyntaxKind.DotToken) && ShouldWrapFluentChain(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
@@ -673,6 +680,43 @@ public static class CSharpFormatter
             }
 
             return ExceedsWidth(root, source, options.LineWidth, options.TabWidth);
+        }
+
+        return false;
+    }
+
+    private static bool ShouldWrapConditionalAccessChain(SyntaxToken token, string source, FormatOptions options)
+    {
+        ListWrapStyle style = options.Wrapping.ConditionalAccessCalls;
+        if (style == ListWrapStyle.Preserve)
+        {
+            return false;
+        }
+
+        if (token.Parent is ConditionalAccessExpressionSyntax access && access.OperatorToken == token)
+        {
+            SyntaxNode chain = access;
+            while (true)
+            {
+                if (chain.Parent is InvocationExpressionSyntax invocation && invocation.Expression == chain)
+                {
+                    chain = invocation;
+                }
+                else if (chain.Parent is ConditionalAccessExpressionSyntax outer && outer.Expression == chain)
+                {
+                    chain = outer;
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            int invocationCount = chain.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>().Count();
+            return invocationCount > 1
+                && (style == ListWrapStyle.OnePerLine
+                    || style == ListWrapStyle.WrapWhenNeeded
+                        && ExceedsWidth(chain, source, options.LineWidth, options.TabWidth));
         }
 
         return false;

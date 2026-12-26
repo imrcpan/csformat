@@ -483,6 +483,7 @@ public static class FormatConfigParser
                     "collectionInitializer",
                     "collectionExpressions",
                     "fluentCalls",
+                    "conditionalAccessCalls",
                     "binaryExpressions",
                     "patterns",
                     "conditionalExpressions",
@@ -513,6 +514,7 @@ public static class FormatConfigParser
                 ListWrapStyle collectionInitializer = options.Wrapping.CollectionInitializer;
                 ListWrapStyle? collectionExpressions = options.Wrapping.CollectionExpressions;
                 ListWrapStyle fluentCalls = options.Wrapping.FluentCalls;
+                ListWrapStyle conditionalAccessCalls = options.Wrapping.ConditionalAccessCalls;
                 ListWrapStyle binaryExpressions = options.Wrapping.BinaryExpressions;
                 ListWrapStyle patterns = options.Wrapping.Patterns;
                 ListWrapStyle conditionalExpressions = options.Wrapping.ConditionalExpressions;
@@ -537,6 +539,7 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "enumMembers", ref enumMembers, out error)
                     || !ReadListWrap(wrappingElement, "collectionInitializer", ref collectionInitializer, out error)
                     || !ReadListWrap(wrappingElement, "fluentCalls", ref fluentCalls, out error)
+                    || !ReadListWrap(wrappingElement, "conditionalAccessCalls", ref conditionalAccessCalls, out error)
                     || !ReadListWrap(wrappingElement, "binaryExpressions", ref binaryExpressions, out error)
                     || !ReadListWrap(wrappingElement, "patterns", ref patterns, out error)
                     || !ReadListWrap(wrappingElement, "conditionalExpressions", ref conditionalExpressions, out error)
@@ -581,6 +584,7 @@ public static class FormatConfigParser
                         CollectionInitializer = collectionInitializer,
                         CollectionExpressions = collectionExpressions,
                         FluentCalls = fluentCalls,
+                        ConditionalAccessCalls = conditionalAccessCalls,
                         BinaryExpressions = binaryExpressions,
                         Patterns = patterns,
                         ConditionalExpressions = conditionalExpressions,

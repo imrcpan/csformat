@@ -170,6 +170,7 @@
             "collectionInitializer": { "$ref": "#/$defs/listWrapStyle" },
             "collectionExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "fluentCalls": { "$ref": "#/$defs/listWrapStyle" },
+            "conditionalAccessCalls": { "$ref": "#/$defs/listWrapStyle" },
             "binaryExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "patterns": { "$ref": "#/$defs/listWrapStyle" },
             "conditionalExpressions": { "$ref": "#/$defs/listWrapStyle" },

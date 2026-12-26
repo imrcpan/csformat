@@ -6,6 +6,37 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsConditionalAccessCallsOnePerLine()
+    {
+        const string source = "class C{void M(){service?.Start()?.Then()?.Finish();}}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { ConditionalAccessCalls = ListWrapStyle.OnePerLine }
+        });
+
+        Assert.Contains("\n            ?.Start()", result.Text);
+        Assert.Contains("\n            ?.Then()", result.Text);
+        Assert.Contains("\n            ?.Finish()", result.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsConditionalAccessCallsWhenTheirWidthIsExceeded()
+    {
+        const string source = "class C{void M(){service?.Start()?.Then()?.Finish();}}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 38,
+            Wrapping = new WrappingOptions { ConditionalAccessCalls = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 100 });
+
+        Assert.Contains("\n            ?.Start()", narrow.Text);
+        Assert.Contains("service?.Start()?.Then()?.Finish()", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsQueryClausesOnePerLine()
     {
         const string source = "class C{void M(int[] values){var query=from n in values where n>0 select n;}}";
@@ -1245,6 +1276,7 @@ public sealed class CSharpFormatterTests
                   "collectionInitializer": "preserve",
                   "collectionExpressions": "onePerLine",
                   "fluentCalls": "wrapWhenNeeded",
+                  "conditionalAccessCalls": "onePerLine",
                   "binaryExpressions": "wrapWhenNeeded",
                   "patterns": "onePerLine",
                   "conditionalExpressions": "wrapWhenNeeded",
@@ -1323,6 +1355,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.Preserve, result.Options.Wrapping.CollectionInitializer);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.CollectionExpressions);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.FluentCalls);
+        Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ConditionalAccessCalls);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.BinaryExpressions);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.Patterns);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.ConditionalExpressions);

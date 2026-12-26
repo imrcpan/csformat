@@ -60,6 +60,8 @@ public sealed record WrappingOptions
 
     public ListWrapStyle FluentCalls { get; init; }
 
+    public ListWrapStyle ConditionalAccessCalls { get; init; }
+
     public ListWrapStyle BinaryExpressions { get; init; }
 
     public ListWrapStyle Patterns { get; init; }

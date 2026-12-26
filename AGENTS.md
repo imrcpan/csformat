@@ -3,6 +3,15 @@
 
 Rules for anyone who changes this repository.
 
+## 0. Top Rules
+
+You MUST follow the rules in this file. Make sure again before commit and push.
+
+Explicit user instructions take precedence over this file. If you believe a
+conflict is significant, you may ask the user to confirm. However, the user's
+explicit instructions should ultimately be treated as an exception that
+overrides the contents of this file.
+
 ## 1. Commits
 
 ### One commit, one thing
@@ -45,6 +54,8 @@ what changed and why.
     measured, something not run on a real device).
     Say only what is true: what was measured, run or read. Do not describe how
     the code works line by line; the diff does that.
+- NOTICE: MUST wrapped at 72 characters, make sure your commit message
+  follows the rules in AGENTS.md before push.
 - A commit that only repeats its subject in the body may leave the body out.
 - DO NOT add Co-Authored-By to commits.
 - English only. No emoji, no issue numbers or tickets in the subject, no
@@ -64,8 +75,6 @@ under the lock; the copy is outside it.
 ### Before and after committing
 
 - MUST ALWATS run code style format before commit. 
-- Do not rewrite history that has been pushed (`--amend`, rebase, force
-  push). A wrong commit is corrected by a new commit.
 - Commit when you are asked to, or when the task you are running says to. A
   new convention or rule document is shown to its owner before it is
   committed.

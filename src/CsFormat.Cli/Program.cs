@@ -11,6 +11,7 @@ bool stdinMode = false;
 bool includeGenerated = false;
 bool strictConfig = false;
 bool explainConfig = false;
+bool noConfig = false;
 bool quiet = false;
 bool verbose = false;
 int workerCount = 1;
@@ -61,6 +62,12 @@ for (int index = 0; index < args.Length; index++)
     }
     else if (argument == "--config")
     {
+        if (noConfig)
+        {
+            Console.Error.WriteLine("--config cannot be combined with --no-config.");
+            return 2;
+        }
+
         if (index + 1 >= args.Length
             || string.IsNullOrWhiteSpace(args[index + 1])
             || args[index + 1].StartsWith("--", StringComparison.Ordinal))
@@ -74,6 +81,16 @@ for (int index = 0; index < args.Length; index++)
     else if (argument == "--explain-config")
     {
         explainConfig = true;
+    }
+    else if (argument == "--no-config")
+    {
+        if (configPathOverride != null)
+        {
+            Console.Error.WriteLine("--no-config cannot be combined with --config.");
+            return 2;
+        }
+
+        noConfig = true;
     }
     else if (argument == "--quiet")
     {
@@ -270,7 +287,7 @@ if (explainConfig)
         {
             FormatOptions editorOptions = EditorConfigParser.Parse(path);
             List<(string Path, FormatConfigResult Config)> configs = LoadConfigChain(
-                path, editorOptions, configCache, configPathsCache, strictConfig, configPathOverride);
+                path, editorOptions, configCache, configPathsCache, strictConfig, configPathOverride, noConfig);
             FormatOptions effective = configs.Count == 0
                 ? editorOptions
                 : configs[^1].Config.Options ?? editorOptions;
@@ -299,7 +316,7 @@ if (explainConfig)
 }
 
 inputPaths = inputPaths
-    .Where(path => MatchesConfiguredFiles(path, configCache, configPathsCache, strictConfig, configPathOverride, reportedConfigWarnings, reportedConfigErrors))
+    .Where(path => MatchesConfiguredFiles(path, configCache, configPathsCache, strictConfig, configPathOverride, noConfig, reportedConfigWarnings, reportedConfigErrors))
     .ToList();
 var outputTexts = new string?[inputPaths.Count];
 var diagnostics = new string?[inputPaths.Count];
@@ -318,7 +335,7 @@ Parallel.For(
         {
             FormatOptions editorOptions = EditorConfigParser.Parse(path);
             FormatOptions? options = editorOptions;
-            foreach (string configPath in FindConfigPaths(path, configPathsCache, configPathOverride))
+            foreach (string configPath in FindConfigPaths(path, configPathsCache, configPathOverride, noConfig))
             {
                 string fullConfigPath = Path.GetFullPath(configPath);
                 FormatOptions defaults = options ?? editorOptions;
@@ -577,6 +594,7 @@ static bool MatchesConfiguredFiles(
     ConcurrentDictionary<string, string[]> configPathsCache,
     bool strictConfig,
     string? configPathOverride,
+    bool noConfig,
     HashSet<string> reportedWarnings,
     HashSet<string> reportedErrors)
 {
@@ -584,7 +602,7 @@ static bool MatchesConfiguredFiles(
     try
     {
         FormatOptions editorOptions = EditorConfigParser.Parse(sourcePath);
-        configs = LoadConfigChain(sourcePath, editorOptions, configCache, configPathsCache, strictConfig, configPathOverride);
+        configs = LoadConfigChain(sourcePath, editorOptions, configCache, configPathsCache, strictConfig, configPathOverride, noConfig);
     }
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
     {
@@ -652,11 +670,12 @@ static List<(string Path, FormatConfigResult Config)> LoadConfigChain(
     ConcurrentDictionary<(string Path, FormatOptions Defaults, bool Strict), FormatConfigResult> configCache,
     ConcurrentDictionary<string, string[]> configPathsCache,
     bool strictConfig,
-    string? configPathOverride)
+    string? configPathOverride,
+    bool noConfig)
 {
     var configs = new List<(string Path, FormatConfigResult Config)>();
     FormatOptions defaults = editorOptions;
-    foreach (string configPath in FindConfigPaths(sourcePath, configPathsCache, configPathOverride))
+    foreach (string configPath in FindConfigPaths(sourcePath, configPathsCache, configPathOverride, noConfig))
     {
         string fullConfigPath = Path.GetFullPath(configPath);
         FormatConfigResult config = configCache.GetOrAdd(
@@ -676,7 +695,7 @@ static List<(string Path, FormatConfigResult Config)> LoadConfigChain(
 
 static void WriteUsage(TextWriter writer)
 {
-    writer.WriteLine("Usage: csformat [--help] [--version] [--check] [--diff] [--config <path>] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
+    writer.WriteLine("Usage: csformat [--help] [--version] [--check] [--diff] [--config <path>] [--no-config] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
 }
 
 static void WriteConfigExplanation(
@@ -732,8 +751,14 @@ static void WriteConfigExplanation(
 static string[] FindConfigPaths(
     string sourcePath,
     ConcurrentDictionary<string, string[]> configPathsCache,
-    string? configPathOverride)
+    string? configPathOverride,
+    bool noConfig)
 {
+    if (noConfig)
+    {
+        return [];
+    }
+
     if (configPathOverride != null)
     {
         return [configPathOverride];

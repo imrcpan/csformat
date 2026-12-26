@@ -47,6 +47,31 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task NoConfigSkipsDiscoveredProjectConfiguration()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-no-config-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        string path = Path.Combine(root, "Input.cs");
+        string configPath = Path.Combine(root, ".csformat");
+        try
+        {
+            await File.WriteAllTextAsync(path, "class C{}\n");
+            await File.WriteAllTextAsync(configPath, "{ \"version\": 1, \"format\": { \"finalNewline\": false } }");
+
+            CliResult result = await RunCli(string.Empty, "--no-config", path);
+            string formatted = await File.ReadAllTextAsync(path);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.EndsWith("\n", formatted, StringComparison.Ordinal);
+            Assert.Empty(result.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task StdinWritesFormattedOutputOnRepeatedPasses()
     {
         CliResult first = await RunCli("class C{}", "--stdin");

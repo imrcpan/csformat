@@ -24,6 +24,7 @@ bool? finalNewlineOverride = null;
 bool lineEndingOverrideSet = false;
 string? lineEndingOverride = null;
 string? configPathOverride = null;
+string? stdinFilenameOverride = null;
 var includePatterns = new List<string>();
 var excludePatterns = new List<string>();
 var paths = new List<string>();
@@ -53,6 +54,18 @@ for (int index = 0; index < args.Length; index++)
     else if (argument == "--stdin")
     {
         stdinMode = true;
+    }
+    else if (argument == "--stdin-filename")
+    {
+        if (index + 1 >= args.Length
+            || string.IsNullOrWhiteSpace(args[index + 1])
+            || args[index + 1].StartsWith("--", StringComparison.Ordinal))
+        {
+            Console.Error.WriteLine("--stdin-filename requires a source file path.");
+            return 2;
+        }
+
+        stdinFilenameOverride = args[++index];
     }
     else if (argument == "--include-generated")
     {
@@ -205,17 +218,63 @@ for (int index = 0; index < args.Length; index++)
     }
 }
 
+if (stdinFilenameOverride != null && !stdinMode)
+{
+    Console.Error.WriteLine("--stdin-filename requires --stdin.");
+    return 2;
+}
+
 if (stdinMode)
 {
-    if (paths.Count > 0 || includePatterns.Count > 0 || excludePatterns.Count > 0 || strictConfig || explainConfig || configPathOverride != null || listFiles || validateConfig)
+    if (paths.Count > 0 || includePatterns.Count > 0 || excludePatterns.Count > 0 || explainConfig || listFiles || validateConfig)
     {
-        Console.Error.WriteLine("--stdin cannot be combined with paths, file filters, or config options.");
+        Console.Error.WriteLine("--stdin cannot be combined with paths, file filters, --explain-config, or file listing options.");
         return 2;
     }
 
     string source = Console.In.ReadToEnd();
-    FormatOptions stdinOptions = ApplyCommandLineOverrides(
-        new FormatOptions(),
+    FormatOptions stdinOptions = new();
+    try
+    {
+        if (stdinFilenameOverride != null)
+        {
+            stdinOptions = EditorConfigParser.Parse(stdinFilenameOverride);
+        }
+
+        string[] stdinConfigPaths = stdinFilenameOverride == null && configPathOverride == null
+            ? []
+            : FindConfigPaths(stdinFilenameOverride ?? string.Empty, configPathsCache, configPathOverride, noConfig);
+        foreach (string configPath in stdinConfigPaths)
+        {
+            string fullConfigPath = Path.GetFullPath(configPath);
+            FormatConfigResult config = configCache.GetOrAdd(
+                (fullConfigPath, stdinOptions, strictConfig),
+                key => FormatConfigParser.Parse(File.ReadAllText(key.Path), key.Strict, key.Defaults));
+            if (!config.IsValid)
+            {
+                Console.Error.WriteLine($"{fullConfigPath}: {config.Error}");
+                return 3;
+            }
+
+            if (config.Warnings != null)
+            {
+                foreach (string warning in config.Warnings)
+                {
+                    Console.Error.WriteLine($"{fullConfigPath}: warning: {warning}");
+                }
+            }
+
+            stdinOptions = config.Options!;
+        }
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+    {
+        Console.Error.WriteLine($"{stdinFilenameOverride ?? "stdin"}: {exception.Message}");
+        return 3;
+    }
+
+    stdinOptions = ApplyCommandLineOverrides(
+        stdinOptions,
         lineWidthOverride,
         indentSizeOverride,
         useTabsOverride,
@@ -801,7 +860,7 @@ static List<(string Path, FormatConfigResult Config)> LoadConfigChain(
 
 static void WriteUsage(TextWriter writer)
 {
-    writer.WriteLine("Usage: csformat [--help] [--version] [--check] [--diff] [--config <path>] [--no-config] [--list-files] [--validate-config] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
+    writer.WriteLine("Usage: csformat [--help] [--version] [--check] [--diff] [--config <path>] [--no-config] [--list-files] [--validate-config] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin [--stdin-filename <path>] | <file.cs|directory> [...]]");
 }
 
 static void WriteConfigExplanation(

@@ -19,6 +19,31 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task StdinFilenameLoadsPathConfiguration()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-stdin-config-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        string sourcePath = Path.Combine(root, "Input.cs");
+        string configPath = Path.Combine(root, ".csformat");
+        try
+        {
+            await File.WriteAllTextAsync(sourcePath, string.Empty);
+            await File.WriteAllTextAsync(configPath, "{ \"version\": 1, \"format\": { \"finalNewline\": false } }");
+
+            CliResult result = await RunCli("class C{}", "--stdin", "--stdin-filename", sourcePath);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.False(result.Stdout.EndsWith("\n", StringComparison.Ordinal));
+            Assert.Empty(result.Stderr);
+            Assert.Equal(string.Empty, await File.ReadAllTextAsync(sourcePath));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ExplicitConfigPathControlsFormattingOutsideSourceDirectory()
     {
         string root = Path.Combine(Path.GetTempPath(), $"csformat-config-{Guid.NewGuid():N}");

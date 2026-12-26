@@ -6,6 +6,35 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsPositionalPatternSubpatternsOnePerLine()
+    {
+        const string source = "class C{bool M(object value){return value is Point(1, 2, 3);}}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { PositionalPatterns = ListWrapStyle.OnePerLine }
+        });
+
+        Assert.Contains("Point(\n            1,\n            2,\n            3\n        )", result.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsPositionalPatternSubpatternsWhenTheirWidthIsExceeded()
+    {
+        const string source = "class C{bool M(object value){return value is Point(FirstPattern, SecondPattern, ThirdPattern, FourthPattern);}}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 42,
+            Wrapping = new WrappingOptions { PositionalPatterns = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 140 });
+
+        Assert.Contains("Point(\n", narrow.Text);
+        Assert.Contains("Point(FirstPattern, SecondPattern, ThirdPattern, FourthPattern)", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsListPatternSubpatternsOnePerLine()
     {
         const string source = "class C{bool M(int[] value){return value is [1, 2, ..];}}";
@@ -1339,6 +1368,7 @@ public sealed class CSharpFormatterTests
                   "patterns": "onePerLine",
                   "propertyPatterns": "onePerLine",
                   "listPatterns": "wrapWhenNeeded",
+                  "positionalPatterns": "onePerLine",
                   "conditionalExpressions": "wrapWhenNeeded",
                   "switchExpressions": "onePerLine",
                   "assignments": "wrapWhenNeeded",
@@ -1420,6 +1450,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.Patterns);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.PropertyPatterns);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.ListPatterns);
+        Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.PositionalPatterns);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.ConditionalExpressions);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.SwitchExpressions);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Assignments);

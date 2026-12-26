@@ -175,6 +175,7 @@
             "patterns": { "$ref": "#/$defs/listWrapStyle" },
             "propertyPatterns": { "$ref": "#/$defs/listWrapStyle" },
             "listPatterns": { "$ref": "#/$defs/listWrapStyle" },
+            "positionalPatterns": { "$ref": "#/$defs/listWrapStyle" },
             "conditionalExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "switchExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "assignments": { "$ref": "#/$defs/listWrapStyle" },

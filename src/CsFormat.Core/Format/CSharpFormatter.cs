@@ -495,6 +495,11 @@ public static class CSharpFormatter
             return options.Wrapping.ListPatterns;
         }
 
+        if (parent is PositionalPatternClauseSyntax)
+        {
+            return options.Wrapping.PositionalPatterns;
+        }
+
         if (parent is TupleExpressionSyntax)
         {
             return options.Wrapping.TupleExpressions;
@@ -862,6 +867,11 @@ public static class CSharpFormatter
             }
             else if (node is ListPatternSyntax listPattern
                 && IsContinuationList(listPattern.Patterns, listPattern.OpenBracketToken, token, source, options))
+            {
+                indentation++;
+            }
+            else if (node is PositionalPatternClauseSyntax positionalPatternClause
+                && IsContinuationList(positionalPatternClause.Subpatterns, positionalPatternClause.OpenParenToken, token, source, options))
             {
                 indentation++;
             }

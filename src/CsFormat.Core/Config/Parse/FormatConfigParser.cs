@@ -488,6 +488,7 @@ public static class FormatConfigParser
                     "patterns",
                     "propertyPatterns",
                     "listPatterns",
+                    "positionalPatterns",
                     "conditionalExpressions",
                     "switchExpressions",
                     "assignments",
@@ -521,6 +522,7 @@ public static class FormatConfigParser
                 ListWrapStyle patterns = options.Wrapping.Patterns;
                 ListWrapStyle propertyPatterns = options.Wrapping.PropertyPatterns;
                 ListWrapStyle listPatterns = options.Wrapping.ListPatterns;
+                ListWrapStyle positionalPatterns = options.Wrapping.PositionalPatterns;
                 ListWrapStyle conditionalExpressions = options.Wrapping.ConditionalExpressions;
                 ListWrapStyle switchExpressions = options.Wrapping.SwitchExpressions;
                 ListWrapStyle assignments = options.Wrapping.Assignments;
@@ -548,6 +550,7 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "patterns", ref patterns, out error)
                     || !ReadListWrap(wrappingElement, "propertyPatterns", ref propertyPatterns, out error)
                     || !ReadListWrap(wrappingElement, "listPatterns", ref listPatterns, out error)
+                    || !ReadListWrap(wrappingElement, "positionalPatterns", ref positionalPatterns, out error)
                     || !ReadListWrap(wrappingElement, "conditionalExpressions", ref conditionalExpressions, out error)
                     || !ReadListWrap(wrappingElement, "switchExpressions", ref switchExpressions, out error)
                     || !ReadListWrap(wrappingElement, "assignments", ref assignments, out error)
@@ -595,6 +598,7 @@ public static class FormatConfigParser
                         Patterns = patterns,
                         PropertyPatterns = propertyPatterns,
                         ListPatterns = listPatterns,
+                        PositionalPatterns = positionalPatterns,
                         ConditionalExpressions = conditionalExpressions,
                         SwitchExpressions = switchExpressions,
                         Assignments = assignments,

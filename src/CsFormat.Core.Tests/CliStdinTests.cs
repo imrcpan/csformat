@@ -19,6 +19,53 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task ConfigShortOptionLoadsCustomTomlPath()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-custom-config-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        string sourcePath = Path.Combine(root, "Input.cs");
+        string configPath = Path.Combine(root, "format.conf");
+        try
+        {
+            await File.WriteAllTextAsync(sourcePath, "class C{}\n");
+            await File.WriteAllTextAsync(configPath, "version = 1\n[format]\nfinalNewline = false\n");
+
+            CliResult result = await RunCli(string.Empty, "-c", configPath, sourcePath);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.False((await File.ReadAllTextAsync(sourcePath)).EndsWith("\n", StringComparison.Ordinal));
+            Assert.Empty(result.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task MultipleDiscoveredConfigFormatsFailWithConflict()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-config-conflict-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        string sourcePath = Path.Combine(root, "Input.cs");
+        try
+        {
+            await File.WriteAllTextAsync(sourcePath, "class C{}\n");
+            await File.WriteAllTextAsync(Path.Combine(root, ".csformat.json"), "{ \"version\": 1 }");
+            await File.WriteAllTextAsync(Path.Combine(root, ".csformat.toml"), "version = 1\n");
+
+            CliResult result = await RunCli(string.Empty, sourcePath);
+
+            Assert.NotEqual(0, result.ExitCode);
+            Assert.Contains("Multiple configuration files", result.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task StdinFilenameLoadsPathConfiguration()
     {
         string root = Path.Combine(Path.GetTempPath(), $"csformat-stdin-config-{Guid.NewGuid():N}");

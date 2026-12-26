@@ -1958,6 +1958,29 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void ParseFile_AutodetectsJsoncTomlAndXml()
+    {
+        FormatConfigResult jsonc = FormatConfigFileParser.Parse(
+            "project/.csformat",
+            "{ \"version\": 1, \"format\": { \"lineWidth\": 81 } }");
+        FormatConfigResult toml = FormatConfigFileParser.Parse(
+            "project/.csformat.toml",
+            "version = 1\n[format]\nlineWidth = 92\nfinalNewline = false\n");
+        FormatConfigResult xml = FormatConfigFileParser.Parse(
+            "project/.csformat.xml",
+            "<csformat version=\"1\"><format><lineWidth>103</lineWidth><finalNewline>true</finalNewline></format></csformat>");
+
+        Assert.True(jsonc.IsValid, jsonc.Error);
+        Assert.Equal(81, jsonc.Options!.LineWidth);
+        Assert.True(toml.IsValid, toml.Error);
+        Assert.Equal(92, toml.Options!.LineWidth);
+        Assert.False(toml.Options.FinalNewline);
+        Assert.True(xml.IsValid, xml.Error);
+        Assert.Equal(103, xml.Options!.LineWidth);
+        Assert.True(xml.Options.FinalNewline);
+    }
+
+    [Fact]
     public void Parse_ReportsLocationsForMalformedJsonAndUnsupportedVersions()
     {
         FormatConfigResult malformed = FormatConfigParser.Parse("{\n  \"version\": 1,\n  \"format\": {\n}");

@@ -75,7 +75,7 @@ for (int index = 0; index < args.Length; index++)
     {
         strictConfig = true;
     }
-    else if (argument == "--config")
+    else if (argument == "--config" || argument == "-c")
     {
         if (noConfig)
         {
@@ -87,7 +87,7 @@ for (int index = 0; index < args.Length; index++)
             || string.IsNullOrWhiteSpace(args[index + 1])
             || args[index + 1].StartsWith("--", StringComparison.Ordinal))
         {
-            Console.Error.WriteLine("--config requires a file path.");
+            Console.Error.WriteLine($"{argument} requires a file path.");
             return 2;
         }
 
@@ -249,7 +249,7 @@ if (stdinMode)
             string fullConfigPath = Path.GetFullPath(configPath);
             FormatConfigResult config = configCache.GetOrAdd(
                 (fullConfigPath, stdinOptions, strictConfig),
-                key => FormatConfigParser.Parse(File.ReadAllText(key.Path), key.Strict, key.Defaults));
+                key => FormatConfigFileParser.Parse(key.Path, File.ReadAllText(key.Path), key.Strict, key.Defaults));
             if (!config.IsValid)
             {
                 Console.Error.WriteLine($"{fullConfigPath}: {config.Error}");
@@ -355,8 +355,8 @@ if (validateConfig)
         string fullConfigPath = Path.GetFullPath(configPathOverride);
         try
         {
-            FormatConfigResult config = FormatConfigParser.Parse(
-                File.ReadAllText(fullConfigPath), strictConfig, new FormatOptions());
+            FormatConfigResult config = FormatConfigFileParser.Parse(
+                fullConfigPath, File.ReadAllText(fullConfigPath), strictConfig, new FormatOptions());
             Console.WriteLine($"{fullConfigPath}: {(config.IsValid ? "valid" : "invalid")}");
             if (!config.IsValid)
             {
@@ -506,7 +506,7 @@ Parallel.For(
                 FormatOptions defaults = options ?? editorOptions;
                 FormatConfigResult config = configCache.GetOrAdd(
                     (fullConfigPath, defaults, strictConfig),
-                    key => FormatConfigParser.Parse(File.ReadAllText(key.Path), key.Strict, key.Defaults));
+                    key => FormatConfigFileParser.Parse(key.Path, File.ReadAllText(key.Path), key.Strict, key.Defaults));
                 if (!config.IsValid)
                 {
                     System.Threading.Interlocked.Increment(ref configurationFailures);
@@ -845,7 +845,7 @@ static List<(string Path, FormatConfigResult Config)> LoadConfigChain(
         string fullConfigPath = Path.GetFullPath(configPath);
         FormatConfigResult config = configCache.GetOrAdd(
             (fullConfigPath, defaults, strictConfig),
-            key => FormatConfigParser.Parse(File.ReadAllText(key.Path), key.Strict, key.Defaults));
+            key => FormatConfigFileParser.Parse(key.Path, File.ReadAllText(key.Path), key.Strict, key.Defaults));
         configs.Add((fullConfigPath, config));
         if (!config.IsValid)
         {
@@ -860,7 +860,7 @@ static List<(string Path, FormatConfigResult Config)> LoadConfigChain(
 
 static void WriteUsage(TextWriter writer)
 {
-    writer.WriteLine("Usage: csformat [--help] [--version] [--check] [--diff] [--config <path>] [--no-config] [--list-files] [--validate-config] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin [--stdin-filename <path>] | <file.cs|directory> [...]]");
+    writer.WriteLine("Usage: csformat [--help] [--version] [--check] [--diff] [-c|--config <path>] [--no-config] [--list-files] [--validate-config] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin [--stdin-filename <path>] | <file.cs|directory> [...]]");
 }
 
 static void WriteConfigExplanation(
@@ -1046,13 +1046,23 @@ static string[] GetConfigPaths(
         string[] inheritedPaths = Directory.GetParent(currentDirectory) is DirectoryInfo parent
             ? GetConfigPaths(parent.FullName, configPathsCache)
             : [];
-        string configPath = Path.Combine(currentDirectory, ".csformat");
-        if (!File.Exists(configPath))
+        string[] names = [".csformat.json", ".csformat.toml", ".csformat.xml", ".csformat"];
+        string[] discoveredPaths = names
+            .Select(name => Path.Combine(currentDirectory, name))
+            .Where(File.Exists)
+            .ToArray();
+        if (discoveredPaths.Length > 1)
+        {
+            throw new InvalidDataException($"Multiple configuration files found in '{currentDirectory}': {string.Join(", ", discoveredPaths.Select(Path.GetFileName))}.");
+        }
+
+        if (discoveredPaths.Length == 0)
         {
             return inheritedPaths;
         }
 
-        if (FormatConfigParser.HasRootMarker(File.ReadAllText(configPath)))
+        string configPath = discoveredPaths[0];
+        if (FormatConfigFileParser.HasRootMarker(configPath, File.ReadAllText(configPath)))
         {
             return [configPath];
         }

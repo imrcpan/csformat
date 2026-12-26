@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <AssemblyName>csformat</AssemblyName>
     <RootNamespace>CsFormat.Cli</RootNamespace>
     <TargetFramework>net11.0</TargetFramework>
     <LangVersion>14.0</LangVersion>
@@ -9,9 +8,20 @@
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <AssemblyName>csformat</AssemblyName>
     <ImplicitUsings>enable</ImplicitUsings>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>csformat</ToolCommandName>
+    <ToolPackageRuntimeIdentifiers>win-x64;win-arm64;linux-x64;linux-arm64;osx-x64;osx-arm64</ToolPackageRuntimeIdentifiers>
+    <PackageId>csformat</PackageId>
+    <Authors>imrcpan</Authors>
+    <Description>A high performance, highly flexible CLI tool for formatting C# code.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/imrcpan/csformat</RepositoryUrl>
     <CsFormatVersionFile>$(MSBuildThisFileDirectory)../../version.json</CsFormatVersionFile>
     <CsFormatVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(CsFormatVersionFile)')), '&quot;version&quot;[ ]*:[ ]*&quot;([^&quot;]+)&quot;').Groups[1].Value)</CsFormatVersion>
+    <Version>$(CsFormatVersion)</Version>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
@@ -24,6 +34,11 @@
 
   <ItemGroup>
     <ProjectReference Include="../CsFormat.Core/CsFormat.Core.csproj" />
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="../../example/.jsonc.csformat" Pack="true" PackagePath="example/" />
+    <None Include="../../example/.toml.csformat" Pack="true" PackagePath="example/" />
+    <None Include="../../example/.xml.csformat" Pack="true" PackagePath="example/" />
   </ItemGroup>
 
   <Target Name="GenerateCsFormatVersion" BeforeTargets="CoreCompile">

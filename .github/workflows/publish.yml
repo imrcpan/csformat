@@ -1,0 +1,146 @@
+name: Publish NuGet tool
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Check release tag
+        shell: bash
+        run: |
+          version=$(jq -r '.version' version.json)
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match version.json ($version)." >&2
+            exit 1
+          fi
+
+      - name: Test
+        run: dotnet test src/CsFormat.slnx --configuration Release --nologo
+
+  pack-pointer:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Pack pointer package
+        run: dotnet pack src/CsFormat.Cli/CsFormat.Cli.csproj --configuration Release --nologo --output artifacts
+
+      - name: Upload pointer package
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-pointer
+          path: artifacts/*.nupkg
+          if-no-files-found: error
+          retention-days: 1
+
+  pack-rid:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            rid: linux-x64
+          - runner: ubuntu-24.04-arm
+            rid: linux-arm64
+          - runner: windows-latest
+            rid: win-x64
+          - runner: windows-11-arm
+            rid: win-arm64
+          - runner: macos-26-intel
+            rid: osx-x64
+          - runner: macos-latest
+            rid: osx-arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Restore Native AOT runtime package
+        run: dotnet restore src/CsFormat.Cli/CsFormat.Cli.csproj --runtime ${{ matrix.rid }} --force -p:Configuration=Release
+
+      - name: Pack Native AOT runtime package
+        run: dotnet pack src/CsFormat.Cli/CsFormat.Cli.csproj --configuration Release --no-restore --nologo --runtime ${{ matrix.rid }} --output artifacts
+
+      - name: Upload runtime package
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-rid-${{ matrix.rid }}
+          path: artifacts/*.nupkg
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs:
+      - pack-pointer
+      - pack-rid
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Download package artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Log in to NuGet.org
+        uses: NuGet/login@v1
+        id: nuget-login
+        with:
+          user: "${{ secrets.NUGET_USER }}"
+
+      - name: Publish runtime packages before pointer package
+        env:
+          NUGET_API_KEY: "${{ steps.nuget-login.outputs.NUGET_API_KEY }}"
+        shell: bash
+        run: |
+          pointer=$(find artifacts/nuget-pointer -maxdepth 1 -type f -name 'csformat.*.nupkg' -print -quit)
+          if [[ -z "$pointer" ]]; then
+            echo "Pointer package was not downloaded." >&2
+            exit 1
+          fi
+
+          mapfile -t runtime_packages < <(find artifacts -type f -name 'csformat.*.nupkg' ! -path '*/nuget-pointer/*' | sort)
+          if [[ "${#runtime_packages[@]}" -eq 0 ]]; then
+            echo "No runtime packages were downloaded." >&2
+            exit 1
+          fi
+
+          for package in "${runtime_packages[@]}"; do
+            dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          done
+
+          dotnet nuget push "$pointer" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

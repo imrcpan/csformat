@@ -9,6 +9,8 @@
     <IsAotCompatible>true</IsAotCompatible>
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
     <ImplicitUsings>enable</ImplicitUsings>
+    <CsFormatVersionFile>$(MSBuildThisFileDirectory)../../version.json</CsFormatVersionFile>
+    <CsFormatVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(CsFormatVersionFile)')), '&quot;version&quot;[ ]*:[ ]*&quot;([^&quot;]+)&quot;').Groups[1].Value)</CsFormatVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
@@ -22,5 +24,15 @@
   <ItemGroup>
     <ProjectReference Include="../CsFormat.Core/CsFormat.Core.csproj" />
   </ItemGroup>
+
+  <Target Name="GenerateCsFormatVersion" BeforeTargets="CoreCompile">
+    <WriteLinesToFile
+      File="$(IntermediateOutputPath)CsFormatVersion.g.cs"
+      Lines="namespace CsFormat.Cli%3B internal static class BuildVersion { internal const string Value = &quot;$(CsFormatVersion)&quot;%3B }"
+      Overwrite="true" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)CsFormatVersion.g.cs" />
+    </ItemGroup>
+  </Target>
 
 </Project>

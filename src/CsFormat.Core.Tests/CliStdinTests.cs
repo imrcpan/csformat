@@ -10,10 +10,10 @@ public sealed class CliStdinTests
     [Fact]
     public async Task VersionWritesVersionAndExitsSuccessfully()
     {
-        CliResult result = await RunCli(string.Empty, "--version");
+        CliResult result = await RunCli(string.Empty, "-v");
 
         Assert.Equal(0, result.ExitCode);
-        Assert.StartsWith("csformat ", result.Stdout, StringComparison.Ordinal);
+        Assert.Equal("csformat 1.0.0\n", result.Stdout);
         Assert.EndsWith("\n", result.Stdout, StringComparison.Ordinal);
         Assert.Empty(result.Stderr);
     }

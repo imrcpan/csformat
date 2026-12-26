@@ -37,10 +37,9 @@ for (int index = 0; index < args.Length; index++)
         WriteUsage(Console.Out);
         return 0;
     }
-    else if (argument == "--version")
+    else if (argument == "--version" || argument == "-v")
     {
-        Version? version = typeof(CSharpFormatter).Assembly.GetName().Version;
-        Console.WriteLine($"csformat {version?.ToString(3) ?? "unknown"}");
+        Console.WriteLine($"csformat {BuildVersion.Value}");
         return 0;
     }
     else if (argument == "--check")
@@ -860,7 +859,7 @@ static List<(string Path, FormatConfigResult Config)> LoadConfigChain(
 
 static void WriteUsage(TextWriter writer)
 {
-    writer.WriteLine("Usage: csformat [--help] [--version] [--check] [--diff] [-c|--config <path>] [--no-config] [--list-files] [--validate-config] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin [--stdin-filename <path>] | <file.cs|directory> [...]]");
+    writer.WriteLine("Usage: csformat [--help] [-v|--version] [--check] [--diff] [-c|--config <path>] [--no-config] [--list-files] [--validate-config] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin [--stdin-filename <path>] | <file.cs|directory> [...]]");
 }
 
 static void WriteConfigExplanation(

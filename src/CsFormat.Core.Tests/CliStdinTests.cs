@@ -72,6 +72,34 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task ListFilesReportsSelectedFilesWithoutFormatting()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-list-{Guid.NewGuid():N}");
+        string nested = Path.Combine(root, "nested");
+        Directory.CreateDirectory(nested);
+        string first = Path.Combine(root, "First.cs");
+        string second = Path.Combine(nested, "Second.cs");
+        string excluded = Path.Combine(root, "Skip.cs");
+        try
+        {
+            await File.WriteAllTextAsync(first, "class First{}\n");
+            await File.WriteAllTextAsync(second, "class Second{}\n");
+            await File.WriteAllTextAsync(excluded, "class Skip{}\n");
+
+            CliResult result = await RunCli(string.Empty, "--list-files", "--exclude", "Skip.cs", root);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal($"{first}\n{second}\n", result.Stdout);
+            Assert.Empty(result.Stderr);
+            Assert.Equal("class First{}\n", await File.ReadAllTextAsync(first));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task StdinWritesFormattedOutputOnRepeatedPasses()
     {
         CliResult first = await RunCli("class C{}", "--stdin");

@@ -12,6 +12,7 @@ bool includeGenerated = false;
 bool strictConfig = false;
 bool explainConfig = false;
 bool noConfig = false;
+bool listFiles = false;
 bool quiet = false;
 bool verbose = false;
 int workerCount = 1;
@@ -91,6 +92,10 @@ for (int index = 0; index < args.Length; index++)
         }
 
         noConfig = true;
+    }
+    else if (argument == "--list-files")
+    {
+        listFiles = true;
     }
     else if (argument == "--quiet")
     {
@@ -197,7 +202,7 @@ for (int index = 0; index < args.Length; index++)
 
 if (stdinMode)
 {
-    if (paths.Count > 0 || includePatterns.Count > 0 || excludePatterns.Count > 0 || strictConfig || explainConfig || configPathOverride != null)
+    if (paths.Count > 0 || includePatterns.Count > 0 || excludePatterns.Count > 0 || strictConfig || explainConfig || configPathOverride != null || listFiles)
     {
         Console.Error.WriteLine("--stdin cannot be combined with paths, file filters, or config options.");
         return 2;
@@ -318,6 +323,17 @@ if (explainConfig)
 inputPaths = inputPaths
     .Where(path => MatchesConfiguredFiles(path, configCache, configPathsCache, strictConfig, configPathOverride, noConfig, reportedConfigWarnings, reportedConfigErrors))
     .ToList();
+
+if (listFiles)
+{
+    foreach (string path in inputPaths)
+    {
+        Console.WriteLine(path);
+    }
+
+    return 0;
+}
+
 var outputTexts = new string?[inputPaths.Count];
 var diagnostics = new string?[inputPaths.Count];
 var failed = new bool[inputPaths.Count];
@@ -695,7 +711,7 @@ static List<(string Path, FormatConfigResult Config)> LoadConfigChain(
 
 static void WriteUsage(TextWriter writer)
 {
-    writer.WriteLine("Usage: csformat [--help] [--version] [--check] [--diff] [--config <path>] [--no-config] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
+    writer.WriteLine("Usage: csformat [--help] [--version] [--check] [--diff] [--config <path>] [--no-config] [--list-files] [--explain-config] [--quiet] [--verbose] [--jobs <count>] [--indent-style <space|tab>] [--indent-size <columns>] [--final-newline|--no-final-newline] [--line-ending <preserve|lf|crlf>] [--line-width <columns>] [--include <glob>] [--exclude <glob>] [--include-generated] [--strict-config] [--stdin | <file.cs|directory> [...]]");
 }
 
 static void WriteConfigExplanation(

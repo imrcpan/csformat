@@ -384,7 +384,16 @@ if (explainConfig)
                 finalNewlineOverride,
                 lineEndingOverrideSet,
                 lineEndingOverride);
-            WriteConfigExplanation(path, configs, effective);
+            WriteConfigExplanation(
+                path,
+                configs,
+                effective,
+                lineWidthOverride,
+                indentSizeOverride,
+                useTabsOverride,
+                finalNewlineOverride,
+                lineEndingOverrideSet,
+                lineEndingOverride);
             if (configs.Any(item => !item.Config.IsValid))
             {
                 explanationFailures++;
@@ -797,7 +806,13 @@ static void WriteUsage(TextWriter writer)
 static void WriteConfigExplanation(
     string sourcePath,
     IReadOnlyList<(string Path, FormatConfigResult Config)> configs,
-    FormatOptions effective)
+    FormatOptions effective,
+    int? lineWidthOverride,
+    int? indentSizeOverride,
+    bool? useTabsOverride,
+    bool? finalNewlineOverride,
+    bool lineEndingOverrideSet,
+    string? lineEndingOverride)
 {
     bool selected = true;
     Console.WriteLine($"{sourcePath}:");
@@ -841,7 +856,34 @@ static void WriteConfigExplanation(
     }
 
     Console.WriteLine($"  selected: {selected}");
-    Console.WriteLine($"  effective: lineWidth={effective.LineWidth}, indentSize={effective.IndentSize}, useTabs={effective.UseTabs}, finalNewline={effective.FinalNewline}");
+    var commandLineOverrides = new List<string>();
+    if (lineWidthOverride != null)
+    {
+        commandLineOverrides.Add($"lineWidth={lineWidthOverride.Value}");
+    }
+
+    if (indentSizeOverride != null)
+    {
+        commandLineOverrides.Add($"indentSize={indentSizeOverride.Value}");
+    }
+
+    if (useTabsOverride != null)
+    {
+        commandLineOverrides.Add($"useTabs={useTabsOverride.Value}");
+    }
+
+    if (finalNewlineOverride != null)
+    {
+        commandLineOverrides.Add($"finalNewline={finalNewlineOverride.Value}");
+    }
+
+    if (lineEndingOverrideSet)
+    {
+        commandLineOverrides.Add($"lineEnding={lineEndingOverride}");
+    }
+
+    Console.WriteLine($"  command-line overrides: {(commandLineOverrides.Count == 0 ? "none" : string.Join(", ", commandLineOverrides))}");
+    Console.WriteLine($"  effective: lineWidth={effective.LineWidth}, indentSize={effective.IndentSize}, useTabs={effective.UseTabs}, finalNewline={effective.FinalNewline}, lineEnding={effective.NewLine switch { "\n" => "lf", "\r\n" => "crlf", _ => "preserve" }}");
 }
 
 static string[] FindConfigPaths(

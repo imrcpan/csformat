@@ -305,6 +305,7 @@ public sealed class CliStdinTests
             Assert.Equal(0, overridden.ExitCode);
             Assert.Contains($"config: {configPath} (applied)", result.Stdout);
             Assert.Contains("effective: lineWidth=80", result.Stdout);
+            Assert.Contains("command-line overrides: lineWidth=120", overridden.Stdout);
             Assert.Contains("effective: lineWidth=120", overridden.Stdout);
 
             await File.WriteAllTextAsync(configPath, "{ \"version\": 1, \"files\": { \"exclude\": [\"Input.cs\"] } }");

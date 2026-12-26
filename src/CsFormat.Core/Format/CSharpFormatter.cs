@@ -225,7 +225,9 @@ public static class CSharpFormatter
         if ((previous.IsKind(SyntaxKind.OpenParenToken)
                 || previous.IsKind(SyntaxKind.OpenBraceToken)
                 || previous.IsKind(SyntaxKind.OpenBracketToken)
-                    && (previous.Parent is CollectionExpressionSyntax || previous.Parent is BracketedArgumentListSyntax)
+                    && (previous.Parent is CollectionExpressionSyntax
+                        || previous.Parent is BracketedArgumentListSyntax
+                        || previous.Parent is AttributeListSyntax)
                 || previous.IsKind(SyntaxKind.LessThanToken) && IsGenericDelimiter(previous)
                 || previous.IsKind(SyntaxKind.ColonToken) && previous.Parent is BaseListSyntax)
             && ShouldWrapList(previous, source, options))
@@ -245,7 +247,9 @@ public static class CSharpFormatter
         if ((next.IsKind(SyntaxKind.CloseParenToken)
                 || next.IsKind(SyntaxKind.CloseBraceToken) && next.Parent is InitializerExpressionSyntax
                 || next.IsKind(SyntaxKind.CloseBracketToken)
-                    && (next.Parent is CollectionExpressionSyntax || next.Parent is BracketedArgumentListSyntax)
+                    && (next.Parent is CollectionExpressionSyntax
+                        || next.Parent is BracketedArgumentListSyntax
+                        || next.Parent is AttributeListSyntax)
                 || next.IsKind(SyntaxKind.GreaterThanToken) && IsGenericDelimiter(next))
             && ShouldWrapList(next, source, options))
         {
@@ -426,6 +430,11 @@ public static class CSharpFormatter
         if (parent is AttributeArgumentListSyntax)
         {
             return options.Wrapping.AttributeArguments;
+        }
+
+        if (parent is AttributeListSyntax)
+        {
+            return options.Wrapping.AttributeLists;
         }
 
         if (parent is TypeArgumentListSyntax)
@@ -709,6 +718,11 @@ public static class CSharpFormatter
             }
             else if (node is AttributeArgumentListSyntax attributeArgumentList
                 && IsContinuationList(attributeArgumentList.Arguments, attributeArgumentList.OpenParenToken, token, source, options))
+            {
+                indentation++;
+            }
+            else if (node is AttributeListSyntax attributeList
+                && IsContinuationList(attributeList.Attributes, attributeList.OpenBracketToken, token, source, options))
             {
                 indentation++;
             }

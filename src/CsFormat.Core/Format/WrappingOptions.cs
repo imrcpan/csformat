@@ -32,6 +32,8 @@ public sealed record WrappingOptions
 
     public ListWrapStyle AttributeArguments { get; init; }
 
+    public ListWrapStyle AttributeLists { get; init; }
+
     public ListWrapStyle TypeArguments { get; init; }
 
     public ListWrapStyle TypeParameters { get; init; }

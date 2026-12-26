@@ -6,6 +6,35 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsAttributeListsOnePerLine()
+    {
+        const string source = "[First,Second] class C{}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { AttributeLists = ListWrapStyle.OnePerLine }
+        });
+
+        Assert.Contains("[\n    First,\n    Second\n]", result.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsAttributeListsWhenTheirWidthIsExceeded()
+    {
+        const string source = "[First,Second,Third] class C{}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 12,
+            Wrapping = new WrappingOptions { AttributeLists = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 80 });
+
+        Assert.Contains("[\n", narrow.Text);
+        Assert.Contains("[First, Second, Third]", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsArrayInitializerElementsOnePerLine()
     {
         const string source = "class C{int[] M(){return new int[] {1,2,3};}}";
@@ -1001,6 +1030,7 @@ public sealed class CSharpFormatterTests
                   "parameters": "preserve",
                   "baseTypes": "onePerLine",
                   "attributeArguments": "wrapWhenNeeded",
+                  "attributeLists": "onePerLine",
                   "typeArguments": "wrapWhenNeeded",
                   "typeParameters": "onePerLine",
                   "tupleExpressions": "wrapWhenNeeded",
@@ -1070,6 +1100,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ElementArguments);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.BaseTypes);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.AttributeArguments);
+        Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.AttributeLists);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.TypeArguments);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.TypeParameters);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.TupleExpressions);

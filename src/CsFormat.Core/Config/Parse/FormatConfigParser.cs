@@ -469,6 +469,7 @@ public static class FormatConfigParser
                     "parameters",
                     "baseTypes",
                     "attributeArguments",
+                    "attributeLists",
                     "typeArguments",
                     "typeParameters",
                     "tupleExpressions",
@@ -491,6 +492,7 @@ public static class FormatConfigParser
                 ListWrapStyle parameters = options.Wrapping.Parameters;
                 ListWrapStyle baseTypes = options.Wrapping.BaseTypes;
                 ListWrapStyle attributeArguments = options.Wrapping.AttributeArguments;
+                ListWrapStyle attributeLists = options.Wrapping.AttributeLists;
                 ListWrapStyle typeArguments = options.Wrapping.TypeArguments;
                 ListWrapStyle typeParameters = options.Wrapping.TypeParameters;
                 ListWrapStyle tupleExpressions = options.Wrapping.TupleExpressions;
@@ -508,6 +510,7 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "parameters", ref parameters, out error)
                     || !ReadListWrap(wrappingElement, "baseTypes", ref baseTypes, out error)
                     || !ReadListWrap(wrappingElement, "attributeArguments", ref attributeArguments, out error)
+                    || !ReadListWrap(wrappingElement, "attributeLists", ref attributeLists, out error)
                     || !ReadListWrap(wrappingElement, "typeArguments", ref typeArguments, out error)
                     || !ReadListWrap(wrappingElement, "typeParameters", ref typeParameters, out error)
                     || !ReadListWrap(wrappingElement, "tupleExpressions", ref tupleExpressions, out error)
@@ -533,6 +536,7 @@ public static class FormatConfigParser
                         Parameters = parameters,
                         BaseTypes = baseTypes,
                         AttributeArguments = attributeArguments,
+                        AttributeLists = attributeLists,
                         TypeArguments = typeArguments,
                         TypeParameters = typeParameters,
                         TupleExpressions = tupleExpressions,

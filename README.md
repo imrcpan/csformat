@@ -7,9 +7,19 @@ csformat is a high-performance, highly flexible CLI tool for formatting C# code.
 
 ### Highly flexible:
 
-csformat providers a wide range of style settings. You can customize every single detail, much like you can with clang-format.
+csformat providers a wide range of style settings. It is far more flexible than `dotnet format`, with a great many style customization parameters. You can customize every single detail, much like you can with clang-format.
 
 ### High performance:
+
+csformat is designed for high performance. JetBrains cleanupcode cli also flexible, but it is far slower than ours.
+
+For example, in a project with 295 `.cs` files:
+
+| Tool | Time Usage | Command |
+|---|---|---|
+| jb cleanupcode | 34.4s | dotnet jb cleanupcode XXX.slnx --profile='Built-in: Reformat Code' --no-build |
+| csformat | 0.234s | csformat -j1 |
+| csformat | 0.135s | csformat -j4 |
 
 ### Clear format conventions
 

@@ -152,6 +152,7 @@
           "type": "object",
           "properties": {
             "arguments": { "$ref": "#/$defs/listWrapStyle" },
+            "elementArguments": { "$ref": "#/$defs/listWrapStyle" },
             "parameters": { "$ref": "#/$defs/listWrapStyle" },
             "baseTypes": { "$ref": "#/$defs/listWrapStyle" },
             "attributeArguments": { "$ref": "#/$defs/listWrapStyle" },

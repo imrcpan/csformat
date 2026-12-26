@@ -6,6 +6,41 @@ namespace CsFormat.Core.Tests;
 public sealed class CSharpFormatterTests
 {
     [Fact]
+    public void Format_WrapsElementArgumentsOnePerLine()
+    {
+        const string source = "class C{void M(int[,] values){var item=values[0,1];}}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { ElementArguments = ListWrapStyle.OnePerLine }
+        });
+
+        Assert.Contains("values[\n", result.Text);
+        Assert.Contains("0,\n", result.Text);
+        Assert.Contains("1\n", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { ElementArguments = ListWrapStyle.OnePerLine }
+        }).Text);
+    }
+
+    [Fact]
+    public void Format_WrapsElementArgumentsWhenTheirWidthIsExceeded()
+    {
+        const string source = "class C{void M(int[,] values){var item=values[0,1];}}";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 4,
+            Wrapping = new WrappingOptions { ElementArguments = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 80 });
+
+        Assert.Contains("values[\n", narrow.Text);
+        Assert.Contains("values[0, 1]", wide.Text);
+    }
+
+    [Fact]
     public void Format_WrapsBaseTypesOnePerLine()
     {
         const string source = "class C:BaseOne,IFirst,ISecond{}";
@@ -930,6 +965,7 @@ public sealed class CSharpFormatterTests
                 "blocks": { "simpleBlocks": "singleLine", "simpleEmbeddedStatements": "nextLine" },
                 "wrapping": {
                   "arguments": "wrapWhenNeeded",
+                  "elementArguments": "onePerLine",
                   "parameters": "preserve",
                   "baseTypes": "onePerLine",
                   "attributeArguments": "wrapWhenNeeded",
@@ -998,6 +1034,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(SimpleEmbeddedStatementPlacement.NextLine, result.Options.SimpleEmbeddedStatements);
         Assert.True(result.Options.SpacesWithinGenericDelimiters);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Arguments);
+        Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.ElementArguments);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.BaseTypes);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.AttributeArguments);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.TypeArguments);

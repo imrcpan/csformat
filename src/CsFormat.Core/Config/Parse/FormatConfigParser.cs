@@ -465,6 +465,7 @@ public static class FormatConfigParser
                     strict,
                     warnings,
                     "arguments",
+                    "elementArguments",
                     "parameters",
                     "baseTypes",
                     "attributeArguments",
@@ -485,6 +486,7 @@ public static class FormatConfigParser
                 }
 
                 ListWrapStyle arguments = options.Wrapping.Arguments;
+                ListWrapStyle elementArguments = options.Wrapping.ElementArguments;
                 ListWrapStyle parameters = options.Wrapping.Parameters;
                 ListWrapStyle baseTypes = options.Wrapping.BaseTypes;
                 ListWrapStyle attributeArguments = options.Wrapping.AttributeArguments;
@@ -500,6 +502,7 @@ public static class FormatConfigParser
                 ListWrapStyle switchExpressions = options.Wrapping.SwitchExpressions;
                 ListWrapStyle assignments = options.Wrapping.Assignments;
                 if (!ReadListWrap(wrappingElement, "arguments", ref arguments, out string? error)
+                    || !ReadListWrap(wrappingElement, "elementArguments", ref elementArguments, out error)
                     || !ReadListWrap(wrappingElement, "parameters", ref parameters, out error)
                     || !ReadListWrap(wrappingElement, "baseTypes", ref baseTypes, out error)
                     || !ReadListWrap(wrappingElement, "attributeArguments", ref attributeArguments, out error)
@@ -523,6 +526,7 @@ public static class FormatConfigParser
                     Wrapping = options.Wrapping with
                     {
                         Arguments = arguments,
+                        ElementArguments = elementArguments,
                         Parameters = parameters,
                         BaseTypes = baseTypes,
                         AttributeArguments = attributeArguments,

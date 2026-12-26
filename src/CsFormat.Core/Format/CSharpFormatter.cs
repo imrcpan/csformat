@@ -224,7 +224,8 @@ public static class CSharpFormatter
 
         if ((previous.IsKind(SyntaxKind.OpenParenToken)
                 || previous.IsKind(SyntaxKind.OpenBraceToken)
-                || previous.IsKind(SyntaxKind.OpenBracketToken) && previous.Parent is CollectionExpressionSyntax
+                || previous.IsKind(SyntaxKind.OpenBracketToken)
+                    && (previous.Parent is CollectionExpressionSyntax || previous.Parent is BracketedArgumentListSyntax)
                 || previous.IsKind(SyntaxKind.LessThanToken) && IsGenericDelimiter(previous)
                 || previous.IsKind(SyntaxKind.ColonToken) && previous.Parent is BaseListSyntax)
             && ShouldWrapList(previous, source, options))
@@ -243,7 +244,8 @@ public static class CSharpFormatter
 
         if ((next.IsKind(SyntaxKind.CloseParenToken)
                 || next.IsKind(SyntaxKind.CloseBraceToken) && next.Parent is InitializerExpressionSyntax
-                || next.IsKind(SyntaxKind.CloseBracketToken) && next.Parent is CollectionExpressionSyntax
+                || next.IsKind(SyntaxKind.CloseBracketToken)
+                    && (next.Parent is CollectionExpressionSyntax || next.Parent is BracketedArgumentListSyntax)
                 || next.IsKind(SyntaxKind.GreaterThanToken) && IsGenericDelimiter(next))
             && ShouldWrapList(next, source, options))
         {
@@ -404,6 +406,11 @@ public static class CSharpFormatter
         if (parent is ArgumentListSyntax)
         {
             return options.Wrapping.Arguments;
+        }
+
+        if (parent is BracketedArgumentListSyntax)
+        {
+            return options.Wrapping.ElementArguments;
         }
 
         if (parent is ParameterListSyntax)

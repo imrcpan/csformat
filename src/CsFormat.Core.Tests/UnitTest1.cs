@@ -347,6 +347,8 @@ public sealed class CSharpFormatterTests
         var narrowOptions = new FormatOptions
         {
             LineWidth = 20,
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            SpaceAfterCast = true,
             Wrapping = new WrappingOptions { CastExpressions = ListWrapStyle.WrapWhenNeeded }
         };
 
@@ -597,6 +599,8 @@ public sealed class CSharpFormatterTests
         const string source = "class C{void M(int[] values){var query=from n in values where n>0 select n;}}";
         FormatResult result = CSharpFormatter.Format(source, new FormatOptions
         {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            NewLineBetweenQueryClauses = null,
             Wrapping = new WrappingOptions { QueryClauses = ListWrapStyle.OnePerLine }
         });
 
@@ -612,6 +616,8 @@ public sealed class CSharpFormatterTests
         var narrowOptions = new FormatOptions
         {
             LineWidth = 38,
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            NewLineBetweenQueryClauses = null,
             Wrapping = new WrappingOptions { QueryClauses = ListWrapStyle.WrapWhenNeeded }
         };
 
@@ -735,6 +741,8 @@ public sealed class CSharpFormatterTests
         var narrowOptions = new FormatOptions
         {
             LineWidth = 20,
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            Braces = new BraceOptions { Initializers = BracePlacement.SameLine },
             Wrapping = new WrappingOptions { AnonymousObjectInitializer = ListWrapStyle.WrapWhenNeeded }
         };
 
@@ -764,6 +772,7 @@ public sealed class CSharpFormatterTests
         var narrowOptions = new FormatOptions
         {
             LineWidth = 18,
+            Braces = new BraceOptions { Types = BracePlacement.SameLine },
             Wrapping = new WrappingOptions { EnumMembers = ListWrapStyle.WrapWhenNeeded }
         };
 
@@ -809,6 +818,8 @@ public sealed class CSharpFormatterTests
         const string source = "class C{int[] M(){return new int[] {1,2,3};}}";
         FormatResult result = CSharpFormatter.Format(source, new FormatOptions
         {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            Braces = new BraceOptions { Initializers = BracePlacement.SameLine },
             Wrapping = new WrappingOptions { ArrayInitializer = ListWrapStyle.OnePerLine }
         });
 
@@ -825,6 +836,8 @@ public sealed class CSharpFormatterTests
         var narrowOptions = new FormatOptions
         {
             LineWidth = 18,
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            Braces = new BraceOptions { Initializers = BracePlacement.SameLine },
             Wrapping = new WrappingOptions { ArrayInitializer = ListWrapStyle.WrapWhenNeeded }
         };
 
@@ -1088,14 +1101,15 @@ public sealed class CSharpFormatterTests
     public void Format_ControlsNewLinesBetweenQueryClauses()
     {
         const string source = "class C{void M(){var values=from item in items where item>0 select item;}}";
-        FormatResult defaultLayout = CSharpFormatter.Format(source);
-        FormatResult sameLine = CSharpFormatter.Format(source, new FormatOptions { NewLineBetweenQueryClauses = false });
-        FormatResult nextLine = CSharpFormatter.Format(source, new FormatOptions { NewLineBetweenQueryClauses = true });
+        var options = new FormatOptions { SimpleBlocks = SimpleBlockStyle.MultiLine };
+        FormatResult defaultLayout = CSharpFormatter.Format(source, options);
+        FormatResult sameLine = CSharpFormatter.Format(source, options with { NewLineBetweenQueryClauses = false });
+        FormatResult nextLine = CSharpFormatter.Format(source, options with { NewLineBetweenQueryClauses = true });
 
-        Assert.Contains("from item in items where item > 0 select item", defaultLayout.Text);
+        Assert.Contains("var values =\n        from item in items\n        where item > 0\n        select item;", defaultLayout.Text);
         Assert.Contains("from item in items where item > 0 select item", sameLine.Text);
         Assert.Contains("var values =\n        from item in items\n        where item > 0\n        select item;", nextLine.Text);
-        Assert.Equal(nextLine.Text, CSharpFormatter.Format(nextLine.Text, new FormatOptions
+        Assert.Equal(nextLine.Text, CSharpFormatter.Format(nextLine.Text, options with
         {
             NewLineBetweenQueryClauses = true
         }).Text);
@@ -1142,6 +1156,7 @@ public sealed class CSharpFormatterTests
         const string source = "class C{void M(){Outer(Inner(alpha,beta),gamma);}}";
         var options = new FormatOptions
         {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
             Wrapping = new WrappingOptions { Arguments = ListWrapStyle.OnePerLine }
         };
 
@@ -1156,8 +1171,9 @@ public sealed class CSharpFormatterTests
     public void Format_ReindentsPreservedNestedArgumentBreaksBySyntaxDepth()
     {
         const string source = "class C{void M(){Outer(\nInner(\nalpha,\nbeta\n),\ngamma\n);}}";
+        var options = new FormatOptions { SimpleBlocks = SimpleBlockStyle.MultiLine };
 
-        FormatResult result = CSharpFormatter.Format(source);
+        FormatResult result = CSharpFormatter.Format(source, options);
 
         Assert.Contains(
             "        Outer(\n            Inner(\n                alpha,\n                beta\n            ),\n            gamma\n        );",
@@ -1258,8 +1274,13 @@ public sealed class CSharpFormatterTests
     public void Format_DoesNotIndentInlineLambdaBodyAsWrappedArgument()
     {
         const string source = "class C{void M(){Call(()=>{Do();});}}";
+        var options = new FormatOptions
+        {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            Braces = new BraceOptions { Lambdas = BracePlacement.SameLine }
+        };
 
-        FormatResult result = CSharpFormatter.Format(source);
+        FormatResult result = CSharpFormatter.Format(source, options);
 
         Assert.Contains("Call(() => {\n            Do();\n        });", result.Text);
     }
@@ -1440,6 +1461,16 @@ public sealed class CSharpFormatterTests
         });
 
         Assert.Contains("if (true) { return; }\n        if (false) {}", result.Text);
+    }
+
+    [Fact]
+    public void Format_PreservesSingleLineAutoPropertyAccessors()
+    {
+        const string source = "class C{public int Value { get; set; }}";
+
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.Contains("public int Value { get; set; }", result.Text);
     }
 
     [Fact]
@@ -1676,6 +1707,8 @@ public sealed class CSharpFormatterTests
         const string source = "class C{void M(){var value=new Item{A=1,B=2};}}";
         var options = new FormatOptions
         {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            Braces = new BraceOptions { Initializers = BracePlacement.SameLine },
             Wrapping = new WrappingOptions { ObjectInitializer = ListWrapStyle.OnePerLine }
         };
 
@@ -1766,8 +1799,9 @@ public sealed class CSharpFormatterTests
     public void Format_PreservesSourceLineEndingForInsertedBreaks()
     {
         const string source = "class C{void M(){int value=1;}}\r\n";
+        var options = new FormatOptions { SimpleBlocks = SimpleBlockStyle.MultiLine };
 
-        FormatResult result = CSharpFormatter.Format(source);
+        FormatResult result = CSharpFormatter.Format(source, options);
 
         Assert.Contains("\r\n    void M()", result.Text);
         Assert.Contains("\r\n        int value = 1;", result.Text);
@@ -1791,7 +1825,7 @@ public sealed class CSharpFormatterTests
         Assert.False(child.Options.FinalNewline);
         Assert.Equal<bool?>(true, child.Options.NewLineBeforeElse);
         Assert.Equal<bool?>(false, child.Options.NewLineBeforeCatch);
-        Assert.Null(child.Options.NewLineBeforeFinally);
+        Assert.Equal<bool?>(true, child.Options.NewLineBeforeFinally);
         Assert.True(child.StopsInheritance);
     }
 

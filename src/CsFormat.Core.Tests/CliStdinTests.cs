@@ -470,7 +470,7 @@ public sealed class CliStdinTests
     public async Task StdinDiffWritesContextAroundLocalizedChange()
     {
         const string source = "class C\n{\n    void M()\n    {\n        int value=1;\n        int other = 2;\n    }\n}\n";
-        const string expected = "--- a/stdin\n+++ b/stdin\n@@ -1,8 +1,8 @@\n class C\n {\n     void M()\n     {\n-        int value=1;\n+        int value = 1;\n         int other = 2;\n     }\n }\n";
+        const string expected = "--- a/stdin\n+++ b/stdin\n@@ -2,7 +2,7 @@\n {\n     void M()\n     {\n-        int value=1;\n+        int value = 1;\n         int other = 2;\n     }\n }\n";
 
         CliResult result = await RunCli(source, "--stdin", "--diff");
 

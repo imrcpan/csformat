@@ -18,7 +18,19 @@ export default defineUserConfig({
       },
       {
         text: "Configure",
-        items: ["/configure/"],
+        items: [
+          "/configure/",
+          {
+            text: "Format",
+            items: [
+              "/configure/layout",
+              "/configure/spacing",
+              "/configure/braces",
+              "/configure/wrapping",
+            ],
+          },
+          { text: "EditorConfig", items: ["/configure/editorconfig"] },
+        ],
       },
     ],
   }),

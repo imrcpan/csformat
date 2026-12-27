@@ -1,0 +1,232 @@
+# Layout and blocks
+
+Omitted settings keep their inherited or built-in value. Numeric sizes must be integers. `format.lineWidth` must be greater than zero when written; the internal default `0` means width-based wrapping is off.
+
+## Indentation and lines
+
+### `format.indentation.style`
+
+Chooses the indentation character. Default: `space`.
+
+`space` emits spaces; `tab` emits tabs.
+
+```jsonc
+"indentation": { "style": "space" }
+```
+
+```csharp
+class C
+{
+    void M()
+    {
+    }
+}
+```
+
+### `format.indentation.size`
+
+Sets the number of spaces in one indentation step. Default: `4`.
+
+Use a positive integer. `2` indents each nested block by two spaces; `4` uses four. This value does not change emitted tab characters when style is `tab`.
+
+```jsonc
+"indentation": { "style": "space", "size": 2 }
+```
+
+```csharp
+class C
+{
+  void M()
+  {
+  }
+}
+```
+
+### `format.indentation.tabWidth`
+
+Sets the number of columns represented by one tab, including line-width measurement. Default: `4`.
+
+Use a positive integer. A tab counts as 8 columns here; `4` counts it as 4.
+
+```jsonc
+"indentation": { "style": "tab", "tabWidth": 8 }
+```
+
+```csharp
+class C
+{
+	void M()
+	{
+	}
+}
+```
+
+### `format.lineEnding`
+
+Chooses the newline sequence. Default: `preserve`.
+
+`preserve` follows the source file’s line endings; `lf` writes `\n`; `crlf` writes `\r\n`.
+
+```jsonc
+"lineEnding": "crlf"
+```
+
+```csharp
+class C
+{
+}
+```
+
+### `format.lineWidth`
+
+Sets the target width used by `wrapWhenNeeded`. Default: `0` (width-triggered wrapping is disabled).
+
+Write a positive integer such as `80` or `120`. A lower width wraps sooner; a higher width wraps later. Without an inherited value, omitting it leaves width-triggered wrapping off; set `max_line_length = off` in EditorConfig to disable it explicitly. Explicit `0` is invalid in `.csformat`.
+
+```jsonc
+"lineWidth": 80
+```
+
+```csharp
+var result = Calculate(first, second, third);
+```
+
+### `format.blankLinesBetweenMembers`
+
+Sets the number of blank lines inserted between members at a member boundary. Default: `0`.
+
+`1` inserts one blank line; `2` inserts two. `0` disables this extra boundary rule and leaves spacing to normal whitespace formatting.
+
+```jsonc
+"blankLinesBetweenMembers": 2
+```
+
+```csharp
+class C
+{
+    void First() { }
+
+
+    void Second() { }
+}
+```
+
+### `format.finalNewline`
+
+Controls whether the file ends with a newline. Default: `true`.
+
+`true` adds one when missing; `false` removes trailing newline characters.
+
+```jsonc
+"finalNewline": false
+```
+
+```csharp
+class C { }
+```
+
+### `format.newLines.beforeElse`
+
+Controls whether `else` starts on a new line. Default: `true`.
+
+`true`: `}\nelse`. `false`: `} else`.
+
+```jsonc
+"newLines": { "beforeElse": false }
+```
+
+```csharp
+if (ready)
+{
+    Start();
+} else
+{
+    Stop();
+}
+```
+
+### `format.newLines.beforeCatch`
+
+Controls whether `catch` starts on a new line after a try block. Default: `true`.
+
+`true` puts `catch` below `}`; `false` keeps it after `} catch`.
+
+```jsonc
+"newLines": { "beforeCatch": false }
+```
+
+```csharp
+try { Run(); } catch (Exception) { Recover(); }
+```
+
+### `format.newLines.beforeFinally`
+
+Controls whether `finally` starts on a new line. Default: `true`.
+
+`true` puts `finally` below `}`; `false` keeps it after `} finally`.
+
+```jsonc
+"newLines": { "beforeFinally": false }
+```
+
+```csharp
+try { Run(); } finally { Close(); }
+```
+
+### `format.newLines.beforeWhile`
+
+Controls `while` placement in a `do`/`while` statement. Default: unset (preserve existing placement).
+
+`true` starts `while` on the next line; `false` keeps it after the closing brace. Omitted values leave the existing placement to normal formatting.
+
+```jsonc
+"newLines": { "beforeWhile": true }
+```
+
+```csharp
+do { Tick(); } while (running);
+```
+
+### `format.newLines.betweenQueryClauses`
+
+Controls line breaks between LINQ query clauses. Default: `true`.
+
+`true` places each clause on a new line; `false` keeps clauses together when possible.
+
+```jsonc
+"newLines": { "betweenQueryClauses": true }
+```
+
+```csharp
+var names = from user in users where user.Active select user.Name;
+```
+
+## Blocks
+
+### `format.blocks.simpleBlocks`
+
+Controls blocks with no more than one simple statement. Default: `preserve`.
+
+`singleLine` places a simple block on one line; `multiLine` expands it; `preserve` leaves its existing single-line or multi-line layout unchanged.
+
+```jsonc
+"blocks": { "simpleBlocks": "multiLine" }
+```
+
+```csharp
+void M() { return; }
+```
+
+### `format.blocks.simpleEmbeddedStatements`
+
+Controls placement of a single statement without braces. Default: `preserve`.
+
+`preserve` keeps the existing placement; `sameLine` puts the statement after the condition; `nextLine` moves it below.
+
+```jsonc
+"blocks": { "simpleEmbeddedStatements": "nextLine" }
+```
+
+```csharp
+if (ready) Start();
+```

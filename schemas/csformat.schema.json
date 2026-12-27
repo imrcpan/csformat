@@ -97,7 +97,7 @@
         },
         "lineWidth": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 1
         },
         "blankLinesBetweenMembers": {
           "type": "integer",
@@ -121,7 +121,9 @@
           "properties": {
             "spaceAfterComma": { "type": "boolean" },
             "spaceAroundOperators": { "type": "boolean" },
-            "binaryOperatorSpacing": { "enum": ["beforeAndAfter", "before", "after", "none"] },
+            "binaryOperatorSpacing": {
+              "enum": ["beforeAndAfter", "before", "after", "none"]
+            },
             "spaceAfterControlKeyword": { "type": "boolean" },
             "spaceAfterCast": { "type": "boolean" },
             "spaceBeforeLineComment": { "type": "boolean" },
@@ -202,7 +204,7 @@
           "type": "object",
           "properties": {
             "simpleBlocks": {
-              "enum": ["singleLine", "multiLine"]
+              "enum": ["preserve", "singleLine", "multiLine"]
             },
             "simpleEmbeddedStatements": {
               "enum": ["preserve", "sameLine", "nextLine"]

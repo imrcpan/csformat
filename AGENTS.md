@@ -78,6 +78,7 @@ under the lock; the copy is outside it.
 - Commit when you are asked to, or when the task you are running says to. A
   new convention or rule document is shown to its owner before it is
   committed.
+- MUST run full tests before commit. Make sure all the tests can pass.
 
 ## 2. Language
 

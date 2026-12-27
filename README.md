@@ -4,11 +4,13 @@
 [![NuGet](https://img.shields.io/nuget/v/csformat.svg)](https://www.nuget.org/packages/csformat)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A high performance, highly flexible CLI tool for formatting C# code.
+A high performance, highly flexible CLI formatter for C#.
 
 GitHub: [https://github.com/imrcpan/csformat](https://github.com/imrcpan/csformat)
 
 NuGet: [https://www.nuget.org/packages/csformat](https://www.nuget.org/packages/csformat)
+
+Docs: [https://imrcpan.com/csformat](https://imrcpan.com/csformat)
 
 ## Why csformat
 
@@ -68,6 +70,8 @@ See examples at `example/`:
 | jsonc | [`example/.jsonc.csformat`](example/.jsonc.csformat) |
 | toml | [`example/.toml.csformat`](example/.toml.csformat) |
 | xml | [`example/.xml.csformat`](example/.xml.csformat) |
+
+See docs for all arguments in the rule file: [https://imrcpan.com/csformat](https://imrcpan.com/csformat)
 
 ## License
 

@@ -168,10 +168,10 @@ public static class CSharpFormatter
         }
 
         if (options.SimpleBlocks == SimpleBlockStyle.Preserve
-            && TryGetSimpleBlock(previous, next, out bool emptyBlock)
-            && !emptyBlock
             && IsWhitespace(gap)
-            && gap.IndexOfAny(['\r', '\n']) < 0)
+            && gap.IndexOfAny(['\r', '\n']) < 0
+            && (IsPreservedSimpleBlockGap(previous, next)
+                || IsPreservedAccessorListGap(previous, next, source)))
         {
             output.Append(' ');
             return;
@@ -491,6 +491,15 @@ public static class CSharpFormatter
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendContinuationIndent(output, indentation, next, source, options, depth);
+            return;
+        }
+
+        if (next.IsKind(SyntaxKind.OpenBraceToken)
+            && options.SimpleBlocks == SimpleBlockStyle.Preserve
+            && IsSingleLineAccessorList(next, source)
+            && gap.IndexOfAny(['\r', '\n']) < 0)
+        {
+            output.Append(' ');
             return;
         }
 
@@ -1534,6 +1543,37 @@ public static class CSharpFormatter
 
         emptyBlock = startsBlock && endsBlock;
         return true;
+    }
+
+    private static bool IsPreservedSimpleBlockGap(SyntaxToken previous, SyntaxToken next)
+    {
+        return TryGetSimpleBlock(previous, next, out bool emptyBlock) && !emptyBlock;
+    }
+
+    private static bool IsPreservedAccessorListGap(SyntaxToken previous, SyntaxToken next, string source)
+    {
+        AccessorListSyntax? accessorList = previous.Parent?.AncestorsAndSelf().OfType<AccessorListSyntax>().FirstOrDefault()
+            ?? next.Parent?.AncestorsAndSelf().OfType<AccessorListSyntax>().FirstOrDefault();
+        if (accessorList == null
+            || !IsSingleLineAccessorList(accessorList.OpenBraceToken, source)
+            || accessorList.Accessors.Count == 0)
+        {
+            return false;
+        }
+
+        bool startsAccessorList = previous == accessorList.OpenBraceToken
+            && accessorList.Accessors[0].Span.Contains(next.Span);
+        bool endsAccessorList = next == accessorList.CloseBraceToken
+            && accessorList.Accessors[^1].Span.Contains(previous.Span);
+        return startsAccessorList || endsAccessorList;
+    }
+
+    private static bool IsSingleLineAccessorList(SyntaxToken openBrace, string source)
+    {
+        AccessorListSyntax? accessorList = openBrace.Parent as AccessorListSyntax;
+        return accessorList != null
+            && accessorList.Accessors.Count > 0
+            && !HasLineBreak(source, accessorList.OpenBraceToken.SpanStart, accessorList.CloseBraceToken.Span.End);
     }
 
     private static bool IsBlockBrace(SyntaxToken token)

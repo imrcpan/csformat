@@ -1314,6 +1314,109 @@ public sealed class CSharpFormatterTests
         Assert.Contains("Call(alpha, beta, gamma)", wide.Text);
     }
 
+    [Theory]
+    [InlineData(80, 50, false, 4, true)]
+    [InlineData(80, 49, false, 4, false)]
+    [InlineData(80, 50, true, 4, true)]
+    [InlineData(80, 50, true, 8, false)]
+    [InlineData(80, null, false, 4, true)]
+    [InlineData(49, null, false, 4, false)]
+    [InlineData(49, 50, false, 4, true)]
+    public void Format_UsesParameterWidthOverrideAndCountsIndentation(
+        int globalWidth,
+        int? parameterWidth,
+        bool useTabs,
+        int tabWidth,
+        bool staysOnOneLine)
+    {
+        const string source = "class C\n{\n    void AtLimitX(int firstValue, int secondValue) { }\n}\n";
+        var wrapping = new WrappingOptions { Parameters = ListWrapStyle.WrapWhenNeeded };
+        if (parameterWidth.HasValue)
+        {
+            wrapping = wrapping with { Widths = wrapping.Widths.Add(WrappingCategory.Parameters, parameterWidth.Value) };
+        }
+
+        var options = new FormatOptions
+        {
+            LineWidth = globalWidth,
+            UseTabs = useTabs,
+            TabWidth = tabWidth,
+            Wrapping = wrapping
+        };
+        string indent = useTabs ? "\t" : "    ";
+        string expected = staysOnOneLine
+            ? $"{indent}void AtLimitX(int firstValue, int secondValue)"
+            : $"{indent}void AtLimitX(\n{indent}{indent}int firstValue,\n{indent}{indent}int secondValue\n{indent})";
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(expected, result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Theory]
+    [InlineData(50, "    void AtLimitX(int firstValue, int secondValue)")]
+    [InlineData(49, "    void AtLimitX(\n        int firstValue,\n        int secondValue\n    )")]
+    public void Format_ChecksFormattedParameterSpacingInCompactInput(int width, string expected)
+    {
+        const string source = "class C{void AtLimitX(int firstValue,int secondValue){}}";
+        var wrapping = new WrappingOptions { Parameters = ListWrapStyle.WrapWhenNeeded };
+        var options = new FormatOptions
+        {
+            LineWidth = 80,
+            Wrapping = wrapping with { Widths = wrapping.Widths.Add(WrappingCategory.Parameters, width) }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains(expected, result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_ParameterWidthDoesNotChangeArgumentWidth()
+    {
+        const string source = "class C\n{\n    void AtLimitX(int firstValue, int secondValue)\n    {\n        AtLimitX(firstValue, secondValue);\n    }\n}\n";
+        var wrapping = new WrappingOptions
+        {
+            Parameters = ListWrapStyle.WrapWhenNeeded,
+            Arguments = ListWrapStyle.WrapWhenNeeded
+        };
+        var options = new FormatOptions
+        {
+            LineWidth = 80,
+            Wrapping = wrapping with { Widths = wrapping.Widths.Add(WrappingCategory.Parameters, 30) }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("void AtLimitX(\n", result.Text);
+        Assert.Contains("AtLimitX(firstValue, secondValue);", result.Text);
+    }
+
+    [Theory]
+    [InlineData(false, "[first, second]")]
+    [InlineData(true, "[\n")]
+    public void Format_CollectionExpressionsInheritStyleButNotWidth(bool overrideExpressionWidth, string expected)
+    {
+        const string source = "class C\n{\n    int[] values = [first, second];\n}\n";
+        var wrapping = new WrappingOptions { CollectionInitializer = ListWrapStyle.WrapWhenNeeded };
+        var widths = wrapping.Widths.Add(WrappingCategory.CollectionInitializer, 25);
+        if (overrideExpressionWidth)
+        {
+            widths = widths.Add(WrappingCategory.CollectionExpressions, 25);
+        }
+
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            LineWidth = 80,
+            Wrapping = wrapping with { Widths = widths }
+        });
+
+        Assert.Contains(expected, result.Text);
+    }
+
     [Fact]
     public void Format_UsesTabWidthWhenCheckingLineWidth()
     {
@@ -2016,6 +2119,35 @@ public sealed class CSharpFormatterTests
         Assert.True(xml.IsValid, xml.Error);
         Assert.Equal(103, xml.Options!.LineWidth);
         Assert.True(xml.Options.FinalNewline);
+    }
+
+    [Theory]
+    [InlineData(".csformat.jsonc", "{ \"version\": 1, \"format\": { \"lineWidth\": 80, \"wrapping\": { \"widths\": { \"parameters\": 50 } } } }")]
+    [InlineData(".csformat.toml", "version = 1\n[format]\nlineWidth = 80\n[format.wrapping.widths]\nparameters = 50\n")]
+    [InlineData(".csformat.xml", "<csformat version=\"1\"><format><lineWidth>80</lineWidth><wrapping><widths><parameters>50</parameters></widths></wrapping></format></csformat>")]
+    public void ParseFile_ReadsWrappingWidths(string path, string text)
+    {
+        FormatConfigResult result = FormatConfigFileParser.Parse(path, text, strict: true);
+
+        Assert.True(result.IsValid, result.Error);
+        FormatOptions options = result.Options!;
+        Assert.Equal(50, options.Wrapping.Widths[WrappingCategory.Parameters]);
+        Assert.Equal(80, options.Wrapping.GetWidth(WrappingCategory.Arguments, options.LineWidth));
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("1.5")]
+    [InlineData("\"50\"")]
+    public void Parse_RejectsInvalidWrappingWidths(string value)
+    {
+        string text = $$"""{ "version": 1, "format": { "wrapping": { "widths": { "parameters": {{value}} } } } }""";
+
+        FormatConfigResult result = FormatConfigParser.Parse(text);
+
+        Assert.False(result.IsValid);
+        Assert.Contains("wrapping.widths.parameters must be a positive integer", result.Error);
     }
 
     [Fact]

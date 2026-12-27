@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using CsFormat.Core.Format;
 
@@ -20,6 +21,58 @@ public sealed record FormatConfigResult(
 
 public static class FormatConfigParser
 {
+    private static readonly (string Name, WrappingCategory Category)[] WrappingWidthCategories =
+    [
+        ("arguments", WrappingCategory.Arguments),
+        ("elementArguments", WrappingCategory.ElementArguments),
+        ("parameters", WrappingCategory.Parameters),
+        ("baseTypes", WrappingCategory.BaseTypes),
+        ("attributeArguments", WrappingCategory.AttributeArguments),
+        ("attributeLists", WrappingCategory.AttributeLists),
+        ("typeArguments", WrappingCategory.TypeArguments),
+        ("functionPointerParameters", WrappingCategory.FunctionPointerParameters),
+        ("typeParameters", WrappingCategory.TypeParameters),
+        ("typeConstraints", WrappingCategory.TypeConstraints),
+        ("tupleExpressions", WrappingCategory.TupleExpressions),
+        ("tupleTypes", WrappingCategory.TupleTypes),
+        ("objectInitializer", WrappingCategory.ObjectInitializer),
+        ("anonymousObjectInitializer", WrappingCategory.AnonymousObjectInitializer),
+        ("arrayInitializer", WrappingCategory.ArrayInitializer),
+        ("enumMembers", WrappingCategory.EnumMembers),
+        ("collectionInitializer", WrappingCategory.CollectionInitializer),
+        ("collectionExpressions", WrappingCategory.CollectionExpressions),
+        ("fluentCalls", WrappingCategory.FluentCalls),
+        ("conditionalAccessCalls", WrappingCategory.ConditionalAccessCalls),
+        ("binaryExpressions", WrappingCategory.BinaryExpressions),
+        ("patterns", WrappingCategory.Patterns),
+        ("propertyPatterns", WrappingCategory.PropertyPatterns),
+        ("listPatterns", WrappingCategory.ListPatterns),
+        ("positionalPatterns", WrappingCategory.PositionalPatterns),
+        ("rangeExpressions", WrappingCategory.RangeExpressions),
+        ("parenthesizedExpressions", WrappingCategory.ParenthesizedExpressions),
+        ("lambdaBodies", WrappingCategory.LambdaBodies),
+        ("expressionBodies", WrappingCategory.ExpressionBodies),
+        ("castExpressions", WrappingCategory.CastExpressions),
+        ("awaitExpressions", WrappingCategory.AwaitExpressions),
+        ("prefixUnaryExpressions", WrappingCategory.PrefixUnaryExpressions),
+        ("prefixKeywordExpressions", WrappingCategory.PrefixKeywordExpressions),
+        ("throwExpressions", WrappingCategory.ThrowExpressions),
+        ("newExpressions", WrappingCategory.NewExpressions),
+        ("stackAllocExpressions", WrappingCategory.StackAllocExpressions),
+        ("defaultExpressions", WrappingCategory.DefaultExpressions),
+        ("checkedExpressions", WrappingCategory.CheckedExpressions),
+        ("withExpressions", WrappingCategory.WithExpressions),
+        ("asExpressions", WrappingCategory.AsExpressions),
+        ("isExpressions", WrappingCategory.IsExpressions),
+        ("conditionalExpressions", WrappingCategory.ConditionalExpressions),
+        ("switchExpressions", WrappingCategory.SwitchExpressions),
+        ("assignments", WrappingCategory.Assignments),
+        ("queryClauses", WrappingCategory.QueryClauses)
+    ];
+
+    private static readonly string[] WrappingWidthPropertyNames =
+        WrappingWidthCategories.Select(category => category.Name).ToArray();
+
     public static FormatConfigResult Parse(
         string text,
         bool strict = false,
@@ -509,7 +562,8 @@ public static class FormatConfigParser
                     "conditionalExpressions",
                     "switchExpressions",
                     "assignments",
-                    "queryClauses");
+                    "queryClauses",
+                    "widths");
                 if (wrappingError != null)
                 {
                     return Invalid(wrappingError);
@@ -619,6 +673,12 @@ public static class FormatConfigParser
                     collectionExpressions = collectionExpressionsValue;
                 }
 
+                ImmutableDictionary<WrappingCategory, int> widths = options.Wrapping.Widths;
+                if (!ReadWidthOverrides(wrappingElement, strict, warnings, ref widths, out error))
+                {
+                    return Invalid(error!);
+                }
+
                 options = options with
                 {
                     Wrapping = options.Wrapping with
@@ -667,7 +727,8 @@ public static class FormatConfigParser
                         ConditionalExpressions = conditionalExpressions,
                         SwitchExpressions = switchExpressions,
                         Assignments = assignments,
-                        QueryClauses = queryClauses
+                        QueryClauses = queryClauses,
+                        Widths = widths
                     }
                 };
             }
@@ -980,6 +1041,53 @@ public static class FormatConfigParser
 
         error = $"wrapping.{name} must be 'preserve', 'onePerLine', or 'wrapWhenNeeded'.";
         return false;
+    }
+
+    private static bool ReadWidthOverrides(
+        JsonElement parent,
+        bool strict,
+        List<string> warnings,
+        ref ImmutableDictionary<WrappingCategory, int> widths,
+        out string? error)
+    {
+        error = null;
+        if (!parent.TryGetPropertyIgnoreCase("widths", out JsonElement element))
+        {
+            return true;
+        }
+
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            error = "wrapping.widths must be an object.";
+            return false;
+        }
+
+        string? propertiesError = CheckProperties(element, strict, warnings, WrappingWidthPropertyNames);
+        if (propertiesError != null)
+        {
+            error = propertiesError;
+            return false;
+        }
+
+        foreach ((string name, WrappingCategory category) in WrappingWidthCategories)
+        {
+            if (!element.TryGetPropertyIgnoreCase(name, out JsonElement widthElement))
+            {
+                continue;
+            }
+
+            if (widthElement.ValueKind != JsonValueKind.Number
+                || !widthElement.TryGetInt32(out int width)
+                || width < 1)
+            {
+                error = $"wrapping.widths.{name} must be a positive integer.";
+                return false;
+            }
+
+            widths = widths.SetItem(category, width);
+        }
+
+        return true;
     }
 
     private static bool ReadBrace(

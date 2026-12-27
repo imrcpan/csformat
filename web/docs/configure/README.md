@@ -117,3 +117,28 @@ Enables or skips formatting for files matched by its override.
 ```csharp
 class Generated { }
 ```
+
+## Wrapping widths
+
+Set `format.wrapping.widths.<category>` to a positive integer to override the
+line width for that wrapping category. Categories without an override use
+the global `format.lineWidth`. Parameter checks include the declaration text
+and its leading indentation. Tabs use `format.indentation.tabWidth`.
+
+For example, wrap declaration parameters when their line exceeds 50 columns,
+while keeping the global width at 80 columns:
+
+```jsonc
+{
+  "version": 1,
+  "format": {
+    "lineWidth": 80,
+    "wrapping": {
+      "parameters": "wrapWhenNeeded",
+      "widths": {
+        "parameters": 50
+      }
+    }
+  }
+}
+```

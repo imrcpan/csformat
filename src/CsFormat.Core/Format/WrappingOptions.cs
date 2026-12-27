@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace CsFormat.Core.Format;
 
 public enum ListWrapStyle
@@ -5,6 +7,55 @@ public enum ListWrapStyle
     Preserve,
     OnePerLine,
     WrapWhenNeeded
+}
+
+public enum WrappingCategory
+{
+    Arguments,
+    ElementArguments,
+    Parameters,
+    BaseTypes,
+    AttributeArguments,
+    AttributeLists,
+    TypeArguments,
+    FunctionPointerParameters,
+    TypeParameters,
+    TypeConstraints,
+    TupleExpressions,
+    TupleTypes,
+    ObjectInitializer,
+    AnonymousObjectInitializer,
+    ArrayInitializer,
+    EnumMembers,
+    CollectionInitializer,
+    CollectionExpressions,
+    FluentCalls,
+    ConditionalAccessCalls,
+    BinaryExpressions,
+    Patterns,
+    PropertyPatterns,
+    ListPatterns,
+    PositionalPatterns,
+    RangeExpressions,
+    ParenthesizedExpressions,
+    LambdaBodies,
+    ExpressionBodies,
+    CastExpressions,
+    AwaitExpressions,
+    PrefixUnaryExpressions,
+    PrefixKeywordExpressions,
+    ThrowExpressions,
+    NewExpressions,
+    StackAllocExpressions,
+    DefaultExpressions,
+    CheckedExpressions,
+    WithExpressions,
+    AsExpressions,
+    IsExpressions,
+    ConditionalExpressions,
+    SwitchExpressions,
+    Assignments,
+    QueryClauses
 }
 
 public enum SimpleBlockStyle
@@ -23,6 +74,13 @@ public enum SimpleEmbeddedStatementPlacement
 
 public sealed record WrappingOptions
 {
+    public ImmutableDictionary<WrappingCategory, int> Widths { get; init; } = ImmutableDictionary<WrappingCategory, int>.Empty;
+
+    public int GetWidth(WrappingCategory category, int defaultWidth)
+    {
+        return Widths.TryGetValue(category, out int width) ? width : defaultWidth;
+    }
+
     public ListWrapStyle Arguments { get; init; }
 
     public ListWrapStyle ElementArguments { get; init; }

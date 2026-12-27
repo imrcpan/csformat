@@ -556,123 +556,163 @@ public static class CSharpFormatter
         }
     }
 
+    private static bool ExceedsParameterWidth(
+        ParameterListSyntax parameterList,
+        string source,
+        int width,
+        FormatOptions options)
+    {
+        if (parameterList.Parameters.Count == 0)
+        {
+            return false;
+        }
+
+        int declarationStart = GetParameterDeclarationStart(parameterList, source);
+        if (HasLineBreak(source, declarationStart, parameterList.Span.End))
+        {
+            return ExceedsWidth(parameterList, source, width, options.TabWidth);
+        }
+
+        int indentationLevel = GetSwitchSectionIndent(parameterList.OpenParenToken);
+        foreach (SyntaxNode ancestor in parameterList.Ancestors())
+        {
+            indentationLevel += ancestor.ChildTokens().Count(token =>
+                token.IsKind(SyntaxKind.OpenBraceToken)
+                && token.SpanStart < parameterList.SpanStart);
+        }
+
+        long column = (long)indentationLevel * (options.UseTabs ? options.TabWidth : options.IndentSize);
+        SyntaxToken previous = default;
+        SyntaxToken first = (parameterList.Parent ?? parameterList).FindToken(declarationStart);
+        for (SyntaxToken token = first; token.RawKind != 0 && token.SpanStart < parameterList.Span.End; token = token.GetNextToken())
+        {
+            if (previous.RawKind != 0)
+            {
+                ReadOnlySpan<char> gap = source.AsSpan(previous.Span.End, token.SpanStart - previous.Span.End);
+                string? spacing = IsWhitespace(gap) ? SpacingBetween(previous, token, options) : null;
+                column = AdvanceColumn(spacing == null ? gap : spacing.AsSpan(), column, options.TabWidth);
+            }
+
+            column = AdvanceColumn(source.AsSpan(token.SpanStart, token.Span.Length), column, options.TabWidth);
+            if (column > width)
+            {
+                return true;
+            }
+
+            previous = token;
+        }
+
+        return false;
+    }
+
+    private static int GetParameterDeclarationStart(ParameterListSyntax parameterList, string source)
+    {
+        SyntaxNode? declaration = parameterList.Parent;
+        int declarationStart = declaration switch
+        {
+            MethodDeclarationSyntax method => GetFirstModifierOrStart(method.Modifiers, method.ReturnType.SpanStart),
+            ConstructorDeclarationSyntax constructor => GetFirstModifierOrStart(constructor.Modifiers, constructor.Identifier.SpanStart),
+            DestructorDeclarationSyntax destructor => GetFirstModifierOrStart(destructor.Modifiers, destructor.TildeToken.SpanStart),
+            OperatorDeclarationSyntax operatorDeclaration => GetFirstModifierOrStart(operatorDeclaration.Modifiers, operatorDeclaration.ReturnType.SpanStart),
+            ConversionOperatorDeclarationSyntax conversion => GetFirstModifierOrStart(conversion.Modifiers, conversion.ImplicitOrExplicitKeyword.SpanStart),
+            LocalFunctionStatementSyntax localFunction => GetFirstModifierOrStart(localFunction.Modifiers, localFunction.ReturnType.SpanStart),
+            DelegateDeclarationSyntax delegateDeclaration => GetFirstModifierOrStart(delegateDeclaration.Modifiers, delegateDeclaration.DelegateKeyword.SpanStart),
+            RecordDeclarationSyntax record => GetFirstModifierOrStart(record.Modifiers, record.Keyword.SpanStart),
+            _ => declaration?.SpanStart ?? parameterList.OpenParenToken.SpanStart
+        };
+
+        if (declaration == null)
+        {
+            return declarationStart;
+        }
+
+        foreach (AttributeListSyntax attributeList in declaration.ChildNodes().OfType<AttributeListSyntax>())
+        {
+            if (attributeList.Span.End <= declarationStart
+                && !HasLineBreak(source, attributeList.Span.End, declarationStart))
+            {
+                return attributeList.SpanStart;
+            }
+        }
+
+        return declarationStart;
+    }
+
+    private static int GetFirstModifierOrStart(SyntaxTokenList modifiers, int fallback)
+    {
+        return modifiers.Count > 0 ? modifiers[0].SpanStart : fallback;
+    }
+
     private static ListWrapStyle GetListWrapStyle(SyntaxToken token, FormatOptions options)
     {
-        SyntaxNode? parent = token.Parent;
-        if (parent is ArgumentListSyntax)
+        return GetListCategory(token) switch
         {
-            return options.Wrapping.Arguments;
-        }
+            WrappingCategory.Arguments => options.Wrapping.Arguments,
+            WrappingCategory.ElementArguments => options.Wrapping.ElementArguments,
+            WrappingCategory.Parameters => options.Wrapping.Parameters,
+            WrappingCategory.BaseTypes => options.Wrapping.BaseTypes,
+            WrappingCategory.AttributeArguments => options.Wrapping.AttributeArguments,
+            WrappingCategory.AttributeLists => options.Wrapping.AttributeLists,
+            WrappingCategory.TypeArguments => options.Wrapping.TypeArguments,
+            WrappingCategory.FunctionPointerParameters => options.Wrapping.FunctionPointerParameters,
+            WrappingCategory.TypeParameters => options.Wrapping.TypeParameters,
+            WrappingCategory.TypeConstraints => options.Wrapping.TypeConstraints,
+            WrappingCategory.PropertyPatterns => options.Wrapping.PropertyPatterns,
+            WrappingCategory.ListPatterns => options.Wrapping.ListPatterns,
+            WrappingCategory.PositionalPatterns => options.Wrapping.PositionalPatterns,
+            WrappingCategory.ParenthesizedExpressions => options.Wrapping.ParenthesizedExpressions,
+            WrappingCategory.TupleExpressions => options.Wrapping.TupleExpressions,
+            WrappingCategory.TupleTypes => options.Wrapping.TupleTypes,
+            WrappingCategory.CollectionExpressions =>
+                options.Wrapping.CollectionExpressions ?? options.Wrapping.CollectionInitializer,
+            WrappingCategory.EnumMembers => options.Wrapping.EnumMembers,
+            WrappingCategory.AnonymousObjectInitializer => options.Wrapping.AnonymousObjectInitializer,
+            WrappingCategory.ObjectInitializer => options.Wrapping.ObjectInitializer,
+            WrappingCategory.ArrayInitializer => options.Wrapping.ArrayInitializer,
+            WrappingCategory.CollectionInitializer => options.Wrapping.CollectionInitializer,
+            _ => ListWrapStyle.Preserve
+        };
+    }
 
-        if (parent is BracketedArgumentListSyntax)
+    private static int GetListWidth(SyntaxToken token, FormatOptions options)
+    {
+        WrappingCategory? category = GetListCategory(token);
+        return category.HasValue
+            ? options.Wrapping.GetWidth(category.Value, options.LineWidth)
+            : options.LineWidth;
+    }
+
+    private static WrappingCategory? GetListCategory(SyntaxToken token)
+    {
+        return token.Parent switch
         {
-            return options.Wrapping.ElementArguments;
-        }
-
-        if (parent is ParameterListSyntax)
-        {
-            return options.Wrapping.Parameters;
-        }
-
-        if (parent is BaseListSyntax)
-        {
-            return options.Wrapping.BaseTypes;
-        }
-
-        if (parent is AttributeArgumentListSyntax)
-        {
-            return options.Wrapping.AttributeArguments;
-        }
-
-        if (parent is AttributeListSyntax)
-        {
-            return options.Wrapping.AttributeLists;
-        }
-
-        if (parent is TypeArgumentListSyntax)
-        {
-            return options.Wrapping.TypeArguments;
-        }
-
-        if (parent is FunctionPointerParameterListSyntax)
-        {
-            return options.Wrapping.FunctionPointerParameters;
-        }
-
-        if (parent is TypeParameterListSyntax)
-        {
-            return options.Wrapping.TypeParameters;
-        }
-
-        if (parent is TypeParameterConstraintClauseSyntax)
-        {
-            return options.Wrapping.TypeConstraints;
-        }
-
-        if (parent is PropertyPatternClauseSyntax)
-        {
-            return options.Wrapping.PropertyPatterns;
-        }
-
-        if (parent is ListPatternSyntax)
-        {
-            return options.Wrapping.ListPatterns;
-        }
-
-        if (parent is PositionalPatternClauseSyntax)
-        {
-            return options.Wrapping.PositionalPatterns;
-        }
-
-        if (parent is ParenthesizedExpressionSyntax)
-        {
-            return options.Wrapping.ParenthesizedExpressions;
-        }
-
-        if (parent is TupleExpressionSyntax)
-        {
-            return options.Wrapping.TupleExpressions;
-        }
-
-        if (parent is TupleTypeSyntax)
-        {
-            return options.Wrapping.TupleTypes;
-        }
-
-        if (parent is CollectionExpressionSyntax)
-        {
-            return options.Wrapping.CollectionExpressions ?? options.Wrapping.CollectionInitializer;
-        }
-
-        if (parent is EnumDeclarationSyntax)
-        {
-            return options.Wrapping.EnumMembers;
-        }
-
-        if (parent is AnonymousObjectCreationExpressionSyntax)
-        {
-            return options.Wrapping.AnonymousObjectInitializer;
-        }
-
-        if (parent is InitializerExpressionSyntax initializer)
-        {
-            if (initializer.IsKind(SyntaxKind.ObjectInitializerExpression))
-            {
-                return options.Wrapping.ObjectInitializer;
-            }
-
-            if (initializer.IsKind(SyntaxKind.ArrayInitializerExpression))
-            {
-                return options.Wrapping.ArrayInitializer;
-            }
-
-            if (initializer.IsKind(SyntaxKind.CollectionInitializerExpression))
-            {
-                return options.Wrapping.CollectionInitializer;
-            }
-        }
-
-        return ListWrapStyle.Preserve;
+            ArgumentListSyntax => WrappingCategory.Arguments,
+            BracketedArgumentListSyntax => WrappingCategory.ElementArguments,
+            ParameterListSyntax => WrappingCategory.Parameters,
+            BaseListSyntax => WrappingCategory.BaseTypes,
+            AttributeArgumentListSyntax => WrappingCategory.AttributeArguments,
+            AttributeListSyntax => WrappingCategory.AttributeLists,
+            TypeArgumentListSyntax => WrappingCategory.TypeArguments,
+            FunctionPointerParameterListSyntax => WrappingCategory.FunctionPointerParameters,
+            TypeParameterListSyntax => WrappingCategory.TypeParameters,
+            TypeParameterConstraintClauseSyntax => WrappingCategory.TypeConstraints,
+            PropertyPatternClauseSyntax => WrappingCategory.PropertyPatterns,
+            ListPatternSyntax => WrappingCategory.ListPatterns,
+            PositionalPatternClauseSyntax => WrappingCategory.PositionalPatterns,
+            ParenthesizedExpressionSyntax => WrappingCategory.ParenthesizedExpressions,
+            TupleExpressionSyntax => WrappingCategory.TupleExpressions,
+            TupleTypeSyntax => WrappingCategory.TupleTypes,
+            CollectionExpressionSyntax => WrappingCategory.CollectionExpressions,
+            EnumDeclarationSyntax => WrappingCategory.EnumMembers,
+            AnonymousObjectCreationExpressionSyntax => WrappingCategory.AnonymousObjectInitializer,
+            InitializerExpressionSyntax initializer when initializer.IsKind(SyntaxKind.ObjectInitializerExpression) =>
+                WrappingCategory.ObjectInitializer,
+            InitializerExpressionSyntax initializer when initializer.IsKind(SyntaxKind.ArrayInitializerExpression) =>
+                WrappingCategory.ArrayInitializer,
+            InitializerExpressionSyntax initializer when initializer.IsKind(SyntaxKind.CollectionInitializerExpression) =>
+                WrappingCategory.CollectionInitializer,
+            _ => null
+        };
     }
 
     private static bool IsConditionalListBrace(SyntaxToken token, FormatOptions options)
@@ -697,9 +737,19 @@ public static class CSharpFormatter
             return true;
         }
 
-        return style == ListWrapStyle.WrapWhenNeeded
-            && token.Parent != null
-            && ExceedsWidth(token.Parent, source, options.LineWidth, options.TabWidth);
+        if (style != ListWrapStyle.WrapWhenNeeded || token.Parent == null)
+        {
+            return false;
+        }
+
+        int width = GetListWidth(token, options);
+        if (token.Parent is ParameterListSyntax parameterList
+            && options.Wrapping.Widths.ContainsKey(WrappingCategory.Parameters))
+        {
+            return ExceedsParameterWidth(parameterList, source, width, options);
+        }
+
+        return ExceedsWidth(token.Parent, source, width, options.TabWidth);
     }
 
     private static bool ShouldWrapIsExpression(SyntaxToken token, string source, FormatOptions options)
@@ -717,7 +767,7 @@ public static class CSharpFormatter
         }
 
         return options.Wrapping.IsExpressions == ListWrapStyle.WrapWhenNeeded
-            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
+            && ExceedsWidth(expression, source, options.Wrapping.GetWidth(WrappingCategory.IsExpressions, options.LineWidth), options.TabWidth);
     }
 
     private static bool ShouldWrapAsExpression(SyntaxToken token, string source, FormatOptions options)
@@ -735,7 +785,7 @@ public static class CSharpFormatter
         }
 
         return options.Wrapping.AsExpressions == ListWrapStyle.WrapWhenNeeded
-            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
+            && ExceedsWidth(expression, source, options.Wrapping.GetWidth(WrappingCategory.AsExpressions, options.LineWidth), options.TabWidth);
     }
 
     private static bool ShouldWrapWithExpression(SyntaxToken token, string source, FormatOptions options)
@@ -752,7 +802,7 @@ public static class CSharpFormatter
         }
 
         return options.Wrapping.WithExpressions == ListWrapStyle.WrapWhenNeeded
-            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
+            && ExceedsWidth(expression, source, options.Wrapping.GetWidth(WrappingCategory.WithExpressions, options.LineWidth), options.TabWidth);
     }
 
     private static bool ShouldWrapCheckedExpression(SyntaxToken token, string source, FormatOptions options)
@@ -769,7 +819,7 @@ public static class CSharpFormatter
         }
 
         return options.Wrapping.CheckedExpressions == ListWrapStyle.WrapWhenNeeded
-            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
+            && ExceedsWidth(expression, source, options.Wrapping.GetWidth(WrappingCategory.CheckedExpressions, options.LineWidth), options.TabWidth);
     }
 
     private static bool ShouldWrapDefaultExpression(SyntaxToken token, string source, FormatOptions options)
@@ -786,7 +836,7 @@ public static class CSharpFormatter
         }
 
         return options.Wrapping.DefaultExpressions == ListWrapStyle.WrapWhenNeeded
-            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
+            && ExceedsWidth(expression, source, options.Wrapping.GetWidth(WrappingCategory.DefaultExpressions, options.LineWidth), options.TabWidth);
     }
 
     private static bool ShouldWrapStackAllocExpression(SyntaxToken token, string source, FormatOptions options)
@@ -803,7 +853,7 @@ public static class CSharpFormatter
         }
 
         return options.Wrapping.StackAllocExpressions == ListWrapStyle.WrapWhenNeeded
-            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
+            && ExceedsWidth(expression, source, options.Wrapping.GetWidth(WrappingCategory.StackAllocExpressions, options.LineWidth), options.TabWidth);
     }
 
     private static bool ShouldWrapNewExpression(SyntaxToken token, string source, FormatOptions options)
@@ -829,7 +879,7 @@ public static class CSharpFormatter
 
         return options.Wrapping.NewExpressions == ListWrapStyle.WrapWhenNeeded
             && expression != null
-            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
+            && ExceedsWidth(expression, source, options.Wrapping.GetWidth(WrappingCategory.NewExpressions, options.LineWidth), options.TabWidth);
     }
 
     private static bool ShouldWrapThrowOperand(SyntaxToken token, string source, FormatOptions options)
@@ -845,7 +895,7 @@ public static class CSharpFormatter
         }
 
         return options.Wrapping.ThrowExpressions == ListWrapStyle.WrapWhenNeeded
-            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
+            && ExceedsWidth(expression, source, options.Wrapping.GetWidth(WrappingCategory.ThrowExpressions, options.LineWidth), options.TabWidth);
     }
 
     private static bool ShouldWrapPrefixKeywordOperand(SyntaxToken token, string source, FormatOptions options)
@@ -869,7 +919,7 @@ public static class CSharpFormatter
 
         return options.Wrapping.PrefixKeywordExpressions == ListWrapStyle.WrapWhenNeeded
             && expression != null
-            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
+            && ExceedsWidth(expression, source, options.Wrapping.GetWidth(WrappingCategory.PrefixKeywordExpressions, options.LineWidth), options.TabWidth);
     }
 
     private static bool ShouldWrapPrefixUnaryOperand(SyntaxToken token, string source, FormatOptions options)
@@ -885,7 +935,7 @@ public static class CSharpFormatter
         }
 
         return options.Wrapping.PrefixUnaryExpressions == ListWrapStyle.WrapWhenNeeded
-            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
+            && ExceedsWidth(expression, source, options.Wrapping.GetWidth(WrappingCategory.PrefixUnaryExpressions, options.LineWidth), options.TabWidth);
     }
 
     private static bool ShouldWrapAwaitOperand(SyntaxToken token, string source, FormatOptions options)
@@ -901,7 +951,7 @@ public static class CSharpFormatter
         }
 
         return options.Wrapping.AwaitExpressions == ListWrapStyle.WrapWhenNeeded
-            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
+            && ExceedsWidth(expression, source, options.Wrapping.GetWidth(WrappingCategory.AwaitExpressions, options.LineWidth), options.TabWidth);
     }
 
     private static bool ShouldWrapCastOperand(SyntaxToken token, string source, FormatOptions options)
@@ -917,7 +967,7 @@ public static class CSharpFormatter
         }
 
         return options.Wrapping.CastExpressions == ListWrapStyle.WrapWhenNeeded
-            && ExceedsWidth(cast, source, options.LineWidth, options.TabWidth);
+            && ExceedsWidth(cast, source, options.Wrapping.GetWidth(WrappingCategory.CastExpressions, options.LineWidth), options.TabWidth);
     }
 
     private static bool ShouldWrapExpressionBody(SyntaxToken token, string source, FormatOptions options)
@@ -934,7 +984,7 @@ public static class CSharpFormatter
 
         return options.Wrapping.ExpressionBodies == ListWrapStyle.WrapWhenNeeded
             && clause.Parent != null
-            && ExceedsWidth(clause.Parent, source, options.LineWidth, options.TabWidth);
+            && ExceedsWidth(clause.Parent, source, options.Wrapping.GetWidth(WrappingCategory.ExpressionBodies, options.LineWidth), options.TabWidth);
     }
 
     private static bool ShouldWrapLambdaBody(SyntaxToken token, string source, FormatOptions options)
@@ -952,7 +1002,7 @@ public static class CSharpFormatter
         }
 
         return options.Wrapping.LambdaBodies == ListWrapStyle.WrapWhenNeeded
-            && ExceedsWidth(lambda, source, options.LineWidth, options.TabWidth);
+            && ExceedsWidth(lambda, source, options.Wrapping.GetWidth(WrappingCategory.LambdaBodies, options.LineWidth), options.TabWidth);
     }
 
     private static bool ShouldWrapConditionalExpression(SyntaxToken token, string source, FormatOptions options)
@@ -973,7 +1023,7 @@ public static class CSharpFormatter
 
             return options.Wrapping.ConditionalExpressions == ListWrapStyle.OnePerLine
                 || options.Wrapping.ConditionalExpressions == ListWrapStyle.WrapWhenNeeded
-                    && ExceedsWidth(root, source, options.LineWidth, options.TabWidth);
+                    && ExceedsWidth(root, source, options.Wrapping.GetWidth(WrappingCategory.ConditionalExpressions, options.LineWidth), options.TabWidth);
         }
 
         return false;
@@ -1008,7 +1058,7 @@ public static class CSharpFormatter
     {
         return options.Wrapping.SwitchExpressions == ListWrapStyle.OnePerLine
             || options.Wrapping.SwitchExpressions == ListWrapStyle.WrapWhenNeeded
-                && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
+                && ExceedsWidth(expression, source, options.Wrapping.GetWidth(WrappingCategory.SwitchExpressions, options.LineWidth), options.TabWidth);
     }
 
     private static bool ShouldWrapAssignment(SyntaxToken token, string source, FormatOptions options)
@@ -1024,7 +1074,7 @@ public static class CSharpFormatter
 
             return options.Wrapping.Assignments == ListWrapStyle.OnePerLine
                 || options.Wrapping.Assignments == ListWrapStyle.WrapWhenNeeded
-                    && ExceedsWidth(root, source, options.LineWidth, options.TabWidth);
+                    && ExceedsWidth(root, source, options.Wrapping.GetWidth(WrappingCategory.Assignments, options.LineWidth), options.TabWidth);
         }
 
         return false;
@@ -1051,7 +1101,7 @@ public static class CSharpFormatter
                 root = parent;
             }
 
-            return ExceedsWidth(root, source, options.LineWidth, options.TabWidth);
+            return ExceedsWidth(root, source, options.Wrapping.GetWidth(WrappingCategory.Patterns, options.LineWidth), options.TabWidth);
         }
 
         return false;
@@ -1070,7 +1120,7 @@ public static class CSharpFormatter
         }
 
         return options.Wrapping.RangeExpressions == ListWrapStyle.WrapWhenNeeded
-            && ExceedsWidth(expression, source, options.LineWidth, options.TabWidth);
+            && ExceedsWidth(expression, source, options.Wrapping.GetWidth(WrappingCategory.RangeExpressions, options.LineWidth), options.TabWidth);
     }
 
     private static bool ShouldWrapBinaryExpression(SyntaxToken token, string source, FormatOptions options)
@@ -1095,7 +1145,7 @@ public static class CSharpFormatter
                 root = parent;
             }
 
-            return ExceedsWidth(root, source, options.LineWidth, options.TabWidth);
+            return ExceedsWidth(root, source, options.Wrapping.GetWidth(WrappingCategory.BinaryExpressions, options.LineWidth), options.TabWidth);
         }
 
         return false;
@@ -1132,7 +1182,7 @@ public static class CSharpFormatter
             return invocationCount > 1
                 && (style == ListWrapStyle.OnePerLine
                     || style == ListWrapStyle.WrapWhenNeeded
-                        && ExceedsWidth(chain, source, options.LineWidth, options.TabWidth));
+                        && ExceedsWidth(chain, source, options.Wrapping.GetWidth(WrappingCategory.ConditionalAccessCalls, options.LineWidth), options.TabWidth));
         }
 
         return false;
@@ -1177,23 +1227,15 @@ public static class CSharpFormatter
         return invocationCount > 1
             && (style == ListWrapStyle.OnePerLine
                 || style == ListWrapStyle.WrapWhenNeeded
-                    && ExceedsWidth(chain, source, options.LineWidth, options.TabWidth));
+                    && ExceedsWidth(chain, source, options.Wrapping.GetWidth(WrappingCategory.FluentCalls, options.LineWidth), options.TabWidth));
     }
 
     private static bool ExceedsWidth(SyntaxNode node, string source, int lineWidth, int tabWidth)
     {
-        if (lineWidth == 0)
+        var span = node.Span;
+        if (lineWidth == 0 || HasLineBreak(source, span.Start, span.End))
         {
             return false;
-        }
-
-        var span = node.Span;
-        for (int index = span.Start; index < span.End; index++)
-        {
-            if (source[index] == '\r' || source[index] == '\n')
-            {
-                return false;
-            }
         }
 
         int lineStart = span.Start;
@@ -1202,20 +1244,17 @@ public static class CSharpFormatter
             lineStart--;
         }
 
-        int column = 0;
-        for (int index = lineStart; index < span.End; index++)
+        return AdvanceColumn(source.AsSpan(lineStart, span.End - lineStart), 0, tabWidth) > lineWidth;
+    }
+
+    private static long AdvanceColumn(ReadOnlySpan<char> text, long column, int tabWidth)
+    {
+        foreach (char character in text)
         {
-            if (source[index] == '\t')
-            {
-                column += tabWidth - column % tabWidth;
-            }
-            else
-            {
-                column++;
-            }
+            column += character == '\t' ? tabWidth - column % tabWidth : 1;
         }
 
-        return column > lineWidth;
+        return column;
     }
 
     private static int GetContinuationIndentExtra(SyntaxToken token, string source, FormatOptions options)
@@ -1407,7 +1446,8 @@ public static class CSharpFormatter
 
         SyntaxNode? query = token.Parent?.AncestorsAndSelf()
             .FirstOrDefault(node => node is QueryExpressionSyntax);
-        return query != null && ExceedsWidth(query, source, options.LineWidth, options.TabWidth);
+        return query != null
+            && ExceedsWidth(query, source, options.Wrapping.GetWidth(WrappingCategory.QueryClauses, options.LineWidth), options.TabWidth);
     }
 
     private static bool IsQueryClauseStart(SyntaxToken token)
@@ -2017,7 +2057,7 @@ public static class CSharpFormatter
         return true;
     }
 
-    private static bool IsWhitespace(string text)
+    private static bool IsWhitespace(ReadOnlySpan<char> text)
     {
         foreach (char character in text)
         {
@@ -2069,6 +2109,16 @@ public static class CSharpFormatter
         if (options.LineWidth < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(options), "Line width cannot be negative.");
+        }
+
+        foreach ((WrappingCategory category, int width) in options.Wrapping.Widths)
+        {
+            if (width < 1)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(options),
+                    $"Wrapping width for {category} must be positive.");
+            }
         }
 
         if (options.NewLine != null && options.NewLine != "\n" && options.NewLine != "\r\n")

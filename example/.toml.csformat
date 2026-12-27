@@ -21,9 +21,8 @@ Include = ["**/Migrations/**", "**/*.Designer.cs"]
 Format = { Enabled = false } # Skip migration and designer output.
 
 [Format]
-LineEnding = "LF" # Preserve, LF, or CRLF.
-LineWidth = 100 # Positive target width used by WrapWhenNeeded.
-BlankLinesBetweenMembers = 1 # 0 removes blank lines between type members.
+LineEnding = "Preserve" # Keep the source file's line ending.
+BlankLinesBetweenMembers = 0 # Keep existing blank-line spacing.
 FinalNewline = true # Ensure the file ends with a newline.
 
 # Indentation: style is Space or Tab; size is the indent step.
@@ -36,11 +35,10 @@ TabWidth = 4
 # true puts the following keyword or query clause on a new line.
 # false keeps it with the preceding block.
 [Format.NewLines]
-BeforeElse = false
-BeforeCatch = false
-BeforeFinally = false
-BeforeWhile = false
-BetweenQueryClauses = false
+BeforeElse = true
+BeforeCatch = true
+BeforeFinally = true
+BetweenQueryClauses = true
 
 # BinaryOperatorSpacing uses BeforeAndAfter, Before, After, or None.
 [Format.Spacing]
@@ -48,7 +46,7 @@ SpaceAfterComma = true
 SpaceAroundOperators = true
 BinaryOperatorSpacing = "BeforeAndAfter"
 SpaceAfterControlKeyword = true
-SpaceAfterCast = true
+SpaceAfterCast = false
 SpaceBeforeLineComment = true
 SpaceAroundBlockComments = true
 SpacesWithinParentheses = false
@@ -59,72 +57,71 @@ SpacesWithinGenericDelimiters = false
 # Braces accept Preserve, SameLine, or NextLine.
 # IfStatements, Loops, and SwitchStatements specialize ControlBlocks.
 [Format.Braces]
-Types = "SameLine"
-Methods = "SameLine"
-Accessors = "SameLine"
-ControlBlocks = "SameLine"
-Initializers = "SameLine"
-Namespaces = "SameLine"
-Lambdas = "SameLine"
-AnonymousMethods = "SameLine"
+Types = "NextLine"
+Methods = "NextLine"
+Accessors = "NextLine"
+ControlBlocks = "NextLine"
+Initializers = "NextLine"
+Namespaces = "NextLine"
+Lambdas = "NextLine"
+AnonymousMethods = "NextLine"
 IfStatements = "NextLine"
-Loops = "SameLine"
-SwitchStatements = "Preserve"
+Loops = "NextLine"
+SwitchStatements = "NextLine"
 
 # SimpleBlocks: SingleLine, MultiLine, or Preserve.
 # SimpleEmbeddedStatements: Preserve, SameLine, or NextLine.
 [Format.Blocks]
-SimpleBlocks = "MultiLine"
-SimpleEmbeddedStatements = "SameLine"
+SimpleBlocks = "Preserve"
+SimpleEmbeddedStatements = "Preserve"
 
-# Preserve keeps existing breaks; OnePerLine puts each list item on its own line;
-# WrapWhenNeeded wraps only when the expression exceeds LineWidth.
+# Preserve source wrapping, with Roslyn-style one-per-line object initializers.
 [Format.Wrapping]
-# Call, type, attribute, and tuple lists.
-Arguments = "WrapWhenNeeded"
-ElementArguments = "WrapWhenNeeded"
-Parameters = "OnePerLine"
-BaseTypes = "WrapWhenNeeded"
-AttributeArguments = "WrapWhenNeeded"
-AttributeLists = "OnePerLine"
-TypeArguments = "WrapWhenNeeded"
-FunctionPointerParameters = "OnePerLine"
-TypeParameters = "WrapWhenNeeded"
-TypeConstraints = "OnePerLine"
-TupleExpressions = "WrapWhenNeeded"
-TupleTypes = "WrapWhenNeeded"
-# Initializer and collection lists.
-ObjectInitializer = "WrapWhenNeeded"
-AnonymousObjectInitializer = "WrapWhenNeeded"
-ArrayInitializer = "WrapWhenNeeded"
-EnumMembers = "OnePerLine"
-CollectionInitializer = "WrapWhenNeeded"
-CollectionExpressions = "WrapWhenNeeded"
-# Expressions, patterns, chains, and query clauses.
-FluentCalls = "WrapWhenNeeded"
-ConditionalAccessCalls = "WrapWhenNeeded"
-BinaryExpressions = "WrapWhenNeeded"
-Patterns = "WrapWhenNeeded"
-PropertyPatterns = "WrapWhenNeeded"
-ListPatterns = "WrapWhenNeeded"
-PositionalPatterns = "WrapWhenNeeded"
+# Call, type, attribute, and tuple lists preserve source wrapping.
+Arguments = "Preserve"
+ElementArguments = "Preserve"
+Parameters = "Preserve"
+BaseTypes = "Preserve"
+AttributeArguments = "Preserve"
+AttributeLists = "Preserve"
+TypeArguments = "Preserve"
+FunctionPointerParameters = "Preserve"
+TypeParameters = "Preserve"
+TypeConstraints = "Preserve"
+TupleExpressions = "Preserve"
+TupleTypes = "Preserve"
+# Roslyn places object and anonymous object initializer members on separate lines.
+ObjectInitializer = "OnePerLine"
+AnonymousObjectInitializer = "OnePerLine"
+ArrayInitializer = "Preserve"
+EnumMembers = "Preserve"
+CollectionInitializer = "Preserve"
+CollectionExpressions = "Preserve"
+# Expression and query wrapping follows existing line breaks.
+FluentCalls = "Preserve"
+ConditionalAccessCalls = "Preserve"
+BinaryExpressions = "Preserve"
+Patterns = "Preserve"
+PropertyPatterns = "Preserve"
+ListPatterns = "Preserve"
+PositionalPatterns = "Preserve"
 RangeExpressions = "Preserve"
 ParenthesizedExpressions = "Preserve"
-LambdaBodies = "WrapWhenNeeded"
-ExpressionBodies = "WrapWhenNeeded"
-CastExpressions = "WrapWhenNeeded"
-AwaitExpressions = "WrapWhenNeeded"
+LambdaBodies = "Preserve"
+ExpressionBodies = "Preserve"
+CastExpressions = "Preserve"
+AwaitExpressions = "Preserve"
 PrefixUnaryExpressions = "Preserve"
-PrefixKeywordExpressions = "WrapWhenNeeded"
-ThrowExpressions = "WrapWhenNeeded"
-NewExpressions = "WrapWhenNeeded"
-StackAllocExpressions = "WrapWhenNeeded"
+PrefixKeywordExpressions = "Preserve"
+ThrowExpressions = "Preserve"
+NewExpressions = "Preserve"
+StackAllocExpressions = "Preserve"
 DefaultExpressions = "Preserve"
-CheckedExpressions = "WrapWhenNeeded"
-WithExpressions = "WrapWhenNeeded"
-AsExpressions = "WrapWhenNeeded"
-IsExpressions = "WrapWhenNeeded"
-ConditionalExpressions = "WrapWhenNeeded"
-SwitchExpressions = "WrapWhenNeeded"
-Assignments = "WrapWhenNeeded"
-QueryClauses = "OnePerLine"
+CheckedExpressions = "Preserve"
+WithExpressions = "Preserve"
+AsExpressions = "Preserve"
+IsExpressions = "Preserve"
+ConditionalExpressions = "Preserve"
+SwitchExpressions = "Preserve"
+Assignments = "Preserve"
+QueryClauses = "Preserve"

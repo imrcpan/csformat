@@ -31,19 +31,17 @@
       <Size>4</Size>
       <TabWidth>4</TabWidth>
     </Indentation>
-    <LineEnding>LF</LineEnding> <!-- Preserve, LF, or CRLF. -->
-    <LineWidth>100</LineWidth> <!-- Positive target width used by WrapWhenNeeded. -->
-    <BlankLinesBetweenMembers>1</BlankLinesBetweenMembers> <!-- 0 removes member blank lines. -->
+    <LineEnding>Preserve</LineEnding> <!-- Keep the source file's line ending. -->
+    <BlankLinesBetweenMembers>0</BlankLinesBetweenMembers> <!-- Keep existing blank-line spacing. -->
     <FinalNewline>true</FinalNewline> <!-- Ensure a newline at end of file. -->
 
     <!-- true puts the following keyword or query clause on a new line. -->
     <!-- false keeps it with the preceding block. -->
     <NewLines>
-      <BeforeElse>false</BeforeElse>
-      <BeforeCatch>false</BeforeCatch>
-      <BeforeFinally>false</BeforeFinally>
-      <BeforeWhile>false</BeforeWhile>
-      <BetweenQueryClauses>false</BetweenQueryClauses>
+      <BeforeElse>true</BeforeElse>
+      <BeforeCatch>true</BeforeCatch>
+      <BeforeFinally>true</BeforeFinally>
+      <BetweenQueryClauses>true</BetweenQueryClauses>
     </NewLines>
 
     <!-- BinaryOperatorSpacing uses BeforeAndAfter, Before, After, or None. -->
@@ -52,7 +50,7 @@
       <SpaceAroundOperators>true</SpaceAroundOperators>
       <BinaryOperatorSpacing>BeforeAndAfter</BinaryOperatorSpacing>
       <SpaceAfterControlKeyword>true</SpaceAfterControlKeyword>
-      <SpaceAfterCast>true</SpaceAfterCast>
+      <SpaceAfterCast>false</SpaceAfterCast>
       <SpaceBeforeLineComment>true</SpaceBeforeLineComment>
       <SpaceAroundBlockComments>true</SpaceAroundBlockComments>
       <SpacesWithinParentheses>false</SpacesWithinParentheses>
@@ -64,77 +62,76 @@
     <!-- Braces accept Preserve, SameLine, or NextLine. -->
     <!-- The last three specialize ControlBlocks. -->
     <Braces>
-      <Types>SameLine</Types>
-      <Methods>SameLine</Methods>
-      <Accessors>SameLine</Accessors>
-      <ControlBlocks>SameLine</ControlBlocks>
-      <Initializers>SameLine</Initializers>
-      <Namespaces>SameLine</Namespaces>
-      <Lambdas>SameLine</Lambdas>
-      <AnonymousMethods>SameLine</AnonymousMethods>
+      <Types>NextLine</Types>
+      <Methods>NextLine</Methods>
+      <Accessors>NextLine</Accessors>
+      <ControlBlocks>NextLine</ControlBlocks>
+      <Initializers>NextLine</Initializers>
+      <Namespaces>NextLine</Namespaces>
+      <Lambdas>NextLine</Lambdas>
+      <AnonymousMethods>NextLine</AnonymousMethods>
       <IfStatements>NextLine</IfStatements>
-      <Loops>SameLine</Loops>
-      <SwitchStatements>Preserve</SwitchStatements>
+      <Loops>NextLine</Loops>
+      <SwitchStatements>NextLine</SwitchStatements>
     </Braces>
 
     <!-- SimpleBlocks: SingleLine, MultiLine, or Preserve. -->
     <!-- SimpleEmbeddedStatements: Preserve, SameLine, or NextLine. -->
     <Blocks>
-      <SimpleBlocks>MultiLine</SimpleBlocks>
-      <SimpleEmbeddedStatements>SameLine</SimpleEmbeddedStatements>
+      <SimpleBlocks>Preserve</SimpleBlocks>
+      <SimpleEmbeddedStatements>Preserve</SimpleEmbeddedStatements>
     </Blocks>
 
-    <!-- Preserve keeps existing breaks; OnePerLine puts each item on its own line. -->
-    <!-- WrapWhenNeeded wraps only when the expression exceeds LineWidth. -->
+    <!-- Preserve source wrapping, with Roslyn-style one-per-line object initializers. -->
     <Wrapping>
-      <!-- Call, type, attribute, and tuple lists. -->
-      <Arguments>WrapWhenNeeded</Arguments>
-      <ElementArguments>WrapWhenNeeded</ElementArguments>
-      <Parameters>OnePerLine</Parameters>
-      <BaseTypes>WrapWhenNeeded</BaseTypes>
-      <AttributeArguments>WrapWhenNeeded</AttributeArguments>
-      <AttributeLists>OnePerLine</AttributeLists>
-      <TypeArguments>WrapWhenNeeded</TypeArguments>
-      <FunctionPointerParameters>OnePerLine</FunctionPointerParameters>
-      <TypeParameters>WrapWhenNeeded</TypeParameters>
-      <TypeConstraints>OnePerLine</TypeConstraints>
-      <TupleExpressions>WrapWhenNeeded</TupleExpressions>
-      <TupleTypes>WrapWhenNeeded</TupleTypes>
-      <!-- Initializer and collection lists. -->
-      <ObjectInitializer>WrapWhenNeeded</ObjectInitializer>
-      <AnonymousObjectInitializer>WrapWhenNeeded</AnonymousObjectInitializer>
-      <ArrayInitializer>WrapWhenNeeded</ArrayInitializer>
-      <EnumMembers>OnePerLine</EnumMembers>
-      <CollectionInitializer>WrapWhenNeeded</CollectionInitializer>
-      <CollectionExpressions>WrapWhenNeeded</CollectionExpressions>
-      <!-- Expressions, patterns, chains, and query clauses. -->
-      <FluentCalls>WrapWhenNeeded</FluentCalls>
-      <ConditionalAccessCalls>WrapWhenNeeded</ConditionalAccessCalls>
-      <BinaryExpressions>WrapWhenNeeded</BinaryExpressions>
-      <Patterns>WrapWhenNeeded</Patterns>
-      <PropertyPatterns>WrapWhenNeeded</PropertyPatterns>
-      <ListPatterns>WrapWhenNeeded</ListPatterns>
-      <PositionalPatterns>WrapWhenNeeded</PositionalPatterns>
+      <!-- Call, type, attribute, and tuple lists preserve source wrapping. -->
+      <Arguments>Preserve</Arguments>
+      <ElementArguments>Preserve</ElementArguments>
+      <Parameters>Preserve</Parameters>
+      <BaseTypes>Preserve</BaseTypes>
+      <AttributeArguments>Preserve</AttributeArguments>
+      <AttributeLists>Preserve</AttributeLists>
+      <TypeArguments>Preserve</TypeArguments>
+      <FunctionPointerParameters>Preserve</FunctionPointerParameters>
+      <TypeParameters>Preserve</TypeParameters>
+      <TypeConstraints>Preserve</TypeConstraints>
+      <TupleExpressions>Preserve</TupleExpressions>
+      <TupleTypes>Preserve</TupleTypes>
+      <!-- Roslyn places object and anonymous object initializer members on separate lines. -->
+      <ObjectInitializer>OnePerLine</ObjectInitializer>
+      <AnonymousObjectInitializer>OnePerLine</AnonymousObjectInitializer>
+      <ArrayInitializer>Preserve</ArrayInitializer>
+      <EnumMembers>Preserve</EnumMembers>
+      <CollectionInitializer>Preserve</CollectionInitializer>
+      <CollectionExpressions>Preserve</CollectionExpressions>
+      <!-- Expression and query wrapping follows existing line breaks. -->
+      <FluentCalls>Preserve</FluentCalls>
+      <ConditionalAccessCalls>Preserve</ConditionalAccessCalls>
+      <BinaryExpressions>Preserve</BinaryExpressions>
+      <Patterns>Preserve</Patterns>
+      <PropertyPatterns>Preserve</PropertyPatterns>
+      <ListPatterns>Preserve</ListPatterns>
+      <PositionalPatterns>Preserve</PositionalPatterns>
       <RangeExpressions>Preserve</RangeExpressions>
       <ParenthesizedExpressions>Preserve</ParenthesizedExpressions>
-      <LambdaBodies>WrapWhenNeeded</LambdaBodies>
-      <ExpressionBodies>WrapWhenNeeded</ExpressionBodies>
-      <CastExpressions>WrapWhenNeeded</CastExpressions>
-      <AwaitExpressions>WrapWhenNeeded</AwaitExpressions>
+      <LambdaBodies>Preserve</LambdaBodies>
+      <ExpressionBodies>Preserve</ExpressionBodies>
+      <CastExpressions>Preserve</CastExpressions>
+      <AwaitExpressions>Preserve</AwaitExpressions>
       <PrefixUnaryExpressions>Preserve</PrefixUnaryExpressions>
-      <PrefixKeywordExpressions>WrapWhenNeeded</PrefixKeywordExpressions>
-      <ThrowExpressions>WrapWhenNeeded</ThrowExpressions>
-      <NewExpressions>WrapWhenNeeded</NewExpressions>
-      <StackAllocExpressions>WrapWhenNeeded</StackAllocExpressions>
+      <PrefixKeywordExpressions>Preserve</PrefixKeywordExpressions>
+      <ThrowExpressions>Preserve</ThrowExpressions>
+      <NewExpressions>Preserve</NewExpressions>
+      <StackAllocExpressions>Preserve</StackAllocExpressions>
       <DefaultExpressions>Preserve</DefaultExpressions>
-      <CheckedExpressions>WrapWhenNeeded</CheckedExpressions>
-      <WithExpressions>WrapWhenNeeded</WithExpressions>
-      <AsExpressions>WrapWhenNeeded</AsExpressions>
-      <IsExpressions>WrapWhenNeeded</IsExpressions>
-      <ConditionalExpressions>WrapWhenNeeded</ConditionalExpressions>
-      <SwitchExpressions>WrapWhenNeeded</SwitchExpressions>
-      <Assignments>WrapWhenNeeded</Assignments>
-      <QueryClauses>OnePerLine</QueryClauses>
+      <CheckedExpressions>Preserve</CheckedExpressions>
+      <WithExpressions>Preserve</WithExpressions>
+      <AsExpressions>Preserve</AsExpressions>
+      <IsExpressions>Preserve</IsExpressions>
+      <ConditionalExpressions>Preserve</ConditionalExpressions>
+      <SwitchExpressions>Preserve</SwitchExpressions>
+      <Assignments>Preserve</Assignments>
+      <QueryClauses>Preserve</QueryClauses>
     </Wrapping>
   </Format>
 </CsFormat>

@@ -35,18 +35,16 @@
       "size": 4,
       "tabWidth": 4
     },
-    "lineEnding": "LF", // Preserve, LF, or CRLF.
-    "lineWidth": 100, // Positive target width used by WrapWhenNeeded.
-    "blankLinesBetweenMembers": 1, // Number of blank lines between type members; 0 removes them.
+    "lineEnding": "Preserve", // Keep the source file's line ending.
+    "blankLinesBetweenMembers": 0, // Keep existing blank-line spacing.
     "finalNewline": true, // Ensure the file ends with a newline.
 
     // true puts the following keyword or query clause on a new line; false keeps it with the prior block.
     "newLines": {
-      "beforeElse": false,
-      "beforeCatch": false,
-      "beforeFinally": false,
-      "beforeWhile": false,
-      "betweenQueryClauses": false
+      "beforeElse": true,
+      "beforeCatch": true,
+      "beforeFinally": true,
+      "betweenQueryClauses": true
     },
 
     // Spacing flags add or remove spaces at the named syntax boundaries.
@@ -56,7 +54,7 @@
       "spaceAroundOperators": true,
       "binaryOperatorSpacing": "BeforeAndAfter",
       "spaceAfterControlKeyword": true,
-      "spaceAfterCast": true,
+      "spaceAfterCast": false,
       "spaceBeforeLineComment": true,
       "spaceAroundBlockComments": true,
       "spacesWithinParentheses": false,
@@ -67,77 +65,76 @@
 
     // Braces accept Preserve, SameLine, or NextLine. The last three specialize controlBlocks.
     "braces": {
-      "types": "SameLine",
-      "methods": "SameLine",
-      "accessors": "SameLine",
-      "controlBlocks": "SameLine",
-      "initializers": "SameLine",
-      "namespaces": "SameLine",
-      "lambdas": "SameLine",
-      "anonymousMethods": "SameLine",
+      "types": "NextLine",
+      "methods": "NextLine",
+      "accessors": "NextLine",
+      "controlBlocks": "NextLine",
+      "initializers": "NextLine",
+      "namespaces": "NextLine",
+      "lambdas": "NextLine",
+      "anonymousMethods": "NextLine",
       "ifStatements": "NextLine",
-      "loops": "SameLine",
-      "switchStatements": "Preserve"
+      "loops": "NextLine",
+      "switchStatements": "NextLine"
     },
 
     // simpleBlocks accepts SingleLine, MultiLine, or Preserve.
     // simpleEmbeddedStatements controls unbraced single statements.
     "blocks": {
-      "simpleBlocks": "MultiLine",
-      "simpleEmbeddedStatements": "SameLine"
+      "simpleBlocks": "Preserve",
+      "simpleEmbeddedStatements": "Preserve"
     },
 
-    // Preserve keeps existing breaks; OnePerLine places each list item on its own line;
-    // WrapWhenNeeded wraps only when the expression exceeds lineWidth.
+    // Preserve source wrapping, with Roslyn-style one-per-line object initializers.
     "wrapping": {
-      // Call, type, attribute, and tuple lists.
-      "arguments": "WrapWhenNeeded",
-      "elementArguments": "WrapWhenNeeded",
-      "parameters": "OnePerLine",
-      "baseTypes": "WrapWhenNeeded",
-      "attributeArguments": "WrapWhenNeeded",
-      "attributeLists": "OnePerLine",
-      "typeArguments": "WrapWhenNeeded",
-      "functionPointerParameters": "OnePerLine",
-      "typeParameters": "WrapWhenNeeded",
-      "typeConstraints": "OnePerLine",
-      "tupleExpressions": "WrapWhenNeeded",
-      "tupleTypes": "WrapWhenNeeded",
-      // Initializer and collection lists.
-      "objectInitializer": "WrapWhenNeeded",
-      "anonymousObjectInitializer": "WrapWhenNeeded",
-      "arrayInitializer": "WrapWhenNeeded",
-      "enumMembers": "OnePerLine",
-      "collectionInitializer": "WrapWhenNeeded",
-      "collectionExpressions": "WrapWhenNeeded",
-      // Expressions, patterns, chains, and query clauses.
-      "fluentCalls": "WrapWhenNeeded",
-      "conditionalAccessCalls": "WrapWhenNeeded",
-      "binaryExpressions": "WrapWhenNeeded",
-      "patterns": "WrapWhenNeeded",
-      "propertyPatterns": "WrapWhenNeeded",
-      "listPatterns": "WrapWhenNeeded",
-      "positionalPatterns": "WrapWhenNeeded",
+      // Call, type, attribute, and tuple lists preserve source wrapping.
+      "arguments": "Preserve",
+      "elementArguments": "Preserve",
+      "parameters": "Preserve",
+      "baseTypes": "Preserve",
+      "attributeArguments": "Preserve",
+      "attributeLists": "Preserve",
+      "typeArguments": "Preserve",
+      "functionPointerParameters": "Preserve",
+      "typeParameters": "Preserve",
+      "typeConstraints": "Preserve",
+      "tupleExpressions": "Preserve",
+      "tupleTypes": "Preserve",
+      // Roslyn places object and anonymous object initializer members on separate lines.
+      "objectInitializer": "OnePerLine",
+      "anonymousObjectInitializer": "OnePerLine",
+      "arrayInitializer": "Preserve",
+      "enumMembers": "Preserve",
+      "collectionInitializer": "Preserve",
+      "collectionExpressions": "Preserve",
+      // Expression and query wrapping follows existing line breaks.
+      "fluentCalls": "Preserve",
+      "conditionalAccessCalls": "Preserve",
+      "binaryExpressions": "Preserve",
+      "patterns": "Preserve",
+      "propertyPatterns": "Preserve",
+      "listPatterns": "Preserve",
+      "positionalPatterns": "Preserve",
       "rangeExpressions": "Preserve",
       "parenthesizedExpressions": "Preserve",
-      "lambdaBodies": "WrapWhenNeeded",
-      "expressionBodies": "WrapWhenNeeded",
-      "castExpressions": "WrapWhenNeeded",
-      "awaitExpressions": "WrapWhenNeeded",
+      "lambdaBodies": "Preserve",
+      "expressionBodies": "Preserve",
+      "castExpressions": "Preserve",
+      "awaitExpressions": "Preserve",
       "prefixUnaryExpressions": "Preserve",
-      "prefixKeywordExpressions": "WrapWhenNeeded",
-      "throwExpressions": "WrapWhenNeeded",
-      "newExpressions": "WrapWhenNeeded",
-      "stackAllocExpressions": "WrapWhenNeeded",
+      "prefixKeywordExpressions": "Preserve",
+      "throwExpressions": "Preserve",
+      "newExpressions": "Preserve",
+      "stackAllocExpressions": "Preserve",
       "defaultExpressions": "Preserve",
-      "checkedExpressions": "WrapWhenNeeded",
-      "withExpressions": "WrapWhenNeeded",
-      "asExpressions": "WrapWhenNeeded",
-      "isExpressions": "WrapWhenNeeded",
-      "conditionalExpressions": "WrapWhenNeeded",
-      "switchExpressions": "WrapWhenNeeded",
-      "assignments": "WrapWhenNeeded",
-      "queryClauses": "OnePerLine",
+      "checkedExpressions": "Preserve",
+      "withExpressions": "Preserve",
+      "asExpressions": "Preserve",
+      "isExpressions": "Preserve",
+      "conditionalExpressions": "Preserve",
+      "switchExpressions": "Preserve",
+      "assignments": "Preserve",
+      "queryClauses": "Preserve"
     }
   }
 }

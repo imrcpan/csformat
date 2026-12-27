@@ -10,7 +10,8 @@ public enum ListWrapStyle
 public enum SimpleBlockStyle
 {
     SingleLine,
-    MultiLine
+    MultiLine,
+    Preserve
 }
 
 public enum SimpleEmbeddedStatementPlacement
@@ -46,9 +47,9 @@ public sealed record WrappingOptions
 
     public ListWrapStyle TupleTypes { get; init; }
 
-    public ListWrapStyle ObjectInitializer { get; init; }
+    public ListWrapStyle ObjectInitializer { get; init; } = ListWrapStyle.OnePerLine;
 
-    public ListWrapStyle AnonymousObjectInitializer { get; init; }
+    public ListWrapStyle AnonymousObjectInitializer { get; init; } = ListWrapStyle.OnePerLine;
 
     public ListWrapStyle ArrayInitializer { get; init; }
 

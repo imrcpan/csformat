@@ -80,7 +80,7 @@
       "switchStatements": "Preserve"
     },
 
-    // simpleBlocks controls compact or expanded simple blocks.
+    // simpleBlocks accepts SingleLine, MultiLine, or Preserve.
     // simpleEmbeddedStatements controls unbraced single statements.
     "blocks": {
       "simpleBlocks": "MultiLine",

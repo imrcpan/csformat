@@ -469,8 +469,8 @@ public sealed class CliStdinTests
     [Fact]
     public async Task StdinDiffWritesContextAroundLocalizedChange()
     {
-        const string source = "class C {\n    void M() {\n        int value=1;\n        int other = 2;\n    }\n}\n";
-        const string expected = "--- a/stdin\n+++ b/stdin\n@@ -1,6 +1,6 @@\n class C {\n     void M() {\n-        int value=1;\n+        int value = 1;\n         int other = 2;\n     }\n }\n";
+        const string source = "class C\n{\n    void M()\n    {\n        int value=1;\n        int other = 2;\n    }\n}\n";
+        const string expected = "--- a/stdin\n+++ b/stdin\n@@ -1,8 +1,8 @@\n class C\n {\n     void M()\n     {\n-        int value=1;\n+        int value = 1;\n         int other = 2;\n     }\n }\n";
 
         CliResult result = await RunCli(source, "--stdin", "--diff");
 
@@ -492,21 +492,21 @@ public sealed class CliStdinTests
     [Fact]
     public async Task StdinDiffSeparatesDistantChanges()
     {
-        const string source = "class C {\n    void M() {\n        int first=1;\n        int middle1 = 1;\n        int middle2 = 2;\n        int middle3 = 3;\n        int middle4 = 4;\n        int middle5 = 5;\n        int middle6 = 6;\n        int middle7 = 7;\n        int middle8 = 8;\n        int last=2;\n    }\n}\n";
+        const string source = "class C\n{\n    void M()\n    {\n        int first=1;\n        int middle1 = 1;\n        int middle2 = 2;\n        int middle3 = 3;\n        int middle4 = 4;\n        int middle5 = 5;\n        int middle6 = 6;\n        int middle7 = 7;\n        int middle8 = 8;\n        int last=2;\n    }\n}\n";
 
         CliResult result = await RunCli(source, "--stdin", "--diff");
 
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(2, result.Stdout.Split("@@ -", StringSplitOptions.None).Length - 1);
-        Assert.Contains("@@ -1,6 +1,6 @@", result.Stdout);
-        Assert.Contains("@@ -9,6 +9,6 @@", result.Stdout);
+        Assert.Contains("-        int first=1;\n+        int first = 1;", result.Stdout);
+        Assert.Contains("-        int last=2;\n+        int last = 2;", result.Stdout);
         Assert.Empty(result.Stderr);
     }
 
     [Fact]
     public async Task StdinDiffKeepsRepeatedLinesInContext()
     {
-        const string source = "class C {\n    void M() {\n        int repeated = 2;\n        int repeated = 2;\n        int value=3;\n        int repeated = 2;\n        int repeated = 2;\n    }\n}\n";
+        const string source = "class C\n{\n    void M()\n    {\n        int repeated = 2;\n        int repeated = 2;\n        int value=3;\n        int repeated = 2;\n        int repeated = 2;\n    }\n}\n";
 
         CliResult result = await RunCli(source, "--stdin", "--diff");
 
@@ -520,11 +520,12 @@ public sealed class CliStdinTests
     [Fact]
     public async Task StdinDiffPreservesCrlfAndMarksMissingFinalNewline()
     {
-        CliResult crlf = await RunCli("class C {\n}\n", "--stdin", "--diff", "--line-ending", "crlf");
+        CliResult crlf = await RunCli("class C\n{\n}\n", "--stdin", "--diff", "--line-ending", "crlf");
         CliResult missingOriginalNewline = await RunCli("class C{}", "--stdin", "--diff");
         CliResult missingFormattedNewline = await RunCli("class C{}", "--stdin", "--diff", "--no-final-newline");
 
-        Assert.Contains("+class C {\r\n", crlf.Stdout);
+        Assert.Contains("+class C\r\n", crlf.Stdout);
+        Assert.Contains("+{\r\n", crlf.Stdout);
         Assert.Contains("+}\r\n", crlf.Stdout);
         Assert.Contains("-class C{}\n\\ No newline at end of file\n", missingOriginalNewline.Stdout);
         Assert.Contains("+}\n\\ No newline at end of file\n", missingFormattedNewline.Stdout);

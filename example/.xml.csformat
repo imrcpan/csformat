@@ -77,7 +77,7 @@
       <SwitchStatements>Preserve</SwitchStatements>
     </Braces>
 
-    <!-- SimpleBlocks: SingleLine or MultiLine. -->
+    <!-- SimpleBlocks: SingleLine, MultiLine, or Preserve. -->
     <!-- SimpleEmbeddedStatements: Preserve, SameLine, or NextLine. -->
     <Blocks>
       <SimpleBlocks>MultiLine</SimpleBlocks>

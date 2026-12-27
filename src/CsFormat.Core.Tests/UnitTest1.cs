@@ -989,7 +989,7 @@ public sealed class CSharpFormatterTests
         Assert.Contains("Call(x, 2)", result.Text);
         Assert.Contains("if (x > 0)", result.Text);
         Assert.Contains("x += 1", result.Text);
-        Assert.Contains("x += 1;\n        }", result.Text);
+        Assert.Contains("x += 1; }", result.Text);
         Assert.Equal(result.Text, CSharpFormatter.Format(result.Text).Text);
 
         var braceOptions = new FormatOptions
@@ -1403,7 +1403,7 @@ public sealed class CSharpFormatterTests
         FormatResult result = CSharpFormatter.Format(source);
 
         Assert.Contains("#if false\nnot valid {{{\n#else\n", result.Text);
-        Assert.Contains("class C {\n    void M() {\n    }", result.Text);
+        Assert.Contains("class C\n{\n    void M()\n    {\n    }", result.Text);
         Assert.Contains("#endif\n", result.Text);
     }
 
@@ -1433,7 +1433,11 @@ public sealed class CSharpFormatterTests
     public void Format_UsesConfiguredSimpleBlockLayout()
     {
         const string source = "class C{void M(){if(true){return;}if(false){}}}";
-        FormatResult result = CSharpFormatter.Format(source, new FormatOptions { SimpleBlocks = SimpleBlockStyle.SingleLine });
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            SimpleBlocks = SimpleBlockStyle.SingleLine,
+            Braces = new BraceOptions { ControlBlocks = BracePlacement.SameLine }
+        });
 
         Assert.Contains("if (true) { return; }\n        if (false) {}", result.Text);
     }
@@ -1467,7 +1471,7 @@ public sealed class CSharpFormatterTests
 
         FormatResult result = CSharpFormatter.Format(source);
         Assert.Contains(
-            "switch (value) {\n            case 1:\n                Call();\n                break;\n            default:\n                break;\n        }",
+            "switch (value)\n        {\n            case 1:\n                Call();\n                break;\n            default:\n                break;\n        }",
             result.Text);
     }
 
@@ -1497,7 +1501,7 @@ public sealed class CSharpFormatterTests
         const string source = "class C{void A(){}void B(){}}";
         FormatResult result = CSharpFormatter.Format(source, new FormatOptions { BlankLinesBetweenMembers = 1 });
 
-        Assert.Contains("void A() {\n    }\n\n    void B()", result.Text);
+        Assert.Contains("void A()\n    {\n    }\n\n    void B()", result.Text);
     }
 
     [Fact]
@@ -1537,11 +1541,11 @@ public sealed class CSharpFormatterTests
     public void Format_ControlsSpacingAfterCasts()
     {
         const string source = "class C{void M(){var value=(int)input;}}";
-        FormatResult spaced = CSharpFormatter.Format(source);
-        FormatResult compact = CSharpFormatter.Format(source, new FormatOptions { SpaceAfterCast = false });
+        FormatResult compact = CSharpFormatter.Format(source);
+        FormatResult spaced = CSharpFormatter.Format(source, new FormatOptions { SpaceAfterCast = true });
 
-        Assert.Contains("(int) input", spaced.Text);
         Assert.Contains("(int)input", compact.Text);
+        Assert.Contains("(int) input", spaced.Text);
     }
 
     [Fact]
@@ -1729,7 +1733,7 @@ public sealed class CSharpFormatterTests
     {
         FormatResult result = CSharpFormatter.Format("class C{}\n", new FormatOptions { FinalNewline = false });
 
-        Assert.Contains("class C {", result.Text);
+        Assert.Contains("class C\n{\n}", result.Text);
         Assert.False(result.Text.EndsWith('\n'));
         Assert.False(result.Text.EndsWith('\r'));
     }

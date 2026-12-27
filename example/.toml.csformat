@@ -71,7 +71,7 @@ IfStatements = "NextLine"
 Loops = "SameLine"
 SwitchStatements = "Preserve"
 
-# SimpleBlocks: SingleLine or MultiLine.
+# SimpleBlocks: SingleLine, MultiLine, or Preserve.
 # SimpleEmbeddedStatements: Preserve, SameLine, or NextLine.
 [Format.Blocks]
 SimpleBlocks = "MultiLine"

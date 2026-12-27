@@ -15,15 +15,15 @@ public sealed record FormatOptions
 
     public string? NewLine { get; init; }
 
-    public bool? NewLineBeforeElse { get; init; }
+    public bool? NewLineBeforeElse { get; init; } = true;
 
-    public bool? NewLineBeforeCatch { get; init; }
+    public bool? NewLineBeforeCatch { get; init; } = true;
 
-    public bool? NewLineBeforeFinally { get; init; }
+    public bool? NewLineBeforeFinally { get; init; } = true;
 
     public bool? NewLineBeforeWhile { get; init; }
 
-    public bool? NewLineBetweenQueryClauses { get; init; }
+    public bool? NewLineBetweenQueryClauses { get; init; } = true;
 
     public int LineWidth { get; init; }
 
@@ -39,7 +39,7 @@ public sealed record FormatOptions
 
     public bool SpaceAfterControlKeyword { get; init; } = true;
 
-    public bool SpaceAfterCast { get; init; } = true;
+    public bool SpaceAfterCast { get; init; }
 
     public bool SpacesWithinParentheses { get; init; }
 
@@ -55,7 +55,7 @@ public sealed record FormatOptions
 
     public BraceOptions Braces { get; init; } = new();
 
-    public SimpleBlockStyle SimpleBlocks { get; init; } = SimpleBlockStyle.MultiLine;
+    public SimpleBlockStyle SimpleBlocks { get; init; } = SimpleBlockStyle.Preserve;
 
     public SimpleEmbeddedStatementPlacement SimpleEmbeddedStatements { get; init; }
 
@@ -164,6 +164,16 @@ public static class CSharpFormatter
         if (TryAppendLineCommentGap(output, gap, previous, options)
             || TryAppendBlockCommentGap(output, gap, previous, next, options))
         {
+            return;
+        }
+
+        if (options.SimpleBlocks == SimpleBlockStyle.Preserve
+            && TryGetSimpleBlock(previous, next, out bool emptyBlock)
+            && !emptyBlock
+            && IsWhitespace(gap)
+            && gap.IndexOfAny(['\r', '\n']) < 0)
+        {
+            output.Append(' ');
             return;
         }
 

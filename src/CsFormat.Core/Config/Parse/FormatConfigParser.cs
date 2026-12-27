@@ -773,9 +773,13 @@ public static class FormatConfigParser
                     {
                         options = options with { SimpleBlocks = SimpleBlockStyle.MultiLine };
                     }
+                    else if (string.Equals(style, "preserve", StringComparison.OrdinalIgnoreCase))
+                    {
+                        options = options with { SimpleBlocks = SimpleBlockStyle.Preserve };
+                    }
                     else
                     {
-                        return Invalid("blocks.simpleBlocks must be 'singleLine' or 'multiLine'.");
+                        return Invalid("blocks.simpleBlocks must be 'singleLine', 'multiLine', or 'preserve'.");
                     }
                 }
             }

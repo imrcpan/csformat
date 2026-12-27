@@ -126,4 +126,14 @@ const files = [
 .terminal span {
   color: #58e68a;
 }
+
+.vp-hero .name::before {
+  content: "";
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-inline-end: 0.2em;
+  background: url("../../../logo/logo.svg") center / contain no-repeat;
+  vertical-align: -0.12em;
+}
 </style>

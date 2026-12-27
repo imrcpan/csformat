@@ -1,0 +1,21 @@
+:root {
+  --vp-c-brand: #68217a;
+  --vp-c-brand-hover: #87349c;
+  --vp-c-brand-bg: #68217a;
+  --vp-c-brand-soft: rgb(104 33 122 / 12%);
+  --vp-home-hero-name-background: linear-gradient(120deg, #68217a 30%, #9b4f96);
+  --vp-home-hero-image-background-image: linear-gradient(
+    -45deg,
+    #68217a,
+    #9b4f96
+  );
+}
+
+:root[data-theme="dark"] {
+  --vp-c-brand: #da9fea;
+  --vp-c-brand-hover: #edc5f5;
+  --vp-c-brand-bg: #87349c;
+  --vp-c-brand-soft: rgb(218 159 234 / 16%);
+  --vp-button-brand-hover-bg: #9842ad;
+  --vp-home-hero-name-background: linear-gradient(120deg, #da9fea 30%, #f3c5ee);
+}

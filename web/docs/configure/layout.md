@@ -154,7 +154,7 @@ class C { }
 
 Controls whether `else` starts on a new line. Default: `true`.
 
-`true`: `}\nelse`. `false`: `} else`.
+`true`: `}\nelse`. `false`: `} else` for braced `if` bodies. An unbraced `if` body always puts `else` on the next line, regardless of this setting.
 
 ```jsonc
 "newLines": { "beforeElse": false }

@@ -1801,6 +1801,17 @@ public static class CSharpFormatter
         return false;
     }
 
+    private static bool IsElseAfterUnbracedIf(SyntaxToken token)
+    {
+        if (token.Parent is ElseClauseSyntax elseClause
+            && elseClause.Parent is IfStatementSyntax ifStatement)
+        {
+            return !ifStatement.Statement.IsKind(SyntaxKind.Block);
+        }
+
+        return false;
+    }
+
     private static bool IsBranchKeyword(SyntaxToken token)
     {
         return token.IsKind(SyntaxKind.ElseKeyword)
@@ -1812,7 +1823,7 @@ public static class CSharpFormatter
     {
         return token.Kind() switch
         {
-            SyntaxKind.ElseKeyword => options.NewLineBeforeElse,
+            SyntaxKind.ElseKeyword => IsElseAfterUnbracedIf(token) ? true : options.NewLineBeforeElse,
             SyntaxKind.CatchKeyword => options.NewLineBeforeCatch,
             SyntaxKind.FinallyKeyword => options.NewLineBeforeFinally,
             SyntaxKind.WhileKeyword when IsDoWhileKeyword(token) => options.NewLineBeforeWhile,

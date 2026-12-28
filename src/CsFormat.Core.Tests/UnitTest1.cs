@@ -1106,16 +1106,17 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
-    public void Format_PlacesElseAfterEmbeddedStatementOnNewLineWhenConfigured()
+    public void Format_AlwaysPlacesElseAfterUnbracedEmbeddedStatementOnNewLine()
     {
         const string source = "class C{void M(){if(true)return;\nelse return;}}";
         FormatResult defaultLayout = CSharpFormatter.Format(source);
-        FormatResult sameLine = CSharpFormatter.Format(source, new FormatOptions { NewLineBeforeElse = false });
-        FormatResult nextLine = CSharpFormatter.Format(source, new FormatOptions { NewLineBeforeElse = true });
+        FormatResult beforeElseFalse = CSharpFormatter.Format(source, new FormatOptions { NewLineBeforeElse = false });
+        FormatResult beforeElseTrue = CSharpFormatter.Format(source, new FormatOptions { NewLineBeforeElse = true });
 
         Assert.Contains("return;\n        else return;", defaultLayout.Text);
-        Assert.Contains("return; else return;", sameLine.Text);
-        Assert.Contains("return;\n        else return;", nextLine.Text);
+        Assert.Contains("return;\n        else return;", beforeElseFalse.Text);
+        Assert.Contains("return;\n        else return;", beforeElseTrue.Text);
+        Assert.Equal(beforeElseFalse.Text, CSharpFormatter.Format(beforeElseFalse.Text, new FormatOptions { NewLineBeforeElse = false }).Text);
     }
 
     [Theory]
@@ -1818,6 +1819,60 @@ public sealed class CSharpFormatterTests
         Assert.Contains("class C< T >", spaced.Text);
         Assert.Contains("List< T > Values", spaced.Text);
         Assert.Contains("x < y", spaced.Text);
+    }
+
+    [Theory]
+    [InlineData(false, "} else {")]
+    [InlineData(true, "}\n        else {")]
+    public void Format_UsesBeforeElseForBracedIfBodies(bool beforeElse, string expected)
+    {
+        const string source = "class C{void M(bool interrupt){if(interrupt){CallInterrupt();}else{Call();}}}";
+        var options = new FormatOptions
+        {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            Braces = new BraceOptions
+            {
+                IfStatements = BracePlacement.SameLine,
+                ControlBlocks = BracePlacement.SameLine
+            },
+            NewLineBeforeElse = beforeElse
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(expected, result.Text);
+        Assert.Equal(
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source).GetRoot()
+                .DescendantTokens().Select(token => token.Text).ToArray(),
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(result.Text).GetRoot()
+                .DescendantTokens().Select(token => token.Text).ToArray());
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Format_AlwaysStartsElseOnNewLineAfterUnbracedIfBody(bool beforeElse)
+    {
+        const string source = "class C{void M(bool interrupt){if(interrupt)CallInterrupt();else Call();}}";
+        var options = new FormatOptions
+        {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            SimpleEmbeddedStatements = SimpleEmbeddedStatementPlacement.NextLine,
+            NewLineBeforeElse = beforeElse
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("CallInterrupt();\n        else", result.Text);
+        Assert.Equal(
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source).GetRoot()
+                .DescendantTokens().Select(token => token.Text).ToArray(),
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(result.Text).GetRoot()
+                .DescendantTokens().Select(token => token.Text).ToArray());
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
     }
 
     [Fact]

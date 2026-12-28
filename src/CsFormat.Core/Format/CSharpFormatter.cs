@@ -1690,10 +1690,7 @@ public static class CSharpFormatter
             else if (node is LambdaExpressionSyntax lambda
                 && lambda.Body is ExpressionSyntax expressionBody
                 && expressionBody.Span.Contains(token.Span)
-                && lambda.Parent != null
-                && lambda.Parent.AncestorsAndSelf().OfType<LambdaExpressionSyntax>().Any()
-                && (ShouldWrapLambdaBody(lambda.ArrowToken, source, options)
-                    || HasLineBreak(source, lambda.ArrowToken.Span.End, expressionBody.SpanStart)))
+                && ShouldAddLambdaBodyContinuationIndent(lambda, expressionBody, source, options))
             {
                 indentation++;
             }
@@ -1707,6 +1704,21 @@ public static class CSharpFormatter
         }
 
         return indentation;
+    }
+
+    private static bool ShouldAddLambdaBodyContinuationIndent(
+        LambdaExpressionSyntax lambda,
+        ExpressionSyntax expressionBody,
+        string source,
+        FormatOptions options)
+    {
+        bool nestedLambda = lambda.Parent != null
+            && lambda.Parent.AncestorsAndSelf().OfType<LambdaExpressionSyntax>().Any();
+        bool bodyAlreadySplit = HasLineBreak(source, lambda.ArrowToken.Span.End, expressionBody.SpanStart);
+        bool bodyWillWrap = ShouldWrapLambdaBody(lambda.ArrowToken, source, options);
+
+        return (nestedLambda && (bodyWillWrap || bodyAlreadySplit))
+            || (bodyAlreadySplit && !bodyWillWrap);
     }
 
     private static bool IsContinuationList<TNode>(

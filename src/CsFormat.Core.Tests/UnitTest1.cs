@@ -419,6 +419,23 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_IndentsCallArgumentLambdaBodiesBeyondTheirArrowLines()
+    {
+        const string source = "class C{void M(){Assert.Throws<ArgumentException>(()=>\nnew ApprovalRequest(Guid.Empty,call));}}";
+        var options = new FormatOptions
+        {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            Wrapping = new WrappingOptions { LambdaBodies = ListWrapStyle.Preserve }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("Assert.Throws<ArgumentException>(() =>\n            new ApprovalRequest(Guid.Empty, call));", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
     public void Format_IndentsNestedLambdaBodiesBeyondTheirArrowLines()
     {
         const string source = "private static readonly CheckSpec[] ExpectedChecks = [\n    .. Tables\n        .SelectMany(table => table.CheckDefinitions.Select(definition =>\n            new CheckSpec(table.Name, definition, true)))\n];";

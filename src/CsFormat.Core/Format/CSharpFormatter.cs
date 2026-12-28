@@ -349,7 +349,10 @@ public static class CSharpFormatter
         if (ShouldWrapLambdaBody(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            int continuationDepth = HasLineBreak(source, previous.Span.End, next.SpanStart)
+                ? depth
+                : depth + 1;
+            AppendContinuationIndent(output, indentation, next, source, options, continuationDepth);
             return;
         }
 
@@ -489,7 +492,7 @@ public static class CSharpFormatter
             else
             {
                 output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-                AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+                AppendIndent(output, indentation, depth + 1);
             }
 
             return;
@@ -1355,7 +1358,8 @@ public static class CSharpFormatter
         }
 
         return options.Wrapping.LambdaBodies == ListWrapStyle.WrapWhenNeeded
-            && ExceedsWidth(lambda, source, options.Wrapping.GetWidth(WrappingCategory.LambdaBodies, options.LineWidth), options.TabWidth);
+            && (HasLineBreak(source, lambda.ArrowToken.Span.End, lambda.Body.SpanStart)
+                || ExceedsWidth(lambda, source, options.Wrapping.GetWidth(WrappingCategory.LambdaBodies, options.LineWidth), options.TabWidth));
     }
 
     private static bool ShouldWrapConditionalExpression(SyntaxToken token, string source, FormatOptions options)
@@ -1376,7 +1380,8 @@ public static class CSharpFormatter
 
             return options.Wrapping.ConditionalExpressions == ListWrapStyle.OnePerLine
                 || options.Wrapping.ConditionalExpressions == ListWrapStyle.WrapWhenNeeded
-                    && ExceedsWidth(root, source, options.Wrapping.GetWidth(WrappingCategory.ConditionalExpressions, options.LineWidth), options.TabWidth);
+                    && (HasLineBreak(source, root.SpanStart, root.Span.End)
+                        || ExceedsWidth(root, source, options.Wrapping.GetWidth(WrappingCategory.ConditionalExpressions, options.LineWidth), options.TabWidth));
         }
 
         return false;
@@ -1705,7 +1710,19 @@ public static class CSharpFormatter
             else if (node is LambdaExpressionSyntax lambda
                 && lambda.Body is ExpressionSyntax expressionBody
                 && expressionBody.Span.Contains(token.Span)
-                && ShouldAddLambdaBodyContinuationIndent(lambda, expressionBody, source, options))
+                && HasLineBreak(source, lambda.ArrowToken.Span.End, expressionBody.SpanStart))
+            {
+                indentation++;
+            }
+            else if (node is IfStatementSyntax ifStatement
+                && !ifStatement.Statement.IsKind(SyntaxKind.Block)
+                && ifStatement.Statement.Span.Contains(token.Span))
+            {
+                indentation++;
+            }
+            else if (node is ElseClauseSyntax elseClause
+                && !elseClause.Statement.IsKind(SyntaxKind.Block)
+                && elseClause.Statement.Span.Contains(token.Span))
             {
                 indentation++;
             }
@@ -1731,21 +1748,6 @@ public static class CSharpFormatter
         }
 
         return indentation;
-    }
-
-    private static bool ShouldAddLambdaBodyContinuationIndent(
-        LambdaExpressionSyntax lambda,
-        ExpressionSyntax expressionBody,
-        string source,
-        FormatOptions options)
-    {
-        bool nestedLambda = lambda.Parent != null
-            && lambda.Parent.AncestorsAndSelf().OfType<LambdaExpressionSyntax>().Any();
-        bool bodyAlreadySplit = HasLineBreak(source, lambda.ArrowToken.Span.End, expressionBody.SpanStart);
-        bool bodyWillWrap = ShouldWrapLambdaBody(lambda.ArrowToken, source, options);
-
-        return (nestedLambda && (bodyWillWrap || bodyAlreadySplit))
-            || (bodyAlreadySplit && !bodyWillWrap);
     }
 
     private static bool IsContinuationList<TNode>(

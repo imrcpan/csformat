@@ -2228,6 +2228,58 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_IndentsNestedContinuationsFromPublicConfiguration()
+    {
+        const string configText = """
+            {
+              "version": 1,
+              "format": {
+                "indentation": { "size": 4, "assignmentContinuation": 2 },
+                "blocks": { "simpleEmbeddedStatements": "nextLine" },
+                "wrapping": {
+                  "arguments": "wrapWhenNeeded",
+                  "lambdaBodies": "wrapWhenNeeded",
+                  "conditionalExpressions": "wrapWhenNeeded",
+                  "widths": { "arguments": 60, "lambdaBodies": 60, "conditionalExpressions": 60 }
+                }
+              }
+            }
+            """;
+        const string source = """
+            class C{async Task M(bool confirm,Exception failure,Task steps){
+            if(confirm)
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await steps.MoveNextAsync());
+            else
+            Assert.Same(failure,
+            await Assert.ThrowsAsync<IOException>(async () =>
+            await steps.MoveNextAsync()));
+            string[] expected = confirm
+            ? ["first", "last", "same"]
+            : ["first", "same", "last", "same"];
+            string json =
+            JsonSerializer.Serialize(request);
+            }}
+            """;
+        FormatConfigResult config = FormatConfigParser.Parse(configText, strict: true);
+
+        Assert.True(config.IsValid, config.Error);
+        FormatResult result = CSharpFormatter.Format(source, config.Options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>\n                await steps.MoveNextAsync());", result.Text);
+        Assert.Contains("Assert.Same(failure,\n                await Assert.ThrowsAsync<IOException>(async () =>\n                    await steps.MoveNextAsync()));", result.Text);
+        Assert.Contains("string[] expected = confirm\n            ? [\"first\", \"last\", \"same\"]\n            : [\"first\", \"same\", \"last\", \"same\"];", result.Text);
+        Assert.Contains("string json =\n                JsonSerializer.Serialize(request);", result.Text);
+        Assert.Equal(
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source).GetRoot()
+                .DescendantTokens().Select(token => token.Text).ToArray(),
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(result.Text).GetRoot()
+                .DescendantTokens().Select(token => token.Text).ToArray());
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, config.Options).Text);
+    }
+
+    [Fact]
     public void Format_WrapsLongAssignmentsByLineWidth()
     {
         const string source = "class C{void M(){result=first+second+third;}}";

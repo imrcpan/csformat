@@ -91,6 +91,16 @@ Write a positive integer such as `80` or `120`. A lower width wraps sooner; a hi
 var result = Calculate(first, second, third);
 ```
 
+### `format.blankLinePolicy`
+
+Controls authored blank lines between sibling statements and declarations. Set it to `preserveAtMostOne` to preserve one blank line when the input contains one or more, collapse repeated blank lines to one, and leave adjacent lines without an authored blank line adjacent. Default: unset (existing whitespace behavior).
+
+A positive `format.blankLinesBetweenMembers` value takes precedence at member boundaries and inserts exactly that many blank lines, regardless of input spacing. A value of `0` does not override this policy.
+
+```jsonc
+"blankLinePolicy": "preserveAtMostOne"
+```
+
 ### `format.blankLinesBetweenMembers`
 
 Sets the number of blank lines inserted between members at a member boundary. Default: `0`.

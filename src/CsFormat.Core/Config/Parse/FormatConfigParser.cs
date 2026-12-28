@@ -271,7 +271,7 @@ public static class FormatConfigParser
                 return Invalid("The format setting must be an object.");
             }
 
-            string? formatError = CheckProperties(format, strict, warnings, "indentation", "lineEnding", "lineWidth", "blankLinesBetweenMembers", "finalNewline", "newLines", "spacing", "braces", "wrapping", "blocks");
+            string? formatError = CheckProperties(format, strict, warnings, "indentation", "lineEnding", "lineWidth", "blankLinesBetweenMembers", "blankLinePolicy", "finalNewline", "newLines", "spacing", "braces", "wrapping", "blocks");
             if (formatError != null)
             {
                 return Invalid(formatError);
@@ -364,6 +364,17 @@ public static class FormatConfigParser
                 }
 
                 options = options with { BlankLinesBetweenMembers = count };
+            }
+
+            if (format.TryGetPropertyIgnoreCase("blankLinePolicy", out JsonElement blankLinePolicy))
+            {
+                if (blankLinePolicy.ValueKind != JsonValueKind.String
+                    || !string.Equals(blankLinePolicy.GetString(), "preserveAtMostOne", StringComparison.OrdinalIgnoreCase))
+                {
+                    return Invalid("blankLinePolicy must be 'preserveAtMostOne'.");
+                }
+
+                options = options with { BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne };
             }
 
             if (format.TryGetPropertyIgnoreCase("lineEnding", out JsonElement lineEnding))

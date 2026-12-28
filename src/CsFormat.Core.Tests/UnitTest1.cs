@@ -1979,6 +1979,86 @@ public sealed class CSharpFormatterTests
         Assert.Contains("callback = delegate\n        {", result.Text);
     }
 
+    [Theory]
+    [InlineData("\n\n", "\n\n")]
+    [InlineData("\n\n\n\n", "\n\n")]
+    [InlineData("\n", "\n")]
+    public void Format_PreservesAtMostOneAuthoredBlankLineBetweenStatements(string sourceGap, string expectedGap)
+    {
+        string source = "class C{void M(){ToolCall call=Create();" + sourceGap + "AssertCall(call);}}";
+        var options = new FormatOptions
+        {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("ToolCall call = Create();" + expectedGap + "        AssertCall(call);", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreservesAtMostOneBlankLineInsideLambdaBodies()
+    {
+        const string source = "class C{void M(){Action run=()=>{ToolCall call=Create();\n\n\nAssertCall(call);};}}";
+        var options = new FormatOptions
+        {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("ToolCall call = Create();\n\n            AssertCall(call);", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_DoesNotInsertBlankLinesBetweenMembersWhenNoneWereAuthored()
+    {
+        const string source = "class C{void First(){}\nvoid Second(){}}";
+        var options = new FormatOptions { BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("void First()\n    {\n    }\n    void Second()", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreservesOneAuthoredBlankLineBetweenMembers()
+    {
+        const string source = "class C{void First(){}\n\n\nvoid Second(){}}";
+        var options = new FormatOptions { BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("void First()\n    {\n    }\n\n    void Second()", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_MemberBlankLineCountOverridesPreservedBlankLinePolicy()
+    {
+        const string source = "class C{void First(){ }\n\n\nvoid Second(){ }}";
+        var options = new FormatOptions
+        {
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne,
+            BlankLinesBetweenMembers = 2
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("void First()\n    {\n    }\n\n\n    void Second()", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
     [Fact]
     public void Format_AddsConfiguredBlankLinesBetweenMembers()
     {
@@ -2335,6 +2415,7 @@ public sealed class CSharpFormatterTests
                 "lineEnding": "preserve",
                 "lineWidth": 72,
                 "blankLinesBetweenMembers": 1,
+                "blankLinePolicy": "preserveAtMostOne",
                 "finalNewline": false,
                 "newLines": { "beforeElse": true, "beforeCatch": false, "beforeFinally": true, "beforeWhile": false, "betweenQueryClauses": true },
                 "spacing": { "spaceAfterComma": false, "spaceAfterCast": false, "binaryOperatorSpacing": "after", "spacesWithinParentheses": true, "spacesWithinBrackets": true, "spacesWithinAttributes": true, "spacesWithinGenericDelimiters": true, "spaceBeforeLineComment": false, "spaceAroundBlockComments": false },
@@ -2415,6 +2496,7 @@ public sealed class CSharpFormatterTests
         Assert.Null(result.Options.NewLine);
         Assert.Equal(72, result.Options.LineWidth);
         Assert.Equal(1, result.Options.BlankLinesBetweenMembers);
+        Assert.Equal(BlankLinePolicy.PreserveAtMostOne, result.Options.BlankLinePolicy);
         Assert.False(result.Options.FinalNewline);
         Assert.Equal<bool?>(true, result.Options.NewLineBeforeElse);
         Assert.Equal<bool?>(false, result.Options.NewLineBeforeCatch);
@@ -2507,6 +2589,31 @@ public sealed class CSharpFormatterTests
         Assert.True(xml.IsValid, xml.Error);
         Assert.Equal(103, xml.Options!.LineWidth);
         Assert.True(xml.Options.FinalNewline);
+    }
+
+    [Theory]
+    [InlineData(".csformat.jsonc", "{ \"version\": 1, \"format\": { \"blankLinePolicy\": \"preserveAtMostOne\" } }")]
+    [InlineData(".csformat.toml", "version = 1\n[format]\nblankLinePolicy = \"preserveAtMostOne\"\n")]
+    [InlineData(".csformat.xml", "<csformat version=\"1\"><format><blankLinePolicy>preserveAtMostOne</blankLinePolicy></format></csformat>")]
+    public void ParseFile_ReadsBlankLinePolicy(string path, string text)
+    {
+        FormatConfigResult result = FormatConfigFileParser.Parse(path, text, strict: true);
+
+        Assert.True(result.IsValid, result.Error);
+        Assert.Equal(BlankLinePolicy.PreserveAtMostOne, result.Options!.BlankLinePolicy);
+    }
+
+    [Theory]
+    [InlineData("\"preserve\"")]
+    [InlineData("1")]
+    public void Parse_RejectsInvalidBlankLinePolicy(string value)
+    {
+        string config = $$"""{ "version": 1, "format": { "blankLinePolicy": {{value}} } }""";
+
+        FormatConfigResult result = FormatConfigParser.Parse(config, strict: true);
+
+        Assert.False(result.IsValid);
+        Assert.Contains("blankLinePolicy", result.Error);
     }
 
     [Theory]

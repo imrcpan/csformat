@@ -30,6 +30,8 @@ public sealed record FormatOptions
 
     public int BlankLinesBetweenMembers { get; init; }
 
+    public BlankLinePolicy? BlankLinePolicy { get; init; }
+
     public bool FinalNewline { get; init; } = true;
 
     public bool SpaceAfterComma { get; init; } = true;
@@ -236,6 +238,17 @@ public static class CSharpFormatter
                 output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             }
 
+            AppendContinuationIndent(output, indentation, next, source, options, depth);
+            return;
+        }
+
+        if (options.BlankLinePolicy == BlankLinePolicy.PreserveAtMostOne
+            && CountLineBreaks(gap) > 1
+            && (IsMemberBoundary(previous, next) || IsStatementBoundary(previous, next)))
+        {
+            string newLine = GetNewLine(gap, options.NewLine, sourceNewLine);
+            output.Append(newLine);
+            output.Append(newLine);
             AppendContinuationIndent(output, indentation, next, source, options, depth);
             return;
         }
@@ -2294,6 +2307,42 @@ public static class CSharpFormatter
             && token.Parent.AncestorsAndSelf().OfType<AttributeListSyntax>().Any()
             ? options.SpacesWithinAttributes
             : options.SpacesWithinBrackets;
+    }
+
+    private static bool IsStatementBoundary(SyntaxToken previous, SyntaxToken next)
+    {
+        StatementSyntax? previousStatement = previous.Parent?.AncestorsAndSelf()
+            .OfType<StatementSyntax>()
+            .FirstOrDefault();
+        StatementSyntax? nextStatement = next.Parent?.AncestorsAndSelf()
+            .OfType<StatementSyntax>()
+            .FirstOrDefault();
+        return previousStatement != null
+            && nextStatement != null
+            && previousStatement != nextStatement
+            && previousStatement.Parent == nextStatement.Parent;
+    }
+
+    private static int CountLineBreaks(string text)
+    {
+        int lineBreaks = 0;
+        for (int index = 0; index < text.Length; index++)
+        {
+            if (text[index] == '\r')
+            {
+                lineBreaks++;
+                if (index + 1 < text.Length && text[index + 1] == '\n')
+                {
+                    index++;
+                }
+            }
+            else if (text[index] == '\n')
+            {
+                lineBreaks++;
+            }
+        }
+
+        return lineBreaks;
     }
 
     private static bool IsMemberBoundary(SyntaxToken previous, SyntaxToken next)

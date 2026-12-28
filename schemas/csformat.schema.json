@@ -103,6 +103,9 @@
           "type": "integer",
           "minimum": 0
         },
+        "blankLinePolicy": {
+          "enum": ["preserveAtMostOne"]
+        },
         "finalNewline": {
           "type": "boolean"
         },

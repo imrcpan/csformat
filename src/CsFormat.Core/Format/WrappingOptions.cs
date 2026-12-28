@@ -9,6 +9,11 @@ public enum ListWrapStyle
     WrapWhenNeeded
 }
 
+public enum BlankLinePolicy
+{
+    PreserveAtMostOne
+}
+
 public enum ClosingDelimiterPlacement
 {
     NextLine,

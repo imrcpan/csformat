@@ -2227,6 +2227,40 @@ public sealed class CSharpFormatterTests
         Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
     }
 
+    [Theory]
+    [InlineData(null, 1)]
+    [InlineData(0, 0)]
+    [InlineData(1, 1)]
+    [InlineData(2, 2)]
+    public void Format_UsesAssignmentContinuationForWrappedDeconstructionOperator(
+        int? configuredLevel,
+        int expectedContinuationLevels)
+    {
+        const string source = "class C\n{\n    void M()\n    {\n        var (kind, text, index, id, name, arguments, reason, usage) = item;\n    }\n}";
+        string continuationSetting = configuredLevel.HasValue
+            ? $", \"assignmentContinuation\": {configuredLevel.Value}"
+            : string.Empty;
+        string configText = "{ \"version\": 1, \"format\": { \"indentation\": { \"size\": 4" + continuationSetting
+            + " }, \"wrapping\": { \"assignments\": \"wrapWhenNeeded\", \"widths\": { \"assignments\": 60 } } } }";
+        FormatConfigResult config = FormatConfigParser.Parse(configText, strict: true);
+
+        Assert.True(config.IsValid, config.Error);
+        FormatResult result = CSharpFormatter.Format(source, config.Options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(
+            "        var (kind, text, index, id, name, arguments, reason, usage)\n"
+                + new string(' ', 8 + expectedContinuationLevels * 4)
+                + "= item;",
+            result.Text);
+        Assert.Equal(
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source).GetRoot()
+                .DescendantTokens().Select(token => token.Text).ToArray(),
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(result.Text).GetRoot()
+                .DescendantTokens().Select(token => token.Text).ToArray());
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, config.Options).Text);
+    }
+
     [Fact]
     public void Format_IndentsNestedContinuationsFromPublicConfiguration()
     {
@@ -2660,7 +2694,7 @@ public sealed class CSharpFormatterTests
         Assert.True(result.Options!.UseTabs);
         Assert.Equal(2, result.Options.IndentSize);
         Assert.Equal(8, result.Options.TabWidth);
-        Assert.Equal(2, result.Options.AssignmentContinuationIndent);
+        Assert.Equal<int?>(2, result.Options.AssignmentContinuationIndent);
         Assert.Null(result.Options.NewLine);
         Assert.Equal(72, result.Options.LineWidth);
         Assert.Equal(1, result.Options.BlankLinesBetweenMembers);
@@ -2768,7 +2802,7 @@ public sealed class CSharpFormatterTests
         FormatConfigResult result = FormatConfigFileParser.Parse(path, text, strict: true);
 
         Assert.True(result.IsValid, result.Error);
-        Assert.Equal(expected, result.Options!.AssignmentContinuationIndent);
+        Assert.Equal<int?>(expected, result.Options!.AssignmentContinuationIndent);
     }
 
     [Theory]

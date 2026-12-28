@@ -63,9 +63,7 @@ class C
 
 ### `format.indentation.assignmentContinuation`
 
-Sets how many indentation levels to add when a variable initializer or assignment expression has its right-hand side on a new line. Default: `0` (preserves the existing continuation indentation).
-
-Use a non-negative integer. With a four-space indent, `1` adds four spaces to the right-hand side; `2` adds eight.
+Sets the continuation indentation for a right-hand side that starts on a new line and for an assignment operator moved to a continuation line. When omitted, the formatter keeps its existing layout; an explicit `0` adds no indentation level. With a four-space indent, `1` adds four spaces and `2` adds eight.
 
 ```jsonc
 "indentation": { "assignmentContinuation": 1 }

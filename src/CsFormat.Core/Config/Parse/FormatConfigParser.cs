@@ -329,15 +329,17 @@ public static class FormatConfigParser
                     }
                 }
 
-                int assignmentContinuation = options.AssignmentContinuationIndent;
+                int? assignmentContinuation = options.AssignmentContinuationIndent;
                 if (indentation.TryGetPropertyIgnoreCase("assignmentContinuation", out JsonElement assignmentContinuationElement))
                 {
                     if (assignmentContinuationElement.ValueKind != JsonValueKind.Number
-                        || !assignmentContinuationElement.TryGetInt32(out assignmentContinuation)
-                        || assignmentContinuation < 0)
+                        || !assignmentContinuationElement.TryGetInt32(out int configuredAssignmentContinuation)
+                        || configuredAssignmentContinuation < 0)
                     {
                         return Invalid("indentation.assignmentContinuation must be a non-negative integer.");
                     }
+
+                    assignmentContinuation = configuredAssignmentContinuation;
                 }
 
                 options = options with

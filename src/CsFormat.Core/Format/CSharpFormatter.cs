@@ -14,7 +14,7 @@ public sealed record FormatOptions
 
     public bool UseTabs { get; init; }
 
-    public int AssignmentContinuationIndent { get; init; }
+    public int? AssignmentContinuationIndent { get; init; }
 
     public string? NewLine { get; init; }
 
@@ -375,7 +375,10 @@ public static class CSharpFormatter
         if (ShouldWrapAssignment(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            int continuationDepth = options.AssignmentContinuationIndent.HasValue
+                ? depth + options.AssignmentContinuationIndent.Value
+                : depth + 1;
+            AppendContinuationIndent(output, indentation, next, source, options, continuationDepth);
             return;
         }
 
@@ -1432,7 +1435,8 @@ public static class CSharpFormatter
 
             return options.Wrapping.Assignments == ListWrapStyle.OnePerLine
                 || options.Wrapping.Assignments == ListWrapStyle.WrapWhenNeeded
-                    && ExceedsWidth(root, source, options.Wrapping.GetWidth(WrappingCategory.Assignments, options.LineWidth), options.TabWidth);
+                    && (HasLineBreak(source, expression.Left.Span.End, expression.OperatorToken.SpanStart)
+                        || ExceedsWidth(root, source, options.Wrapping.GetWidth(WrappingCategory.Assignments, options.LineWidth), options.TabWidth));
         }
 
         return false;
@@ -1730,13 +1734,13 @@ public static class CSharpFormatter
                 && assignment.Right.Span.Contains(token.Span)
                 && HasLineBreak(source, assignment.OperatorToken.Span.End, assignment.Right.SpanStart))
             {
-                indentation += options.AssignmentContinuationIndent;
+                indentation += options.AssignmentContinuationIndent.GetValueOrDefault();
             }
             else if (node is EqualsValueClauseSyntax initializer
                 && initializer.Value.Span.Contains(token.Span)
                 && HasLineBreak(source, initializer.EqualsToken.Span.End, initializer.Value.SpanStart))
             {
-                indentation += options.AssignmentContinuationIndent;
+                indentation += options.AssignmentContinuationIndent.GetValueOrDefault();
             }
             else if (node is InvocationExpressionSyntax invocation
                 && invocation.Span.Contains(token.Span)
@@ -2645,7 +2649,8 @@ public static class CSharpFormatter
             throw new ArgumentOutOfRangeException(nameof(options), "Indent size must be positive.");
         }
 
-        if (options.AssignmentContinuationIndent < 0)
+        if (options.AssignmentContinuationIndent.HasValue
+            && options.AssignmentContinuationIndent.Value < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(options), "Assignment continuation indentation cannot be negative.");
         }

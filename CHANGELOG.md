@@ -1,6 +1,12 @@
 
 # CHANGELOG
 
+## 1.4.0
+
+- New rules of blank line between statements. Now you can config whether preserve blank line between statements and whether reduce multiple blank lines to one.
+- Add configurable indentation for wrapped assignment right-hand sides. The setting applies consistently to variable initializers and assignment expressions.
+- More granular configuration for if/else. Braced and unbraced if/else bodies can have independently configured else placement.
+
 ## 1.3.0
 
 - Keep semicolon only auto properties (`{ get; set; }`, `{ get; init; }`) on one line, while expanding expression bodied accessors, ordinary blocks, and block bodied lambdas.

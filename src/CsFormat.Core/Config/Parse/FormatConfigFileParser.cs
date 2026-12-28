@@ -283,7 +283,12 @@ public static class FormatConfigFileParser
         var result = new JsonObject();
         foreach (IGrouping<string, XElement> group in element.Elements().GroupBy(child => child.Name.LocalName, StringComparer.Ordinal))
         {
-            if (group.Key is "include" or "exclude" && group.Count() == 1 && group.First().HasElements)
+            if (group.Key == "closingDelimiterOverrides" && group.Count() == 1)
+            {
+                XElement collection = group.First();
+                result[group.Key] = new JsonArray(collection.Elements().Select(child => (JsonNode?)XmlElementToJson(child)).ToArray());
+            }
+            else if (group.Key is "include" or "exclude" && group.Count() == 1 && group.First().HasElements)
             {
                 XElement collection = group.First();
                 result[group.Key] = new JsonArray(collection.Elements().Select(child => (JsonNode?)JsonValue.Create(child.Value.Trim())).ToArray());

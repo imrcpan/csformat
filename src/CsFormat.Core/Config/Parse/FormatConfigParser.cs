@@ -70,6 +70,36 @@ public static class FormatConfigParser
         ("queryClauses", WrappingCategory.QueryClauses)
     ];
 
+    private static readonly (string Name, WrappingCategory Category)[] ClosingDelimiterCategories =
+    [
+        ("arguments", WrappingCategory.Arguments),
+        ("elementArguments", WrappingCategory.ElementArguments),
+        ("parameters", WrappingCategory.Parameters),
+        ("attributeArguments", WrappingCategory.AttributeArguments),
+        ("attributeLists", WrappingCategory.AttributeLists),
+        ("typeArguments", WrappingCategory.TypeArguments),
+        ("functionPointerParameters", WrappingCategory.FunctionPointerParameters),
+        ("typeParameters", WrappingCategory.TypeParameters),
+        ("tupleExpressions", WrappingCategory.TupleExpressions),
+        ("tupleTypes", WrappingCategory.TupleTypes),
+        ("objectInitializer", WrappingCategory.ObjectInitializer),
+        ("anonymousObjectInitializer", WrappingCategory.AnonymousObjectInitializer),
+        ("arrayInitializer", WrappingCategory.ArrayInitializer),
+        ("enumMembers", WrappingCategory.EnumMembers),
+        ("collectionInitializer", WrappingCategory.CollectionInitializer),
+        ("collectionExpressions", WrappingCategory.CollectionExpressions),
+        ("withExpressions", WrappingCategory.WithExpressions),
+        ("patterns", WrappingCategory.Patterns),
+        ("propertyPatterns", WrappingCategory.PropertyPatterns),
+        ("listPatterns", WrappingCategory.ListPatterns),
+        ("positionalPatterns", WrappingCategory.PositionalPatterns),
+        ("parenthesizedExpressions", WrappingCategory.ParenthesizedExpressions),
+        ("switchExpressions", WrappingCategory.SwitchExpressions)
+    ];
+
+    private static readonly string[] ClosingDelimiterPropertyNames =
+        ClosingDelimiterCategories.Select(category => category.Name).ToArray();
+
     private static readonly string[] WrappingWidthPropertyNames =
         WrappingWidthCategories.Select(category => category.Name).ToArray();
 
@@ -563,7 +593,9 @@ public static class FormatConfigParser
                     "switchExpressions",
                     "assignments",
                     "queryClauses",
-                    "widths");
+                    "widths",
+                    "closingDelimiters",
+                    "closingDelimiterOverrides");
                 if (wrappingError != null)
                 {
                     return Invalid(wrappingError);
@@ -679,6 +711,21 @@ public static class FormatConfigParser
                     return Invalid(error!);
                 }
 
+                ImmutableDictionary<WrappingCategory, ClosingDelimiterPlacement> closingDelimiters =
+                    options.Wrapping.ClosingDelimiters;
+                ImmutableDictionary<(WrappingCategory Category, int Index), ClosingDelimiterPlacement> closingDelimiterOverrides =
+                    options.Wrapping.ClosingDelimiterOverrides;
+                if (!ReadClosingDelimiters(
+                        wrappingElement,
+                        strict,
+                        warnings,
+                        ref closingDelimiters,
+                        ref closingDelimiterOverrides,
+                        out error))
+                {
+                    return Invalid(error!);
+                }
+
                 options = options with
                 {
                     Wrapping = options.Wrapping with
@@ -728,7 +775,9 @@ public static class FormatConfigParser
                         SwitchExpressions = switchExpressions,
                         Assignments = assignments,
                         QueryClauses = queryClauses,
-                        Widths = widths
+                        Widths = widths,
+                        ClosingDelimiters = closingDelimiters,
+                        ClosingDelimiterOverrides = closingDelimiterOverrides
                     }
                 };
             }
@@ -1040,6 +1089,150 @@ public static class FormatConfigParser
         }
 
         error = $"wrapping.{name} must be 'preserve', 'onePerLine', or 'wrapWhenNeeded'.";
+        return false;
+    }
+
+    private static bool ReadClosingDelimiters(
+        JsonElement parent,
+        bool strict,
+        List<string> warnings,
+        ref ImmutableDictionary<WrappingCategory, ClosingDelimiterPlacement> categories,
+        ref ImmutableDictionary<(WrappingCategory Category, int Index), ClosingDelimiterPlacement> overrides,
+        out string? error)
+    {
+        error = null;
+        if (parent.TryGetPropertyIgnoreCase("closingDelimiters", out JsonElement categoryElement))
+        {
+            if (categoryElement.ValueKind != JsonValueKind.Object)
+            {
+                error = "wrapping.closingDelimiters must be an object.";
+                return false;
+            }
+
+            string? propertiesError = CheckProperties(categoryElement, strict, warnings, ClosingDelimiterPropertyNames);
+            if (propertiesError != null)
+            {
+                error = propertiesError;
+                return false;
+            }
+
+            foreach ((string name, WrappingCategory category) in ClosingDelimiterCategories)
+            {
+                if (!categoryElement.TryGetPropertyIgnoreCase(name, out JsonElement placementElement))
+                {
+                    continue;
+                }
+
+                if (!TryReadClosingDelimiterPlacement(placementElement, out ClosingDelimiterPlacement placement))
+                {
+                    error = $"wrapping.closingDelimiters.{name} must be 'nextLine', 'sameLine', or 'preserve'.";
+                    return false;
+                }
+
+                categories = categories.SetItem(category, placement);
+            }
+        }
+
+        if (!parent.TryGetPropertyIgnoreCase("closingDelimiterOverrides", out JsonElement overridesElement))
+        {
+            return true;
+        }
+
+        if (overridesElement.ValueKind != JsonValueKind.Array)
+        {
+            error = "wrapping.closingDelimiterOverrides must be an array.";
+            return false;
+        }
+
+        int entryIndex = 0;
+        foreach (JsonElement entry in overridesElement.EnumerateArray())
+        {
+            string itemPrefix = $"wrapping.closingDelimiterOverrides[{entryIndex}]";
+            if (entry.ValueKind != JsonValueKind.Object)
+            {
+                error = $"{itemPrefix} must be an object.";
+                return false;
+            }
+
+            string? entryPropertiesError = CheckProperties(entry, strict, warnings, "category", "index", "placement");
+            if (entryPropertiesError != null)
+            {
+                error = entryPropertiesError;
+                return false;
+            }
+
+            if (!entry.TryGetPropertyIgnoreCase("category", out JsonElement categoryNameElement)
+                || categoryNameElement.ValueKind != JsonValueKind.String
+                || !TryGetWrappingCategory(categoryNameElement.GetString()!, out WrappingCategory category))
+            {
+                error = $"{itemPrefix}.category must name a supported wrapping category.";
+                return false;
+            }
+
+            if (!entry.TryGetPropertyIgnoreCase("index", out JsonElement listIndexElement)
+                || listIndexElement.ValueKind != JsonValueKind.Number
+                || !listIndexElement.TryGetInt32(out int listIndex)
+                || listIndex < 0)
+            {
+                error = $"{itemPrefix}.index must be a non-negative integer.";
+                return false;
+            }
+
+            if (!entry.TryGetPropertyIgnoreCase("placement", out JsonElement listPlacementElement)
+                || !TryReadClosingDelimiterPlacement(listPlacementElement, out ClosingDelimiterPlacement placement))
+            {
+                error = $"{itemPrefix}.placement must be 'nextLine', 'sameLine', or 'preserve'.";
+                return false;
+            }
+
+            var key = (category, listIndex);
+            if (overrides.ContainsKey(key))
+            {
+                error = $"{itemPrefix} duplicates the closing delimiter override for {category} list {listIndex}.";
+                return false;
+            }
+
+            overrides = overrides.Add(key, placement);
+            entryIndex++;
+        }
+
+        return true;
+    }
+
+    private static bool TryReadClosingDelimiterPlacement(JsonElement element, out ClosingDelimiterPlacement placement)
+    {
+        if (element.ValueKind == JsonValueKind.String)
+        {
+            switch (element.GetString()?.ToLowerInvariant())
+            {
+                case "nextline":
+                    placement = ClosingDelimiterPlacement.NextLine;
+                    return true;
+                case "sameline":
+                    placement = ClosingDelimiterPlacement.SameLine;
+                    return true;
+                case "preserve":
+                    placement = ClosingDelimiterPlacement.Preserve;
+                    return true;
+            }
+        }
+
+        placement = default;
+        return false;
+    }
+
+    private static bool TryGetWrappingCategory(string name, out WrappingCategory category)
+    {
+        foreach ((string categoryName, WrappingCategory value) in ClosingDelimiterCategories)
+        {
+            if (string.Equals(categoryName, name, StringComparison.OrdinalIgnoreCase))
+            {
+                category = value;
+                return true;
+            }
+        }
+
+        category = default;
         return false;
     }
 

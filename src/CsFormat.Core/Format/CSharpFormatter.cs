@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -86,6 +87,8 @@ public static class CSharpFormatter
         }
 
         var tokens = tree.GetRoot().DescendantTokens(descendIntoTrivia: false).ToArray();
+        Dictionary<int, (WrappingCategory Category, int Index)> closingDelimiterIndexes =
+            GetClosingDelimiterIndexes(tokens);
         var output = new StringBuilder(source.Length);
         int previousEnd = 0;
         int depth = 0;
@@ -101,7 +104,17 @@ public static class CSharpFormatter
                     ? Math.Max(0, depth - 1)
                     : depth;
                 tokenDepth += GetSwitchSectionIndent(token);
-                AppendGap(output, gap, previous, token, tokenDepth, indentation, formatOptions, source, sourceNewLine);
+                AppendGap(
+                    output,
+                    gap,
+                    previous,
+                    token,
+                    tokenDepth,
+                    indentation,
+                    formatOptions,
+                    source,
+                    sourceNewLine,
+                    closingDelimiterIndexes);
             }
 
             if (token.IsKind(SyntaxKind.EndOfFileToken))
@@ -159,10 +172,36 @@ public static class CSharpFormatter
         string indentation,
         FormatOptions options,
         string source,
-        string sourceNewLine)
+        string sourceNewLine,
+        IReadOnlyDictionary<int, (WrappingCategory Category, int Index)> closingDelimiterIndexes)
     {
-        if (TryAppendLineCommentGap(output, gap, previous, options)
-            || TryAppendBlockCommentGap(output, gap, previous, next, options))
+        if (TryAppendLineCommentGap(output, gap, previous, options))
+        {
+            return;
+        }
+
+        if (TryAppendConfiguredClosingDelimiterGap(
+                output,
+                gap,
+                previous,
+                next,
+                depth,
+                indentation,
+                options,
+                source,
+                sourceNewLine,
+                closingDelimiterIndexes))
+        {
+            return;
+        }
+
+        if (TryAppendBlockCommentGap(output, gap, previous, next, options))
+        {
+            return;
+        }
+
+        if (options.SimpleBlocks == SimpleBlockStyle.MultiLine
+            && TryAppendCompactAutoAccessorGap(output, gap, previous, next, options))
         {
             return;
         }
@@ -363,6 +402,7 @@ public static class CSharpFormatter
                     && (previous.Parent is ListPatternSyntax
                         || previous.Parent is CollectionExpressionSyntax
                         || previous.Parent is BracketedArgumentListSyntax
+                        || previous.Parent is BracketedParameterListSyntax
                         || previous.Parent is AttributeListSyntax)
                 || previous.IsKind(SyntaxKind.LessThanToken) && IsGenericDelimiter(previous)
                 || previous.IsKind(SyntaxKind.ColonToken)
@@ -391,6 +431,7 @@ public static class CSharpFormatter
                     && (next.Parent is ListPatternSyntax
                         || next.Parent is CollectionExpressionSyntax
                         || next.Parent is BracketedArgumentListSyntax
+                        || next.Parent is BracketedParameterListSyntax
                         || next.Parent is AttributeListSyntax)
                 || next.IsKind(SyntaxKind.GreaterThanToken) && IsGenericDelimiter(next))
             && ShouldWrapList(next, source, options))
@@ -704,6 +745,7 @@ public static class CSharpFormatter
             ArgumentListSyntax => WrappingCategory.Arguments,
             BracketedArgumentListSyntax => WrappingCategory.ElementArguments,
             ParameterListSyntax => WrappingCategory.Parameters,
+            BracketedParameterListSyntax => WrappingCategory.Parameters,
             BaseListSyntax => WrappingCategory.BaseTypes,
             AttributeArgumentListSyntax => WrappingCategory.AttributeArguments,
             AttributeListSyntax => WrappingCategory.AttributeLists,
@@ -715,6 +757,7 @@ public static class CSharpFormatter
             ListPatternSyntax => WrappingCategory.ListPatterns,
             PositionalPatternClauseSyntax => WrappingCategory.PositionalPatterns,
             ParenthesizedExpressionSyntax => WrappingCategory.ParenthesizedExpressions,
+            ParenthesizedPatternSyntax => WrappingCategory.Patterns,
             TupleExpressionSyntax => WrappingCategory.TupleExpressions,
             TupleTypeSyntax => WrappingCategory.TupleTypes,
             CollectionExpressionSyntax => WrappingCategory.CollectionExpressions,
@@ -726,6 +769,8 @@ public static class CSharpFormatter
                 WrappingCategory.ArrayInitializer,
             InitializerExpressionSyntax initializer when initializer.IsKind(SyntaxKind.CollectionInitializerExpression) =>
                 WrappingCategory.CollectionInitializer,
+            InitializerExpressionSyntax initializer when initializer.IsKind(SyntaxKind.WithInitializerExpression) =>
+                WrappingCategory.WithExpressions,
             _ => null
         };
     }
@@ -736,6 +781,276 @@ public static class CSharpFormatter
                 || token.Parent is AnonymousObjectCreationExpressionSyntax
                 || token.Parent is EnumDeclarationSyntax)
             && GetListWrapStyle(token, options) == ListWrapStyle.WrapWhenNeeded;
+    }
+
+    private static Dictionary<int, (WrappingCategory Category, int Index)> GetClosingDelimiterIndexes(
+        SyntaxToken[] tokens)
+    {
+        var delimiters = new List<(int OpenTokenStart, WrappingCategory Category)>();
+        foreach (SyntaxToken token in tokens)
+        {
+            if (TryGetClosingDelimiterInfo(
+                    token,
+                    out SyntaxToken openToken,
+                    out WrappingCategory category,
+                    out _,
+                    out _))
+            {
+                delimiters.Add((openToken.SpanStart, category));
+            }
+        }
+
+        delimiters.Sort(static (left, right) => left.OpenTokenStart.CompareTo(right.OpenTokenStart));
+        var indexes = new Dictionary<int, (WrappingCategory Category, int Index)>();
+        var categoryCounts = new Dictionary<WrappingCategory, int>();
+        foreach ((int openTokenStart, WrappingCategory category) in delimiters)
+        {
+            int index = categoryCounts.GetValueOrDefault(category);
+            indexes.Add(openTokenStart, (category, index));
+            categoryCounts[category] = index + 1;
+        }
+
+        return indexes;
+    }
+
+    private static bool TryAppendConfiguredClosingDelimiterGap(
+        StringBuilder output,
+        string gap,
+        SyntaxToken previous,
+        SyntaxToken next,
+        int depth,
+        string indentation,
+        FormatOptions options,
+        string source,
+        string sourceNewLine,
+        IReadOnlyDictionary<int, (WrappingCategory Category, int Index)> closingDelimiterIndexes)
+    {
+        bool hasInlineBlockComment = TryGetInlineBlockCommentBounds(
+            gap,
+            out int commentStart,
+            out int commentLength);
+        if ((!IsWhitespace(gap) && !hasInlineBlockComment)
+            || !TryGetClosingDelimiterInfo(
+                next,
+                out SyntaxToken openToken,
+                out WrappingCategory category,
+                out bool hasItems,
+                out SwitchExpressionSyntax? switchExpression)
+            || !hasItems
+            || !closingDelimiterIndexes.TryGetValue(openToken.SpanStart, out (WrappingCategory Category, int Index) listIdentity))
+        {
+            return false;
+        }
+
+        if (!options.Wrapping.ClosingDelimiterOverrides.TryGetValue(
+                (listIdentity.Category, listIdentity.Index),
+                out ClosingDelimiterPlacement placement)
+            && !options.Wrapping.ClosingDelimiters.TryGetValue(category, out placement))
+        {
+            return false;
+        }
+
+        if (placement == ClosingDelimiterPlacement.Preserve && hasInlineBlockComment)
+        {
+            return false;
+        }
+
+        bool contentsWrap = HasLineBreak(source, openToken.Span.End, next.SpanStart)
+            || (switchExpression != null
+                ? ShouldWrapSwitchExpression(switchExpression, source, options)
+                : ShouldWrapList(openToken, source, options));
+        if (!contentsWrap)
+        {
+            return false;
+        }
+
+        bool closeOnNextLine = placement switch
+        {
+            ClosingDelimiterPlacement.NextLine => true,
+            ClosingDelimiterPlacement.SameLine => false,
+            ClosingDelimiterPlacement.Preserve => gap.IndexOfAny(['\r', '\n']) >= 0,
+            _ => throw new ArgumentOutOfRangeException(nameof(placement))
+        };
+
+        if (closeOnNextLine)
+        {
+            if (hasInlineBlockComment)
+            {
+                AppendInlineBlockComment(output, gap, commentStart, commentLength, previous, options, closeOnNextLine: true);
+            }
+
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
+            AppendContinuationIndent(output, indentation, next, source, options, depth);
+        }
+        else if (hasInlineBlockComment)
+        {
+            AppendInlineBlockComment(output, gap, commentStart, commentLength, previous, options, closeOnNextLine: false);
+        }
+        else
+        {
+            AppendSameLineClosingDelimiterGap(output, gap, previous, next, options);
+        }
+
+        return true;
+    }
+
+    private static void AppendSameLineClosingDelimiterGap(
+        StringBuilder output,
+        string gap,
+        SyntaxToken previous,
+        SyntaxToken next,
+        FormatOptions options)
+    {
+        if (next.IsKind(SyntaxKind.CloseBraceToken))
+        {
+            output.Append(' ');
+            return;
+        }
+
+        string? spacing = SpacingBetween(previous, next, options);
+        if (spacing != null)
+        {
+            output.Append(spacing);
+        }
+        else if (gap.IndexOfAny(['\r', '\n']) < 0)
+        {
+            output.Append(gap);
+        }
+        else if (next.IsKind(SyntaxKind.CloseBraceToken))
+        {
+            output.Append(' ');
+        }
+    }
+
+    private static bool TryGetClosingDelimiterInfo(
+        SyntaxToken token,
+        out SyntaxToken openToken,
+        out WrappingCategory category,
+        out bool hasItems,
+        out SwitchExpressionSyntax? switchExpression)
+    {
+        switchExpression = null;
+        switch (token.Parent)
+        {
+            case ArgumentListSyntax list when list.CloseParenToken == token:
+                openToken = list.OpenParenToken;
+                category = WrappingCategory.Arguments;
+                hasItems = list.Arguments.Count > 0;
+                return true;
+            case BracketedArgumentListSyntax list when list.CloseBracketToken == token:
+                openToken = list.OpenBracketToken;
+                category = WrappingCategory.ElementArguments;
+                hasItems = list.Arguments.Count > 0;
+                return true;
+            case BracketedParameterListSyntax list when list.CloseBracketToken == token:
+                openToken = list.OpenBracketToken;
+                category = WrappingCategory.Parameters;
+                hasItems = list.Parameters.Count > 0;
+                return true;
+            case ParameterListSyntax list when list.CloseParenToken == token:
+                openToken = list.OpenParenToken;
+                category = WrappingCategory.Parameters;
+                hasItems = list.Parameters.Count > 0;
+                return true;
+            case AttributeArgumentListSyntax list when list.CloseParenToken == token:
+                openToken = list.OpenParenToken;
+                category = WrappingCategory.AttributeArguments;
+                hasItems = list.Arguments.Count > 0;
+                return true;
+            case AttributeListSyntax list when list.CloseBracketToken == token:
+                openToken = list.OpenBracketToken;
+                category = WrappingCategory.AttributeLists;
+                hasItems = list.Attributes.Count > 0;
+                return true;
+            case TypeArgumentListSyntax list when list.GreaterThanToken == token:
+                openToken = list.LessThanToken;
+                category = WrappingCategory.TypeArguments;
+                hasItems = list.Arguments.Count > 0;
+                return true;
+            case FunctionPointerParameterListSyntax list when list.GreaterThanToken == token:
+                openToken = list.LessThanToken;
+                category = WrappingCategory.FunctionPointerParameters;
+                hasItems = list.Parameters.Count > 0;
+                return true;
+            case TypeParameterListSyntax list when list.GreaterThanToken == token:
+                openToken = list.LessThanToken;
+                category = WrappingCategory.TypeParameters;
+                hasItems = list.Parameters.Count > 0;
+                return true;
+            case TupleExpressionSyntax list when list.CloseParenToken == token:
+                openToken = list.OpenParenToken;
+                category = WrappingCategory.TupleExpressions;
+                hasItems = list.Arguments.Count > 0;
+                return true;
+            case TupleTypeSyntax list when list.CloseParenToken == token:
+                openToken = list.OpenParenToken;
+                category = WrappingCategory.TupleTypes;
+                hasItems = list.Elements.Count > 0;
+                return true;
+            case CollectionExpressionSyntax list when list.CloseBracketToken == token:
+                openToken = list.OpenBracketToken;
+                category = WrappingCategory.CollectionExpressions;
+                hasItems = list.Elements.Count > 0;
+                return true;
+            case InitializerExpressionSyntax list when list.CloseBraceToken == token:
+                openToken = list.OpenBraceToken;
+                category = list.Kind() switch
+                {
+                    SyntaxKind.ObjectInitializerExpression => WrappingCategory.ObjectInitializer,
+                    SyntaxKind.ArrayInitializerExpression => WrappingCategory.ArrayInitializer,
+                    SyntaxKind.CollectionInitializerExpression => WrappingCategory.CollectionInitializer,
+                    SyntaxKind.WithInitializerExpression => WrappingCategory.WithExpressions,
+                    _ => WrappingCategory.CollectionInitializer
+                };
+                hasItems = list.Expressions.Count > 0;
+                return true;
+            case AnonymousObjectCreationExpressionSyntax list when list.CloseBraceToken == token:
+                openToken = list.OpenBraceToken;
+                category = WrappingCategory.AnonymousObjectInitializer;
+                hasItems = list.Initializers.Count > 0;
+                return true;
+            case EnumDeclarationSyntax list when list.CloseBraceToken == token:
+                openToken = list.OpenBraceToken;
+                category = WrappingCategory.EnumMembers;
+                hasItems = list.Members.Count > 0;
+                return true;
+            case PropertyPatternClauseSyntax list when list.CloseBraceToken == token:
+                openToken = list.OpenBraceToken;
+                category = WrappingCategory.PropertyPatterns;
+                hasItems = list.Subpatterns.Count > 0;
+                return true;
+            case ListPatternSyntax list when list.CloseBracketToken == token:
+                openToken = list.OpenBracketToken;
+                category = WrappingCategory.ListPatterns;
+                hasItems = list.Patterns.Count > 0;
+                return true;
+            case PositionalPatternClauseSyntax list when list.CloseParenToken == token:
+                openToken = list.OpenParenToken;
+                category = WrappingCategory.PositionalPatterns;
+                hasItems = list.Subpatterns.Count > 0;
+                return true;
+            case ParenthesizedExpressionSyntax list when list.CloseParenToken == token:
+                openToken = list.OpenParenToken;
+                category = WrappingCategory.ParenthesizedExpressions;
+                hasItems = true;
+                return true;
+            case ParenthesizedPatternSyntax list when list.CloseParenToken == token:
+                openToken = list.OpenParenToken;
+                category = WrappingCategory.Patterns;
+                hasItems = true;
+                return true;
+            case SwitchExpressionSyntax list when list.CloseBraceToken == token:
+                openToken = list.OpenBraceToken;
+                category = WrappingCategory.SwitchExpressions;
+                hasItems = list.Arms.Count > 0;
+                switchExpression = list;
+                return true;
+            default:
+                openToken = default;
+                category = default;
+                hasItems = false;
+                return false;
+        }
     }
 
     private static bool ShouldWrapList(SyntaxToken token, string source, FormatOptions options)
@@ -2043,6 +2358,73 @@ public static class CSharpFormatter
         }
 
         return parent is ArrowExpressionClauseSyntax arrow && arrow.ArrowToken == token;
+    }
+
+    private static bool TryGetInlineBlockCommentBounds(
+        string gap,
+        out int commentStart,
+        out int commentLength)
+    {
+        commentStart = 0;
+        commentLength = 0;
+        while (commentStart < gap.Length && (gap[commentStart] == ' ' || gap[commentStart] == '\t'))
+        {
+            commentStart++;
+        }
+
+        if (commentStart + 1 >= gap.Length
+            || gap[commentStart] != '/'
+            || gap[commentStart + 1] != '*')
+        {
+            return false;
+        }
+
+        int commentEnd = gap.IndexOf("*/", commentStart + 2, StringComparison.Ordinal);
+        if (commentEnd < 0)
+        {
+            return false;
+        }
+
+        commentEnd += 2;
+        for (int index = commentStart; index < commentEnd; index++)
+        {
+            if (gap[index] == '\r' || gap[index] == '\n')
+            {
+                return false;
+            }
+        }
+
+        for (int index = commentEnd; index < gap.Length; index++)
+        {
+            if (!char.IsWhiteSpace(gap[index]))
+            {
+                return false;
+            }
+        }
+
+        commentLength = commentEnd - commentStart;
+        return true;
+    }
+
+    private static void AppendInlineBlockComment(
+        StringBuilder output,
+        string gap,
+        int commentStart,
+        int commentLength,
+        SyntaxToken previous,
+        FormatOptions options,
+        bool closeOnNextLine)
+    {
+        if (previous.RawKind != 0 && options.SpaceAroundBlockComments)
+        {
+            output.Append(' ');
+        }
+
+        output.Append(gap.AsSpan(commentStart, commentLength));
+        if (!closeOnNextLine && options.SpaceAroundBlockComments)
+        {
+            output.Append(' ');
+        }
     }
 
     private static bool TryAppendBlockCommentGap(

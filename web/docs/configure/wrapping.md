@@ -2,6 +2,58 @@
 
 Each wrapping setting accepts `preserve`, `onePerLine`, or `wrapWhenNeeded`. `preserve` keeps source line breaks; `onePerLine` forces breaks at the syntax boundaries named below; `wrapWhenNeeded` breaks only after the expression exceeds `format.lineWidth`. Set `format.lineWidth` to a positive integer to enable width-based wrapping.
 
+## Closing delimiters
+
+Use `format.wrapping.closingDelimiters` to place a wrapped list's closing delimiter. Each delimited category can be set independently:
+
+- `nextLine` places the closer on its own line.
+- `sameLine` places it after the final item, even when the items span lines.
+- `preserve` keeps whether the input closer was on the final item line or a separate line.
+
+When a category has no setting, csformat keeps its existing placement behavior. Empty lists have no final item line to attach to and are not moved by this setting.
+
+`parameters` and `arguments` are independent. For example:
+
+```jsonc
+"wrapping": {
+  "parameters": "wrapWhenNeeded",
+  "arguments": "wrapWhenNeeded",
+  "closingDelimiters": {
+    "parameters": "nextLine",
+    "arguments": "sameLine",
+    "collectionExpressions": "preserve"
+  }
+}
+```
+
+An individual list can override its category setting with a zero-based index among lists of that category in the source file. The override wins over `closingDelimiters`:
+
+```jsonc
+"closingDelimiterOverrides": [
+  { "category": "parameters", "index": 1, "placement": "sameLine" }
+]
+```
+
+The same override can be written in TOML or XML:
+
+```toml
+[format.wrapping]
+closingDelimiterOverrides = [{ category = "parameters", index = 1, placement = "sameLine" }]
+```
+
+```xml
+<wrapping>
+  <closingDelimiterOverrides>
+    <override>
+      <category>parameters</category>
+      <index>1</index>
+      <placement>sameLine</placement>
+    </override>
+  </closingDelimiterOverrides>
+</wrapping>
+```
+Supported categories with closing delimiters include arguments, element arguments, parameters, attribute arguments and lists, type arguments and parameters, function pointers, tuples, object and collection initializers, collection expressions, `with` expressions, patterns, and switch expressions.
+
 ## Parameters
 
 ### `format.wrapping.arguments`

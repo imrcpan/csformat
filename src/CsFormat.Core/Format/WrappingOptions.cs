@@ -9,6 +9,13 @@ public enum ListWrapStyle
     WrapWhenNeeded
 }
 
+public enum ClosingDelimiterPlacement
+{
+    NextLine,
+    SameLine,
+    Preserve
+}
+
 public enum WrappingCategory
 {
     Arguments,
@@ -75,6 +82,13 @@ public enum SimpleEmbeddedStatementPlacement
 public sealed record WrappingOptions
 {
     public ImmutableDictionary<WrappingCategory, int> Widths { get; init; } = ImmutableDictionary<WrappingCategory, int>.Empty;
+
+    public ImmutableDictionary<WrappingCategory, ClosingDelimiterPlacement> ClosingDelimiters { get; init; } =
+        ImmutableDictionary<WrappingCategory, ClosingDelimiterPlacement>.Empty;
+
+    /// <summary>Overrides keyed by category and zero-based list order in the source file.</summary>
+    public ImmutableDictionary<(WrappingCategory Category, int Index), ClosingDelimiterPlacement> ClosingDelimiterOverrides { get; init; } =
+        ImmutableDictionary<(WrappingCategory Category, int Index), ClosingDelimiterPlacement>.Empty;
 
     public int GetWidth(WrappingCategory category, int defaultWidth)
     {

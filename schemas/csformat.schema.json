@@ -198,6 +198,50 @@
             "switchExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "assignments": { "$ref": "#/$defs/listWrapStyle" },
             "queryClauses": { "$ref": "#/$defs/listWrapStyle" },
+            "closingDelimiters": {
+              "type": "object",
+              "description": "Optional category-specific placement for closing delimiters of wrapped lists.",
+              "additionalProperties": false,
+              "properties": {
+                "arguments": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "elementArguments": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "parameters": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "attributeArguments": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "attributeLists": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "typeArguments": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "functionPointerParameters": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "typeParameters": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "tupleExpressions": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "tupleTypes": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "objectInitializer": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "anonymousObjectInitializer": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "arrayInitializer": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "enumMembers": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "collectionInitializer": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "collectionExpressions": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "withExpressions": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "patterns": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "propertyPatterns": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "listPatterns": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "positionalPatterns": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "parenthesizedExpressions": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "switchExpressions": { "$ref": "#/$defs/closingDelimiterPlacement" }
+              }
+            },
+            "closingDelimiterOverrides": {
+              "type": "array",
+              "description": "Optional zero-based per-category list indexes override category closing delimiter placement.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["category", "index", "placement"],
+                "properties": {
+                  "category": { "enum": ["arguments", "elementArguments", "parameters", "attributeArguments", "attributeLists", "typeArguments", "functionPointerParameters", "typeParameters", "tupleExpressions", "tupleTypes", "objectInitializer", "anonymousObjectInitializer", "arrayInitializer", "enumMembers", "collectionInitializer", "collectionExpressions", "withExpressions", "patterns", "propertyPatterns", "listPatterns", "positionalPatterns", "parenthesizedExpressions", "switchExpressions"] },
+                  "index": { "type": "integer", "minimum": 0 },
+                  "placement": { "$ref": "#/$defs/closingDelimiterPlacement" }
+                }
+              }
+            },
             "widths": {
               "type": "object",
               "description": "Optional per-category line widths. Categories without an override use format.lineWidth.",
@@ -270,6 +314,9 @@
     },
     "listWrapStyle": {
       "enum": ["preserve", "onePerLine", "wrapWhenNeeded"]
+    },
+    "closingDelimiterPlacement": {
+      "enum": ["preserve", "sameLine", "nextLine"]
     }
   }
 }

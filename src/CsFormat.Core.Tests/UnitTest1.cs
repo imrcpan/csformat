@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CsFormat.Core.Config.Parse;
 using CsFormat.Core.Format;
 
@@ -1329,6 +1330,271 @@ public sealed class CSharpFormatterTests
 
         Assert.Contains("matrix[\n            row,\n            column\n        ]", result.Text);
         Assert.Contains("values = [\n            alpha,\n            beta\n        ]", result.Text);
+    }
+
+    [Theory]
+    [InlineData(ClosingDelimiterPlacement.NextLine, "int second\n    )")]
+    [InlineData(ClosingDelimiterPlacement.SameLine, "int second)")]
+    public void Format_UsesConfiguredParameterClosingDelimiterPlacement(
+        ClosingDelimiterPlacement placement,
+        string expected)
+    {
+        const string source = "class C{void Accepts(int first,int second){}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions
+            {
+                Parameters = ListWrapStyle.OnePerLine,
+                ClosingDelimiters = ImmutableDictionary<WrappingCategory, ClosingDelimiterPlacement>.Empty
+                    .Add(WrappingCategory.Parameters, placement)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(expected, result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_KeepsExistingClosingDelimiterBehaviorWhenUnconfigured()
+    {
+        const string source = "class C{void M(int first,int second){}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions { Parameters = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("int second\n    )", result.Text);
+    }
+
+    [Fact]
+    public void Format_PreservesSourceClosingDelimiterPlacementWhenConfigured()
+    {
+        const string sameLineSource = "class C{void M(int first,\nint second){}}";
+        const string nextLineSource = "class C{void M(int first,\nint second\n){}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions
+            {
+                Parameters = ListWrapStyle.OnePerLine,
+                ClosingDelimiters = ImmutableDictionary<WrappingCategory, ClosingDelimiterPlacement>.Empty
+                    .Add(WrappingCategory.Parameters, ClosingDelimiterPlacement.Preserve)
+            }
+        };
+
+        FormatResult sameLine = CSharpFormatter.Format(sameLineSource, options);
+        FormatResult nextLine = CSharpFormatter.Format(nextLineSource, options);
+
+        Assert.Contains("int second)", sameLine.Text);
+        Assert.Contains("int second\n    )", nextLine.Text);
+        Assert.Equal(sameLine.Text, CSharpFormatter.Format(sameLine.Text, options).Text);
+        Assert.Equal(nextLine.Text, CSharpFormatter.Format(nextLine.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_UsesClosingDelimiterSettingsIndependentlyByCategory()
+    {
+        const string source = "class C{void Accepts(int first,int second){}void M(){Call(first,second);}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions
+            {
+                Parameters = ListWrapStyle.OnePerLine,
+                Arguments = ListWrapStyle.OnePerLine,
+                ClosingDelimiters = ImmutableDictionary<WrappingCategory, ClosingDelimiterPlacement>.Empty
+                    .Add(WrappingCategory.Parameters, ClosingDelimiterPlacement.NextLine)
+                    .Add(WrappingCategory.Arguments, ClosingDelimiterPlacement.SameLine)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("int second\n    )", result.Text);
+        Assert.Contains("Call(\n            first,\n            second);", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PerListClosingDelimiterOverrideTakesPrecedence()
+    {
+        const string source = "class C{void First(int one,int two){}void Second(int one,int two){}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions
+            {
+                Parameters = ListWrapStyle.OnePerLine,
+                ClosingDelimiters = ImmutableDictionary<WrappingCategory, ClosingDelimiterPlacement>.Empty
+                    .Add(WrappingCategory.Parameters, ClosingDelimiterPlacement.NextLine),
+                ClosingDelimiterOverrides = ImmutableDictionary<(WrappingCategory Category, int Index), ClosingDelimiterPlacement>.Empty
+                    .Add((WrappingCategory.Parameters, 1), ClosingDelimiterPlacement.SameLine)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("int two\n    )", result.Text);
+        Assert.Contains("int two)\n    {", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Parse_ReadsClosingDelimiterDefaultsAndListOverrides()
+    {
+        const string config = "{ \"version\": 1, \"format\": { \"wrapping\": { \"parameters\": \"onePerLine\", \"closingDelimiters\": { \"parameters\": \"nextLine\", \"arguments\": \"sameLine\" }, \"closingDelimiterOverrides\": [{ \"category\": \"parameters\", \"index\": 1, \"placement\": \"preserve\" }] } } }";
+
+        FormatConfigResult result = FormatConfigParser.Parse(config, strict: true);
+
+        Assert.True(result.IsValid, result.Error);
+        Assert.Equal(ClosingDelimiterPlacement.NextLine, result.Options!.Wrapping.ClosingDelimiters[WrappingCategory.Parameters]);
+        Assert.Equal(ClosingDelimiterPlacement.SameLine, result.Options.Wrapping.ClosingDelimiters[WrappingCategory.Arguments]);
+        Assert.Equal(ClosingDelimiterPlacement.Preserve, result.Options.Wrapping.ClosingDelimiterOverrides[(WrappingCategory.Parameters, 1)]);
+    }
+
+    [Fact]
+    public void Parse_ReadsWithExpressionClosingDelimiterCategory()
+    {
+        const string config = """
+            { "version": 1, "format": { "wrapping": { "closingDelimiters": { "withExpressions": "nextLine" } } } }
+            """;
+
+        FormatConfigResult result = FormatConfigParser.Parse(config, strict: true);
+
+        Assert.True(result.IsValid, result.Error);
+        Assert.Equal(ClosingDelimiterPlacement.NextLine, result.Options!.Wrapping.ClosingDelimiters[WrappingCategory.WithExpressions]);
+    }
+
+    [Fact]
+    public void Format_AppliesClosingDelimiterPlacementToCollectionExpressionsAndInitializers()
+    {
+        const string source = "class C{int[] values=[first,second];Item item=new Item{First=first,Second=second};}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions
+            {
+                CollectionExpressions = ListWrapStyle.OnePerLine,
+                ObjectInitializer = ListWrapStyle.OnePerLine,
+                ClosingDelimiters = ImmutableDictionary<WrappingCategory, ClosingDelimiterPlacement>.Empty
+                    .Add(WrappingCategory.CollectionExpressions, ClosingDelimiterPlacement.SameLine)
+                    .Add(WrappingCategory.ObjectInitializer, ClosingDelimiterPlacement.SameLine)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("second];", result.Text);
+        Assert.Contains("Second = second };", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Theory]
+    [InlineData(ClosingDelimiterPlacement.NextLine, "second /* trailing */\n        );")]
+    [InlineData(ClosingDelimiterPlacement.SameLine, "second /* trailing */ );")]
+    public void Format_AppliesClosingDelimiterPlacementAfterBlockComment(
+        ClosingDelimiterPlacement placement,
+        string expected)
+    {
+        const string source = "class C{void M(){Call(first,second /* trailing */);}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions
+            {
+                Arguments = ListWrapStyle.OnePerLine,
+                ClosingDelimiters = ImmutableDictionary<WrappingCategory, ClosingDelimiterPlacement>.Empty
+                    .Add(WrappingCategory.Arguments, placement)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(expected, result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_UsesSeparateClosingPlacementForWithInitializers()
+    {
+        const string source = "class C{Item M(Item value){return value with{First=first,Second=second};}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions
+            {
+                WithExpressions = ListWrapStyle.OnePerLine,
+                ClosingDelimiters = ImmutableDictionary<WrappingCategory, ClosingDelimiterPlacement>.Empty
+                    .Add(WrappingCategory.CollectionInitializer, ClosingDelimiterPlacement.SameLine)
+                    .Add(WrappingCategory.WithExpressions, ClosingDelimiterPlacement.NextLine)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("Second = second\n        };", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_AppliesClosingDelimiterPlacementToSwitchExpressions()
+    {
+        const string source = "class C{int M(int value){return value switch{1=>first,2=>second};}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions
+            {
+                SwitchExpressions = ListWrapStyle.OnePerLine,
+                ClosingDelimiters = ImmutableDictionary<WrappingCategory, ClosingDelimiterPlacement>.Empty
+                    .Add(WrappingCategory.SwitchExpressions, ClosingDelimiterPlacement.SameLine)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("2 => second };", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Theory]
+    [InlineData(".csformat.jsonc", "{ \"version\": 1, \"format\": { \"wrapping\": { \"closingDelimiters\": { \"parameters\": \"nextLine\" } } } }", ClosingDelimiterPlacement.NextLine)]
+    [InlineData(".csformat.toml", "version = 1\n[format.wrapping.closingDelimiters]\nparameters = \"sameLine\"\n", ClosingDelimiterPlacement.SameLine)]
+    [InlineData(".csformat.xml", "<csformat version=\"1\"><format><wrapping><closingDelimiters><parameters>preserve</parameters></closingDelimiters></wrapping></format></csformat>", ClosingDelimiterPlacement.Preserve)]
+    public void ParseFile_ReadsClosingDelimiterSettings(string path, string text, ClosingDelimiterPlacement expected)
+    {
+        FormatConfigResult result = FormatConfigFileParser.Parse(path, text, strict: true);
+
+        Assert.True(result.IsValid, result.Error);
+        Assert.Equal(expected, result.Options!.Wrapping.ClosingDelimiters[WrappingCategory.Parameters]);
+    }
+
+    [Theory]
+    [InlineData(".csformat.jsonc", "{ \"version\": 1, \"format\": { \"wrapping\": { \"closingDelimiterOverrides\": [{ \"category\": \"parameters\", \"index\": 1, \"placement\": \"sameLine\" }] } } }")]
+    [InlineData(".csformat.toml", "version = 1\n[format.wrapping]\nclosingDelimiterOverrides = [{ category = \"parameters\", index = 1, placement = \"sameLine\" }]\n")]
+    [InlineData(".csformat.xml", "<csformat version=\"1\"><format><wrapping><closingDelimiterOverrides><override><category>parameters</category><index>1</index><placement>sameLine</placement></override></closingDelimiterOverrides></wrapping></format></csformat>")]
+    public void ParseFile_ReadsClosingDelimiterOverrides(string path, string text)
+    {
+        FormatConfigResult result = FormatConfigFileParser.Parse(path, text, strict: true);
+
+        Assert.True(result.IsValid, result.Error);
+        Assert.Equal(
+            ClosingDelimiterPlacement.SameLine,
+            result.Options!.Wrapping.ClosingDelimiterOverrides[(WrappingCategory.Parameters, 1)]);
+    }
+
+    [Theory]
+    [InlineData("{ \"version\": 1, \"format\": { \"wrapping\": { \"closingDelimiters\": { \"parameters\": \"outside\" } } } }")]
+    [InlineData("{ \"version\": 1, \"format\": { \"wrapping\": { \"closingDelimiterOverrides\": [{ \"category\": \"parameters\", \"index\": -1, \"placement\": \"sameLine\" }] } } }")]
+    [InlineData("{ \"version\": 1, \"format\": { \"wrapping\": { \"closingDelimiterOverrides\": [{ \"category\": \"baseTypes\", \"index\": 0, \"placement\": \"sameLine\" }] } } }")]
+    public void Parse_RejectsInvalidClosingDelimiterSettings(string config)
+    {
+        FormatConfigResult result = FormatConfigParser.Parse(config, strict: true);
+
+        Assert.False(result.IsValid);
+        Assert.Contains("closingDelimiter", result.Error, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

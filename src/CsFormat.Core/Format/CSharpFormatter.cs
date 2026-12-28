@@ -167,6 +167,12 @@ public static class CSharpFormatter
             return;
         }
 
+        if (options.SimpleBlocks == SimpleBlockStyle.MultiLine
+            && TryAppendCompactAutoAccessorGap(output, gap, previous, next, options))
+        {
+            return;
+        }
+
         if (options.SimpleBlocks == SimpleBlockStyle.Preserve
             && IsWhitespace(gap)
             && gap.IndexOfAny(['\r', '\n']) < 0
@@ -430,6 +436,15 @@ public static class CSharpFormatter
                 AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
             }
 
+            return;
+        }
+
+        if (options.SimpleBlocks == SimpleBlockStyle.MultiLine
+            && next.IsKind(SyntaxKind.OpenBraceToken)
+            && next.Parent is AccessorListSyntax accessorList
+            && IsAutoAccessorList(accessorList))
+        {
+            output.Append(' ');
             return;
         }
 
@@ -725,6 +740,14 @@ public static class CSharpFormatter
 
     private static bool ShouldWrapList(SyntaxToken token, string source, FormatOptions options)
     {
+        if ((token.Parent is CollectionExpressionSyntax collectionExpression
+                && collectionExpression.Elements.Count == 0)
+            || (token.Parent is AttributeListSyntax attributeList
+                && attributeList.Attributes.Count == 1))
+        {
+            return false;
+        }
+
         if (token.Parent is TypeArgumentListSyntax typeArgumentList
             && typeArgumentList.Arguments.All(argument => argument is OmittedTypeArgumentSyntax))
         {
@@ -1349,6 +1372,23 @@ public static class CSharpFormatter
             {
                 indentation++;
             }
+            else if (node is LambdaExpressionSyntax lambda
+                && lambda.Body is ExpressionSyntax expressionBody
+                && expressionBody.Span.Contains(token.Span)
+                && lambda.Parent != null
+                && lambda.Parent.AncestorsAndSelf().OfType<LambdaExpressionSyntax>().Any()
+                && (ShouldWrapLambdaBody(lambda.ArrowToken, source, options)
+                    || HasLineBreak(source, lambda.ArrowToken.Span.End, expressionBody.SpanStart)))
+            {
+                indentation++;
+            }
+            else if (node is InvocationExpressionSyntax invocation
+                && invocation.Span.Contains(token.Span)
+                && invocation.Expression is MemberAccessExpressionSyntax memberAccess
+                && HasLineBreak(source, memberAccess.Expression.Span.End, memberAccess.OperatorToken.SpanStart))
+            {
+                indentation++;
+            }
         }
 
         return indentation;
@@ -1588,6 +1628,45 @@ public static class CSharpFormatter
     private static bool IsPreservedSimpleBlockGap(SyntaxToken previous, SyntaxToken next)
     {
         return TryGetSimpleBlock(previous, next, out bool emptyBlock) && !emptyBlock;
+    }
+
+    private static bool TryAppendCompactAutoAccessorGap(
+        StringBuilder output,
+        string gap,
+        SyntaxToken previous,
+        SyntaxToken next,
+        FormatOptions options)
+    {
+        if (!IsWhitespace(gap))
+        {
+            return false;
+        }
+
+        AccessorListSyntax? accessorList = GetAccessorList(previous) ?? GetAccessorList(next);
+        if (accessorList == null
+            || !IsAutoAccessorList(accessorList)
+            || previous.SpanStart < accessorList.OpenBraceToken.SpanStart
+            || next.Span.End > accessorList.CloseBraceToken.Span.End)
+        {
+            return false;
+        }
+
+        output.Append(SpacingBetween(previous, next, options) ?? " ");
+        return true;
+    }
+
+    private static AccessorListSyntax? GetAccessorList(SyntaxToken token)
+    {
+        return token.Parent?.AncestorsAndSelf().OfType<AccessorListSyntax>().FirstOrDefault();
+    }
+
+    private static bool IsAutoAccessorList(AccessorListSyntax accessorList)
+    {
+        return accessorList.Accessors.Count > 0
+            && accessorList.Accessors.All(accessor =>
+                accessor.Body == null
+                && accessor.ExpressionBody == null
+                && accessor.SemicolonToken.RawKind != 0);
     }
 
     private static bool IsPreservedAccessorListGap(SyntaxToken previous, SyntaxToken next, string source)

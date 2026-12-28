@@ -418,6 +418,23 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_IndentsNestedLambdaBodiesBeyondTheirArrowLines()
+    {
+        const string source = "private static readonly CheckSpec[] ExpectedChecks = [\n    .. Tables\n        .SelectMany(table => table.CheckDefinitions.Select(definition =>\n            new CheckSpec(table.Name, definition, true)))\n];";
+        var options = new FormatOptions
+        {
+            LineWidth = 80,
+            Wrapping = new WrappingOptions { LambdaBodies = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("definition =>\n            new CheckSpec(table.Name, definition, true)", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
     public void Format_WrapsParenthesizedExpressionsOnePerLine()
     {
         const string source = "class C{int M(int first,int second){return (first+second+first);}}";
@@ -793,6 +810,24 @@ public sealed class CSharpFormatterTests
         });
 
         Assert.Contains("[\n    First,\n    Second\n]", result.Text);
+    }
+
+    [Fact]
+    public void Format_LeavesSingletonAttributeListsCompactInOnePerLineMode()
+    {
+        const string source = "using System;\nnamespace Survey;\n[Fact] class One { }\n[Trait(\"Category\", \"Fast\"),Trait(\"Layer\", \"Core\")] class Two { }\n";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions { AttributeLists = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("[Fact]", result.Text);
+        Assert.Contains("[\n    Trait(\"Category\", \"Fast\"),\n    Trait(\"Layer\", \"Core\")\n]", result.Text);
+        Assert.StartsWith("using System;\nnamespace Survey;", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
     }
 
     [Fact]
@@ -1567,6 +1602,38 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_ExpandsSimpleBlocksButKeepsAutoPropertyAccessorsCompact()
+    {
+        const string source = "using System;\nnamespace Survey;\nclass C{public int Value\n{\nget;\nset;\n}public int Created{get;init;}public int Computed{get=>Compute();}public int Blocked{get{return Compute();}}public void Run(){Execute();}public Func<int> Lambda=()=>{return Compute();};int Compute()=>1;void Execute(){}}\n";
+        var options = new FormatOptions { SimpleBlocks = SimpleBlockStyle.MultiLine };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("public int Value { get; set; }", result.Text);
+        Assert.Contains("public int Created { get; init; }", result.Text);
+        Assert.Contains("public int Computed\n    {\n        get => Compute();\n    }", result.Text);
+        Assert.Contains("public int Blocked\n    {\n        get\n        {\n            return Compute();\n        }\n    }", result.Text);
+        Assert.Contains("public void Run()\n    {\n        Execute();\n    }", result.Text);
+        Assert.Contains("Lambda = () =>\n    {\n        return Compute();\n    };", result.Text);
+        Assert.Contains("return Compute();", result.Text);
+        Assert.StartsWith("using System;\nnamespace Survey;", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreservesMultilineAutoPropertyAccessorsInPreserveMode()
+    {
+        const string source = "class C\n{\n    public int Value\n    {\n        get;\n        set;\n    }\n}\n";
+        var options = new FormatOptions { SimpleBlocks = SimpleBlockStyle.Preserve };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("public int Value\n    {\n        get;\n        set;\n    }", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
     public void Format_PreservesSingleLineAutoPropertyAccessors()
     {
         const string source = "class C{public int Value { get; set; }}";
@@ -1836,6 +1903,44 @@ public sealed class CSharpFormatterTests
         FormatResult result = CSharpFormatter.Format(source, options);
 
         Assert.Contains("return [\n            1,\n            2,\n            3\n        ];", result.Text);
+    }
+
+    [Fact]
+    public void Format_LeavesEmptyCollectionExpressionsCompactInOnePerLineMode()
+    {
+        const string source = "using System.Collections.Generic;\nnamespace Survey;\nclass C{List<string> empty=[];List<string> values=[\"first\",\"second\"]; }\n";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions { CollectionExpressions = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("List<string> empty = [];", result.Text);
+        Assert.Contains("List<string> values = [\n        \"first\",\n        \"second\"\n    ];", result.Text);
+        Assert.StartsWith("using System.Collections.Generic;\nnamespace Survey;", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Theory]
+    [InlineData(ListWrapStyle.Preserve)]
+    [InlineData(ListWrapStyle.OnePerLine)]
+    [InlineData(ListWrapStyle.WrapWhenNeeded)]
+    public void Format_LeavesEmptyCollectionExpressionsCompactInEveryWrappingMode(ListWrapStyle wrapStyle)
+    {
+        const string source = "class C{int[] values=[];}";
+        var options = new FormatOptions
+        {
+            LineWidth = 1,
+            Wrapping = new WrappingOptions { CollectionExpressions = wrapStyle }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("int[] values = [];", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
     }
 
     [Fact]

@@ -24,7 +24,7 @@ const files = [
         <div class="titlebar" aria-hidden="true"></div>
         <div class="output" tabindex="0">
           <div>$ csformat</div>
-          <div>csformat version 1.0.1</div>
+          <div>csformat version 1.4.0</div>
           <div v-for="file in files" :key="file">
             <span>Pass</span> {{ file }}
           </div>

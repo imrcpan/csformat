@@ -2112,6 +2112,66 @@ public sealed class CSharpFormatterTests
         Assert.Contains("(int) input", spaced.Text);
     }
 
+    [Theory]
+    [InlineData(0, 8)]
+    [InlineData(1, 12)]
+    [InlineData(2, 16)]
+    public void Format_UsesConfiguredContinuationIndentForVariableInitializers(int levels, int spaces)
+    {
+        const string source = "class C{void M(){string json =\nJsonSerializer.Serialize(request,JsonSerializerOptions.Web);}}";
+        var options = new FormatOptions
+        {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            AssignmentContinuationIndent = levels
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("string json =\n" + new string(' ', spaces) + "JsonSerializer.Serialize(request, JsonSerializerOptions.Web);", result.Text);
+        Assert.Equal(
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source).GetRoot()
+                .DescendantTokens().Select(token => token.Text).ToArray(),
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(result.Text).GetRoot()
+                .DescendantTokens().Select(token => token.Text).ToArray());
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_AssignmentContinuationDefaultsToLegacyIndentation()
+    {
+        const string source = "class C{void M(){string json =\nJsonSerializer.Serialize(request,JsonSerializerOptions.Web);}}";
+        var options = new FormatOptions { SimpleBlocks = SimpleBlockStyle.MultiLine };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("string json =\n        JsonSerializer.Serialize(request, JsonSerializerOptions.Web);", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_UsesConfiguredContinuationIndentForAssignmentExpressions()
+    {
+        const string source = "class C{void M(){string result;result =\nCalculate(first,second);}}";
+        var options = new FormatOptions
+        {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            AssignmentContinuationIndent = 1
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("result =\n            Calculate(first, second);", result.Text);
+        Assert.Equal(
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source).GetRoot()
+                .DescendantTokens().Select(token => token.Text).ToArray(),
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(result.Text).GetRoot()
+                .DescendantTokens().Select(token => token.Text).ToArray());
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
     [Fact]
     public void Format_WrapsLongAssignmentsByLineWidth()
     {
@@ -2411,7 +2471,7 @@ public sealed class CSharpFormatterTests
               "files": { "include": ["src/**/*.cs"], "exclude": ["src/Generated/**"] },
               "overrides": [{ "include": ["src/Generated/**"], "format": { "enabled": false } }],
               "format": {
-                "indentation": { "style": "tab", "size": 2, "tabWidth": 8 },
+                "indentation": { "style": "tab", "size": 2, "tabWidth": 8, "assignmentContinuation": 2 },
                 "lineEnding": "preserve",
                 "lineWidth": 72,
                 "blankLinesBetweenMembers": 1,
@@ -2493,6 +2553,7 @@ public sealed class CSharpFormatterTests
         Assert.True(result.Options!.UseTabs);
         Assert.Equal(2, result.Options.IndentSize);
         Assert.Equal(8, result.Options.TabWidth);
+        Assert.Equal(2, result.Options.AssignmentContinuationIndent);
         Assert.Null(result.Options.NewLine);
         Assert.Equal(72, result.Options.LineWidth);
         Assert.Equal(1, result.Options.BlankLinesBetweenMembers);
@@ -2589,6 +2650,32 @@ public sealed class CSharpFormatterTests
         Assert.True(xml.IsValid, xml.Error);
         Assert.Equal(103, xml.Options!.LineWidth);
         Assert.True(xml.Options.FinalNewline);
+    }
+
+    [Theory]
+    [InlineData(".csformat.jsonc", "{ \"version\": 1, \"format\": { \"indentation\": { \"assignmentContinuation\": 1 } } }", 1)]
+    [InlineData(".csformat.toml", "version = 1\n[format.indentation]\nassignmentContinuation = 2\n", 2)]
+    [InlineData(".csformat.xml", "<csformat version=\"1\"><format><indentation><assignmentContinuation>3</assignmentContinuation></indentation></format></csformat>", 3)]
+    public void ParseFile_ReadsAssignmentContinuationIndent(string path, string text, int expected)
+    {
+        FormatConfigResult result = FormatConfigFileParser.Parse(path, text, strict: true);
+
+        Assert.True(result.IsValid, result.Error);
+        Assert.Equal(expected, result.Options!.AssignmentContinuationIndent);
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("1.5")]
+    [InlineData("\"2\"")]
+    public void Parse_RejectsInvalidAssignmentContinuationIndent(string value)
+    {
+        string config = $$"""{ "version": 1, "format": { "indentation": { "assignmentContinuation": {{value}} } } }""";
+
+        FormatConfigResult result = FormatConfigParser.Parse(config, strict: true);
+
+        Assert.False(result.IsValid);
+        Assert.Contains("indentation.assignmentContinuation", result.Error);
     }
 
     [Theory]

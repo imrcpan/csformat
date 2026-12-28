@@ -61,6 +61,21 @@ class C
 }
 ```
 
+### `format.indentation.assignmentContinuation`
+
+Sets how many indentation levels to add when a variable initializer or assignment expression has its right-hand side on a new line. Default: `0` (preserves the existing continuation indentation).
+
+Use a non-negative integer. With a four-space indent, `1` adds four spaces to the right-hand side; `2` adds eight.
+
+```jsonc
+"indentation": { "assignmentContinuation": 1 }
+```
+
+```csharp
+string json =
+    JsonSerializer.Serialize(request, JsonSerializerOptions.Web);
+```
+
 ### `format.lineEnding`
 
 Chooses the newline sequence. Default: `preserve`.

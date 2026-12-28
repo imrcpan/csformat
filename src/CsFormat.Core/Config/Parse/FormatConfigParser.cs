@@ -284,7 +284,7 @@ public static class FormatConfigParser
                     return Invalid("The indentation setting must be an object.");
                 }
 
-                string? indentationError = CheckProperties(indentation, strict, warnings, "style", "size", "tabWidth");
+                string? indentationError = CheckProperties(indentation, strict, warnings, "style", "size", "tabWidth", "assignmentContinuation");
                 if (indentationError != null)
                 {
                     return Invalid(indentationError);
@@ -329,7 +329,24 @@ public static class FormatConfigParser
                     }
                 }
 
-                options = options with { UseTabs = useTabs, IndentSize = indentSize, TabWidth = tabWidth };
+                int assignmentContinuation = options.AssignmentContinuationIndent;
+                if (indentation.TryGetPropertyIgnoreCase("assignmentContinuation", out JsonElement assignmentContinuationElement))
+                {
+                    if (assignmentContinuationElement.ValueKind != JsonValueKind.Number
+                        || !assignmentContinuationElement.TryGetInt32(out assignmentContinuation)
+                        || assignmentContinuation < 0)
+                    {
+                        return Invalid("indentation.assignmentContinuation must be a non-negative integer.");
+                    }
+                }
+
+                options = options with
+                {
+                    UseTabs = useTabs,
+                    IndentSize = indentSize,
+                    TabWidth = tabWidth,
+                    AssignmentContinuationIndent = assignmentContinuation
+                };
             }
 
             if (format.TryGetPropertyIgnoreCase("finalNewline", out JsonElement finalNewline))

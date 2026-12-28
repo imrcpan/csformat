@@ -89,6 +89,10 @@
             "tabWidth": {
               "type": "integer",
               "minimum": 1
+            },
+            "assignmentContinuation": {
+              "type": "integer",
+              "minimum": 0
             }
           }
         },

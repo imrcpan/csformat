@@ -14,6 +14,8 @@ public sealed record FormatOptions
 
     public bool UseTabs { get; init; }
 
+    public int AssignmentContinuationIndent { get; init; }
+
     public string? NewLine { get; init; }
 
     public bool? NewLineBeforeElse { get; init; } = true;
@@ -1707,6 +1709,18 @@ public static class CSharpFormatter
             {
                 indentation++;
             }
+            else if (node is AssignmentExpressionSyntax assignment
+                && assignment.Right.Span.Contains(token.Span)
+                && HasLineBreak(source, assignment.OperatorToken.Span.End, assignment.Right.SpanStart))
+            {
+                indentation += options.AssignmentContinuationIndent;
+            }
+            else if (node is EqualsValueClauseSyntax initializer
+                && initializer.Value.Span.Contains(token.Span)
+                && HasLineBreak(source, initializer.EqualsToken.Span.End, initializer.Value.SpanStart))
+            {
+                indentation += options.AssignmentContinuationIndent;
+            }
             else if (node is InvocationExpressionSyntax invocation
                 && invocation.Span.Contains(token.Span)
                 && invocation.Expression is MemberAccessExpressionSyntax memberAccess
@@ -2616,6 +2630,11 @@ public static class CSharpFormatter
         if (options.IndentSize < 1)
         {
             throw new ArgumentOutOfRangeException(nameof(options), "Indent size must be positive.");
+        }
+
+        if (options.AssignmentContinuationIndent < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), "Assignment continuation indentation cannot be negative.");
         }
 
         if (options.TabWidth < 1)

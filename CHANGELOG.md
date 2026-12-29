@@ -1,6 +1,10 @@
 
 # CHANGELOG
 
+## 1.5.0
+
+Added per-statement line wrapping settings for control flow statements (`if`, `for`, `foreach`, etc.), supporting custom indentation levels (0, 1, or 2, defaulting to 1) as well as optional alignment to either the start or right after the opening parenthesis.
+
 ## 1.4.0
 
 - New rules of blank line between statements. Now you can config whether preserve blank line between statements and whether reduce multiple blank lines to one.

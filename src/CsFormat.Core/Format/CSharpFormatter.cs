@@ -179,7 +179,7 @@ public static class CSharpFormatter
         string sourceNewLine,
         IReadOnlyDictionary<int, (WrappingCategory Category, int Index)> closingDelimiterIndexes)
     {
-        if (TryAppendLineCommentGap(output, gap, previous, options))
+        if (TryAppendLineCommentGap(output, gap, previous, next, depth, indentation, options, source))
         {
             return;
         }
@@ -2594,7 +2594,11 @@ public static class CSharpFormatter
         StringBuilder output,
         string gap,
         SyntaxToken previous,
-        FormatOptions options)
+        SyntaxToken next,
+        int depth,
+        string indentation,
+        FormatOptions options,
+        string source)
     {
         if (!options.SpaceBeforeLineComment || previous.RawKind == 0)
         {
@@ -2615,7 +2619,21 @@ public static class CSharpFormatter
         }
 
         output.Append(' ');
-        output.Append(gap.AsSpan(commentStart));
+        int trailingIndentStart = gap.Length;
+        while (trailingIndentStart > commentStart
+            && (gap[trailingIndentStart - 1] == ' ' || gap[trailingIndentStart - 1] == '\t'))
+        {
+            trailingIndentStart--;
+        }
+
+        output.Append(gap.AsSpan(commentStart, trailingIndentStart - commentStart));
+        if (!next.IsKind(SyntaxKind.EndOfFileToken)
+            && trailingIndentStart > commentStart
+            && (gap[trailingIndentStart - 1] == '\n' || gap[trailingIndentStart - 1] == '\r'))
+        {
+            AppendContinuationIndent(output, indentation, next, source, options, depth);
+        }
+
         return true;
     }
 

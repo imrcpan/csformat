@@ -1227,6 +1227,30 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_IndentsArgumentsAfterLineCommentsInWrappedLists()
+    {
+        const string source = "class C{void M(){Call(first, // keep\nsecond, third);}}";
+        var options = new FormatOptions
+        {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            Wrapping = new WrappingOptions { Arguments = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(
+            "Call(\n            first, // keep\n            second,\n            third\n        );",
+            result.Text);
+        Assert.Equal(
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source).GetRoot()
+                .DescendantTokens().Select(token => (token.RawKind, token.Text)),
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(result.Text).GetRoot()
+                .DescendantTokens().Select(token => (token.RawKind, token.Text)));
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
     public void Format_IndentsNestedWrappedArgumentsBySyntaxDepth()
     {
         const string source = "class C{void M(){Outer(Inner(alpha,beta),gamma);}}";

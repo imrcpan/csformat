@@ -1072,6 +1072,24 @@ public sealed class CSharpFormatterTests
         Assert.Contains("void M()\n    {", braced.Text);
     }
 
+    [Fact]
+    public void Format_UsesConfiguredCommaAndControlKeywordSpacing()
+    {
+        const string source = "class C{void M(){if(ready){Call(first,second);}}}";
+        var options = new FormatOptions
+        {
+            SpaceAfterComma = false,
+            SpaceAfterControlKeyword = false
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("if(ready)", result.Text);
+        Assert.Contains("Call(first,second)", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
     [Theory]
     [InlineData(null, null, null)]
     [InlineData(true, null, null)]

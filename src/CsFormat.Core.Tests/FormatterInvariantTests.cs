@@ -35,6 +35,40 @@ public sealed class FormatterInvariantTests
     }
 
     [Fact]
+    public void Format_PreservesTokenStreamAndIdempotenceWithConfiguredWrappingAndLineEnding()
+    {
+        const string source = "class C{void M(){Call(alpha,beta);var values=new[]{1,2,3};}}";
+        var options = new FormatOptions
+        {
+            NewLine = "\r\n",
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            Wrapping = new WrappingOptions
+            {
+                Arguments = ListWrapStyle.OnePerLine,
+                ArrayInitializer = ListWrapStyle.OnePerLine
+            }
+        };
+
+        SyntaxNode originalRoot = CSharpSyntaxTree.ParseText(source, ParseOptions).GetRoot();
+        FormatResult first = CSharpFormatter.Format(source, options);
+        SyntaxNode formattedRoot = CSharpSyntaxTree.ParseText(first.Text, ParseOptions).GetRoot();
+        FormatResult second = CSharpFormatter.Format(first.Text, options);
+
+        Assert.False(first.HasSyntaxErrors);
+        Assert.DoesNotContain(
+            formattedRoot.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(
+            originalRoot.DescendantTokens(descendIntoTrivia: false)
+                .Select(token => (token.RawKind, token.Text)),
+            formattedRoot.DescendantTokens(descendIntoTrivia: false)
+                .Select(token => (token.RawKind, token.Text)));
+        Assert.DoesNotContain("\n", first.Text.Replace("\r\n", string.Empty, StringComparison.Ordinal));
+        Assert.False(second.HasSyntaxErrors);
+        Assert.Equal(first.Text, second.Text);
+    }
+
+    [Fact]
     public void Format_PreservesDocumentationCommentsAndInlineComments()
     {
         const string source = "/// <summary>Type docs.</summary>\nclass C{/// <summary>Member docs.</summary>\nvoid M(){var value=1;// trailing note\n/* block note */Call(value);}}";

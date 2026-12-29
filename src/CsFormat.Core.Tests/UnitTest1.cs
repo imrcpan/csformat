@@ -2145,6 +2145,74 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_PreservesBlankLinesAfterUnbracedControlStatementsAndControlBlocks()
+    {
+        const string source = "class C{void M(bool flag,int[] items){if(flag)Work();\n\nresult=1;foreach(var item in items)Work(item);\n\nresult=2;foreach(var item in items){Work(item);}\n\n\n\nresult=3;}}";
+        var options = new FormatOptions
+        {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("Work();\n\n        result = 1;", result.Text);
+        Assert.Contains("Work(item);\n\n        result = 2;", result.Text);
+        Assert.Contains("            Work(item);\n        }\n\n        result = 3;", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreservesReportedControlBoundariesWithMemberSpacingConfigured()
+    {
+        const string source = "class C{void M(){foreach(var item in Items()){\nUse(item);\n}\n\nif(condition)\nThrow();\n\nContinue();}}";
+        const string config = "{ \"version\": 1, \"format\": { \"blankLinesBetweenMembers\": 1, \"blankLinePolicy\": \"preserveAtMostOne\" } }";
+        FormatConfigResult parsed = FormatConfigParser.Parse(config, strict: true);
+
+        Assert.True(parsed.IsValid, parsed.Error);
+        FormatResult result = CSharpFormatter.Format(source, parsed.Options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("Use(item);\n        }\n\n        if (condition)", result.Text);
+        Assert.Contains("Throw();\n\n        Continue();", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, parsed.Options).Text);
+    }
+
+    [Fact]
+    public void Format_DoesNotInsertControlBoundaryBlankLinesWhenNoneWereAuthored()
+    {
+        const string source = "class C{void M(){foreach(var item in Items()){Use(item);}if(condition)Throw();Continue();}}";
+        const string config = "{ \"version\": 1, \"format\": { \"blankLinesBetweenMembers\": 1, \"blankLinePolicy\": \"preserveAtMostOne\" } }";
+        FormatConfigResult parsed = FormatConfigParser.Parse(config, strict: true);
+
+        Assert.True(parsed.IsValid, parsed.Error);
+        FormatResult result = CSharpFormatter.Format(source, parsed.Options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.DoesNotContain("}\n\n        if (condition)", result.Text);
+        Assert.DoesNotContain("Throw();\n\n        Continue();", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, parsed.Options).Text);
+    }
+
+    [Fact]
+    public void Format_DoesNotInsertBlankLinesBetweenPropertiesWithPreservePolicy()
+    {
+        const string source = "class C{int First{get;set;}\nint Second{get;set;}}";
+        var options = new FormatOptions
+        {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("int First { get; set; }\n    int Second { get; set; }", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
     public void Format_PreservesAtMostOneBlankLineInsideLambdaBodies()
     {
         const string source = "class C{void M(){Action run=()=>{ToolCall call=Create();\n\n\nAssertCall(call);};}}";

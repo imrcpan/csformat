@@ -236,6 +236,55 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task PreserveBlankLinesKeepsControlBoundariesWithMemberSpacing()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-control-blank-lines-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        string sourcePath = Path.Combine(root, "Input.cs");
+        string configPath = Path.Combine(root, "format.jsonc");
+        const string source = """
+            class C
+            {
+                void M()
+                {
+                    foreach (var item in Items()) {
+                        Use(item);
+                    }
+
+                    if (condition)
+                        Throw();
+
+                    Continue();
+                }
+            }
+            """;
+        try
+        {
+            await File.WriteAllTextAsync(sourcePath, source);
+            await File.WriteAllTextAsync(
+                configPath,
+                "{ \"version\": 1, \"format\": { \"blankLinesBetweenMembers\": 1, \"blankLinePolicy\": \"preserveAtMostOne\" } }");
+
+            CliResult result = await RunCli(string.Empty, "--config", configPath, sourcePath);
+            string formatted = await File.ReadAllTextAsync(sourcePath);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Contains("Use(item);\n        }\n\n        if (condition)", formatted);
+            Assert.Contains("Throw();\n\n        Continue();", formatted);
+            Assert.Equal(formatted, CSharpFormatter.Format(formatted, new FormatOptions
+            {
+                BlankLinesBetweenMembers = 1,
+                BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne
+            }).Text);
+            Assert.Empty(result.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task MultipleDiscoveredConfigFormatsFailWithConflict()
     {
         string root = Path.Combine(Path.GetTempPath(), $"csformat-config-conflict-{Guid.NewGuid():N}");

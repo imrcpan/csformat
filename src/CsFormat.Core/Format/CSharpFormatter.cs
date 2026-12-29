@@ -2623,16 +2623,26 @@ public static class CSharpFormatter
 
     private static bool IsStatementBoundary(SyntaxToken previous, SyntaxToken next)
     {
-        StatementSyntax? previousStatement = previous.Parent?.AncestorsAndSelf()
-            .OfType<StatementSyntax>()
-            .FirstOrDefault();
-        StatementSyntax? nextStatement = next.Parent?.AncestorsAndSelf()
-            .OfType<StatementSyntax>()
-            .FirstOrDefault();
+        StatementSyntax? previousStatement = GetStatementInContainingList(previous);
+        StatementSyntax? nextStatement = GetStatementInContainingList(next);
         return previousStatement != null
             && nextStatement != null
             && previousStatement != nextStatement
             && previousStatement.Parent == nextStatement.Parent;
+    }
+
+    private static StatementSyntax? GetStatementInContainingList(SyntaxToken token)
+    {
+        for (SyntaxNode? node = token.Parent; node != null; node = node.Parent)
+        {
+            if (node is StatementSyntax statement
+                && (statement.Parent is BlockSyntax || statement.Parent is SwitchSectionSyntax))
+            {
+                return statement;
+            }
+        }
+
+        return null;
     }
 
     private static int CountLineBreaks(string text)

@@ -1547,9 +1547,6 @@ static string[] GetConfigPaths(
 {
     return configPathsCache.GetOrAdd(directory, currentDirectory =>
     {
-        string[] inheritedPaths = Directory.GetParent(currentDirectory) is DirectoryInfo parent
-            ? GetConfigPaths(parent.FullName, configPathsCache)
-            : [];
         string[] names = [".csformat.json", ".csformat.toml", ".csformat.xml", ".csformat"];
         string[] discoveredPaths = names
             .Select(name => Path.Combine(currentDirectory, name))
@@ -1560,15 +1557,18 @@ static string[] GetConfigPaths(
             throw new InvalidDataException($"Multiple configuration files found in '{currentDirectory}': {string.Join(", ", discoveredPaths.Select(Path.GetFileName))}.");
         }
 
-        if (discoveredPaths.Length == 0)
-        {
-            return inheritedPaths;
-        }
-
-        string configPath = discoveredPaths[0];
-        if (FormatConfigFileParser.HasRootMarker(configPath, File.ReadAllText(configPath)))
+        string? configPath = discoveredPaths.Length == 0 ? null : discoveredPaths[0];
+        if (configPath != null && FormatConfigFileParser.HasRootMarker(configPath, File.ReadAllText(configPath)))
         {
             return [configPath];
+        }
+
+        string[] inheritedPaths = Directory.GetParent(currentDirectory) is DirectoryInfo parent
+            ? GetConfigPaths(parent.FullName, configPathsCache)
+            : [];
+        if (configPath == null)
+        {
+            return inheritedPaths;
         }
 
         var configPaths = new string[inheritedPaths.Length + 1];

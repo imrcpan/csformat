@@ -429,6 +429,85 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task ExplainConfigCombinesEditorConfigProjectConfigsAndCommandLineOverrides()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-config-precedence-{Guid.NewGuid():N}");
+        string sourceDirectory = Path.Combine(root, "src");
+        Directory.CreateDirectory(sourceDirectory);
+        string sourcePath = Path.Combine(sourceDirectory, "Test.cs");
+        string editorConfigPath = Path.Combine(root, ".editorconfig");
+        string parentConfigPath = Path.Combine(root, ".csformat");
+        string childConfigPath = Path.Combine(sourceDirectory, ".csformat");
+        try
+        {
+            await File.WriteAllTextAsync(sourcePath, "class C{}\n");
+            await File.WriteAllTextAsync(editorConfigPath, "root = true\n[*.cs]\nindent_style = tab\nindent_size = 3\n");
+            await File.WriteAllTextAsync(
+                parentConfigPath,
+                "{ \"version\": 1, \"format\": { \"indentation\": { \"size\": 2 }, \"lineWidth\": 72 } }");
+            await File.WriteAllTextAsync(
+                childConfigPath,
+                "{ \"version\": 1, \"format\": { \"finalNewline\": false } }");
+
+            CliResult result = await RunCliInDirectory(
+                string.Empty,
+                sourceDirectory,
+                "--indent-size",
+                "6",
+                "--explain-config",
+                sourcePath);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Contains($"config: {parentConfigPath} (applied)", result.Stdout, StringComparison.Ordinal);
+            Assert.Contains($"config: {childConfigPath} (applied)", result.Stdout, StringComparison.Ordinal);
+            Assert.Contains("command-line overrides: indentSize=6", result.Stdout, StringComparison.Ordinal);
+            Assert.Contains("effective: lineWidth=72, indentSize=6, useTabs=True, finalNewline=False", result.Stdout, StringComparison.Ordinal);
+            Assert.Contains("sources: lineWidth=" + parentConfigPath + ", indentSize=command line, useTabs=EditorConfig", result.Stdout, StringComparison.Ordinal);
+            Assert.Contains("finalNewline=" + childConfigPath, result.Stdout, StringComparison.Ordinal);
+            Assert.Empty(result.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ChildRootConfigIgnoresAncestorConfigurationConflicts()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-root-marker-{Guid.NewGuid():N}");
+        string parent = Path.Combine(root, "Parent");
+        string child = Path.Combine(parent, "Child");
+        Directory.CreateDirectory(child);
+        string sourcePath = Path.Combine(child, "Test.cs");
+        string jsonConfigPath = Path.Combine(parent, ".csformat.json");
+        string tomlConfigPath = Path.Combine(parent, ".csformat.toml");
+        string childConfigPath = Path.Combine(child, ".csformat");
+        try
+        {
+            await File.WriteAllTextAsync(sourcePath, "class C{}\n");
+            await File.WriteAllTextAsync(jsonConfigPath, "{ \"version\": 1 }");
+            await File.WriteAllTextAsync(tomlConfigPath, "version = 1\n");
+            await File.WriteAllTextAsync(
+                childConfigPath,
+                "{ \"version\": 1, \"root\": true, \"format\": { \"indentation\": { \"size\": 6 } } }");
+
+            CliResult result = await RunCliInDirectory(string.Empty, child, "--explain-config", sourcePath);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Contains($"config: {childConfigPath} (applied)", result.Stdout, StringComparison.Ordinal);
+            Assert.Contains("effective: lineWidth=0, indentSize=6", result.Stdout, StringComparison.Ordinal);
+            Assert.DoesNotContain(jsonConfigPath, result.Stdout, StringComparison.Ordinal);
+            Assert.DoesNotContain(tomlConfigPath, result.Stdout, StringComparison.Ordinal);
+            Assert.Empty(result.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task StdinWritesFormattedOutputOnRepeatedPasses()
     {
         CliResult first = await RunCli("class C{}", "--stdin");

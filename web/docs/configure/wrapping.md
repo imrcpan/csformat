@@ -2,6 +2,46 @@
 
 Each wrapping setting accepts `preserve`, `onePerLine`, or `wrapWhenNeeded`. `preserve` keeps source line breaks; `onePerLine` forces breaks at the syntax boundaries named below; `wrapWhenNeeded` breaks only after the expression exceeds `format.lineWidth`. Set `format.lineWidth` to a positive integer to enable width-based wrapping.
 
+## Control statement headers
+
+Use `format.wrapping.controlHeaders` to configure parenthesized control headers independently. Supported keys are `if`, `for`, `foreach`, `while`, `doWhile`, `switch`, `catch`, `using`, `lock`, and `fixed`. Both foreach statement forms use `foreach`. An unset key preserves the source's wrapping and uses one normal indentation unit for existing line breaks.
+
+Each entry accepts `style`, `alignment`, and `indentation`. `style` uses the standard wrapping values. `onePerLine` breaks after the opening parenthesis and before binary or pattern operators in the condition; `for` also breaks at clause semicolons, and `foreach` breaks before `in`. `wrapWhenNeeded` uses `format.lineWidth`.
+
+`alignment` accepts `indent`, `beforeOpenParen`, or `afterOpenParen`. The parenthesis modes align continuation lines with the opening parenthesis column or the column immediately after it. With `indent`, `indentation` controls extra indentation units from the containing block; it accepts `0`, `1`, or `2` and defaults to `1`.
+
+```jsonc
+"wrapping": {
+  "controlHeaders": {
+    "if": { "style": "wrapWhenNeeded", "alignment": "indent", "indentation": 1 },
+    "for": { "style": "onePerLine", "alignment": "afterOpenParen" },
+    "foreach": { "style": "onePerLine", "alignment": "beforeOpenParen" }
+  }
+}
+```
+
+TOML and XML use the same setting names:
+
+```toml
+[format.wrapping.controlHeaders.if]
+style = "wrapWhenNeeded"
+alignment = "indent"
+indentation = 1
+
+[format.wrapping.controlHeaders.for]
+style = "onePerLine"
+alignment = "afterOpenParen"
+```
+
+```xml
+<wrapping>
+  <controlHeaders>
+    <if><style>wrapWhenNeeded</style><alignment>indent</alignment><indentation>1</indentation></if>
+    <for><style>onePerLine</style><alignment>afterOpenParen</alignment></for>
+  </controlHeaders>
+</wrapping>
+```
+
 ## Closing delimiters
 
 Use `format.wrapping.closingDelimiters` to place a wrapped list's closing delimiter. Each delimited category can be set independently:

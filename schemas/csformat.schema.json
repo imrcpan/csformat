@@ -205,6 +205,23 @@
             "switchExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "assignments": { "$ref": "#/$defs/listWrapStyle" },
             "queryClauses": { "$ref": "#/$defs/listWrapStyle" },
+            "controlHeaders": {
+              "type": "object",
+              "description": "Per-control statement condition wrapping, alignment, and continuation indentation.",
+              "additionalProperties": false,
+              "properties": {
+                "if": { "$ref": "#/$defs/controlHeaderWrapping" },
+                "for": { "$ref": "#/$defs/controlHeaderWrapping" },
+                "foreach": { "$ref": "#/$defs/controlHeaderWrapping" },
+                "while": { "$ref": "#/$defs/controlHeaderWrapping" },
+                "doWhile": { "$ref": "#/$defs/controlHeaderWrapping" },
+                "switch": { "$ref": "#/$defs/controlHeaderWrapping" },
+                "catch": { "$ref": "#/$defs/controlHeaderWrapping" },
+                "using": { "$ref": "#/$defs/controlHeaderWrapping" },
+                "lock": { "$ref": "#/$defs/controlHeaderWrapping" },
+                "fixed": { "$ref": "#/$defs/controlHeaderWrapping" }
+              }
+            },
             "closingDelimiters": {
               "type": "object",
               "description": "Optional category-specific placement for closing delimiters of wrapped lists.",
@@ -324,6 +341,15 @@
     },
     "closingDelimiterPlacement": {
       "enum": ["preserve", "sameLine", "nextLine"]
+    },
+    "controlHeaderWrapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "style": { "$ref": "#/$defs/listWrapStyle" },
+        "alignment": { "enum": ["indent", "beforeOpenParen", "afterOpenParen"] },
+        "indentation": { "type": "integer", "minimum": 0, "maximum": 2 }
+      }
     }
   }
 }

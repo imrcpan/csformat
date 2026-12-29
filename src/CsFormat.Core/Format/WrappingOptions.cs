@@ -70,6 +70,38 @@ public enum WrappingCategory
     QueryClauses
 }
 
+public enum ControlHeaderKind
+{
+    If,
+    For,
+    Foreach,
+    While,
+    DoWhile,
+    Switch,
+    Catch,
+    Using,
+    Lock,
+    Fixed
+}
+
+public enum ControlHeaderAlignment
+{
+    Indent,
+    BeforeOpenParen,
+    AfterOpenParen
+}
+
+public sealed record ControlHeaderWrappingOptions
+{
+    public static ControlHeaderWrappingOptions Default { get; } = new();
+
+    public ListWrapStyle Style { get; init; }
+
+    public ControlHeaderAlignment Alignment { get; init; }
+
+    public int Indentation { get; init; } = 1;
+}
+
 public enum SimpleBlockStyle
 {
     SingleLine,
@@ -94,6 +126,16 @@ public sealed record WrappingOptions
     /// <summary>Overrides keyed by category and zero-based list order in the source file.</summary>
     public ImmutableDictionary<(WrappingCategory Category, int Index), ClosingDelimiterPlacement> ClosingDelimiterOverrides { get; init; } =
         ImmutableDictionary<(WrappingCategory Category, int Index), ClosingDelimiterPlacement>.Empty;
+
+    public ImmutableDictionary<ControlHeaderKind, ControlHeaderWrappingOptions> ControlHeaders { get; init; } =
+        ImmutableDictionary<ControlHeaderKind, ControlHeaderWrappingOptions>.Empty;
+
+    public ControlHeaderWrappingOptions GetControlHeader(ControlHeaderKind kind)
+    {
+        return ControlHeaders.TryGetValue(kind, out ControlHeaderWrappingOptions? options)
+            ? options
+            : ControlHeaderWrappingOptions.Default;
+    }
 
     public int GetWidth(WrappingCategory category, int defaultWidth)
     {

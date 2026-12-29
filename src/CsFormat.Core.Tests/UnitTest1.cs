@@ -2473,6 +2473,198 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_WrapsEachConfiguredControlHeaderIndependently()
+    {
+        (ControlHeaderKind Kind, string Source, string Header, string FirstPart)[] samples =
+        [
+            (ControlHeaderKind.If, "if (firstCondition && secondCondition) Work();", "if (\n", "firstCondition"),
+            (ControlHeaderKind.For, "for (var index = 0; index < count; index++) Work();", "for (\n", "var index"),
+            (ControlHeaderKind.Foreach, "foreach (var item in values) Work(item);", "foreach (\n", "var item"),
+            (ControlHeaderKind.Foreach, "foreach (var (first, second) in values) Work(first);", "foreach (\n", "var (first, second)"),
+            (ControlHeaderKind.While, "while (firstCondition && secondCondition) Work();", "while (\n", "firstCondition"),
+            (ControlHeaderKind.DoWhile, "do Work(); while (firstCondition && secondCondition);", "while (\n", "firstCondition"),
+            (ControlHeaderKind.Switch, "switch (choice) { default: break; }", "switch (\n", "choice"),
+            (ControlHeaderKind.Catch, "try { Work(); } catch (System.Exception error) { Work(); }", "catch (\n", "System.Exception"),
+            (ControlHeaderKind.Using, "using (var resource = GetResource()) { Work(); }", "using (\n", "var resource"),
+            (ControlHeaderKind.Lock, "lock (gate) { Work(); }", "lock (\n", "gate"),
+            (ControlHeaderKind.Fixed, "fixed (int* pointer = null) { Work(); }", "fixed (\n", "int* pointer")
+        ];
+
+        foreach ((ControlHeaderKind kind, string source, string header, string firstPart) in samples)
+        {
+            var options = new FormatOptions
+            {
+                Wrapping = new WrappingOptions
+                {
+                    ControlHeaders = ImmutableDictionary<ControlHeaderKind, ControlHeaderWrappingOptions>.Empty
+                        .Add(kind, new ControlHeaderWrappingOptions { Style = ListWrapStyle.OnePerLine })
+                }
+            };
+
+            FormatResult result = CSharpFormatter.Format(source, options);
+
+            Assert.False(result.HasSyntaxErrors);
+            Assert.Contains(header, result.Text);
+            Assert.Contains(firstPart, result.Text);
+            if (kind == ControlHeaderKind.Foreach)
+            {
+                Assert.Contains(firstPart + "\n    in values", result.Text);
+            }
+            else if (kind == ControlHeaderKind.For)
+            {
+                Assert.Contains("var index = 0;\n    index\n    < count;\n    index++", result.Text);
+            }
+
+            Assert.Equal(
+                Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source).GetRoot()
+                    .DescendantTokens().Select(token => (token.RawKind, token.Text)).ToArray(),
+                Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(result.Text).GetRoot()
+                    .DescendantTokens().Select(token => (token.RawKind, token.Text)).ToArray());
+            Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+        }
+    }
+
+    [Theory]
+    [InlineData(ControlHeaderAlignment.Indent, 4)]
+    [InlineData(ControlHeaderAlignment.BeforeOpenParen, 8)]
+    [InlineData(ControlHeaderAlignment.AfterOpenParen, 9)]
+    public void Format_AlignsControlHeaderWrapsByConfiguredAnchor(ControlHeaderAlignment alignment, int expectedColumns)
+    {
+        const string source = "foreach (var item in values) Work(item);";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions
+            {
+                ControlHeaders = ImmutableDictionary<ControlHeaderKind, ControlHeaderWrappingOptions>.Empty
+                    .Add(ControlHeaderKind.Foreach, new ControlHeaderWrappingOptions
+                    {
+                        Style = ListWrapStyle.OnePerLine,
+                        Alignment = alignment
+                    })
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("foreach (\n" + new string(' ', expectedColumns) + "var item", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Theory]
+    [InlineData(ControlHeaderAlignment.BeforeOpenParen, 0)]
+    [InlineData(ControlHeaderAlignment.AfterOpenParen, 1)]
+    public void Format_AlignsControlHeadersWithNormalizedOpeningParenColumn(
+        ControlHeaderAlignment alignment,
+        int columnOffset)
+    {
+        const string source = "class C {\nvoid M() {\nif (firstCondition && secondCondition) Work();\n}\n}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions
+            {
+                ControlHeaders = ImmutableDictionary<ControlHeaderKind, ControlHeaderWrappingOptions>.Empty
+                    .Add(ControlHeaderKind.If, new ControlHeaderWrappingOptions
+                    {
+                        Style = ListWrapStyle.OnePerLine,
+                        Alignment = alignment
+                    })
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+        string headerLine = result.Text.Split('\n').Single(line => line.Contains("if (", StringComparison.Ordinal));
+        string conditionLine = result.Text.Split('\n').Single(line => line.Contains("firstCondition", StringComparison.Ordinal));
+        int openParenColumn = headerLine.IndexOf('(');
+        int conditionColumn = conditionLine.IndexOf("firstCondition", StringComparison.Ordinal);
+
+        Assert.True(openParenColumn >= 0);
+        Assert.Equal(openParenColumn + columnOffset, conditionColumn);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_WrapsPatternOperatorsInsideConfiguredControlHeaders()
+    {
+        const string source = "if (value is > 0 and < 100 or 999) Work();";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions
+            {
+                ControlHeaders = ImmutableDictionary<ControlHeaderKind, ControlHeaderWrappingOptions>.Empty
+                    .Add(ControlHeaderKind.If, new ControlHeaderWrappingOptions { Style = ListWrapStyle.OnePerLine })
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("> 0\n    and < 100", result.Text);
+        Assert.Contains("< 100\n    or 999", result.Text);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Format_UsesConfiguredControlHeaderIndentationLevels(int indentation)
+    {
+        const string source = "if (firstCondition && secondCondition) Work();";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions
+            {
+                ControlHeaders = ImmutableDictionary<ControlHeaderKind, ControlHeaderWrappingOptions>.Empty
+                    .Add(ControlHeaderKind.If, new ControlHeaderWrappingOptions
+                    {
+                        Style = ListWrapStyle.OnePerLine,
+                        Alignment = ControlHeaderAlignment.Indent,
+                        Indentation = indentation
+                    })
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("if (\n" + new string(' ', indentation * options.IndentSize) + "firstCondition", result.Text);
+        Assert.Contains("firstCondition\n" + new string(' ', indentation * options.IndentSize) + "&& secondCondition", result.Text);
+    }
+
+    [Fact]
+    public void Format_WrapsControlHeaderConditionsOnlyWhenWidthIsExceeded()
+    {
+        const string source = "if (firstCondition && secondCondition) Work();";
+        var narrowOptions = new FormatOptions
+        {
+            LineWidth = 28,
+            Wrapping = new WrappingOptions
+            {
+                ControlHeaders = ImmutableDictionary<ControlHeaderKind, ControlHeaderWrappingOptions>.Empty
+                    .Add(ControlHeaderKind.If, new ControlHeaderWrappingOptions
+                    {
+                        Style = ListWrapStyle.WrapWhenNeeded,
+                        Alignment = ControlHeaderAlignment.AfterOpenParen
+                    })
+            }
+        };
+
+        FormatResult narrow = CSharpFormatter.Format(source, narrowOptions);
+        FormatResult wide = CSharpFormatter.Format(source, narrowOptions with { LineWidth = 120 });
+
+        Assert.Contains("if (\n    firstCondition", narrow.Text);
+        Assert.Contains("firstCondition\n    && secondCondition", narrow.Text);
+        Assert.Contains("if (firstCondition && secondCondition)", wide.Text);
+    }
+
+    [Fact]
+    public void Format_UsesOneIndentLevelForPreservedControlHeaderBreaksByDefault()
+    {
+        const string source = "if (firstCondition &&\nsecondCondition) Work();";
+
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.Contains("&&\n    secondCondition", result.Text);
+    }
+
+    [Fact]
     public void Format_WrapsBinaryExpressionsOneOperatorPerLine()
     {
         const string source = "class C{void M(){var value=alpha+beta+gamma;}}";
@@ -3089,6 +3281,41 @@ public sealed class CSharpFormatterTests
 
         Assert.False(result.IsValid);
         Assert.Contains("blankLinePolicy", result.Error);
+    }
+
+    [Theory]
+    [InlineData(".csformat.jsonc", "{ \"version\": 1, \"format\": { \"wrapping\": { \"controlHeaders\": { \"if\": { \"style\": \"wrapWhenNeeded\", \"alignment\": \"afterOpenParen\", \"indentation\": 2 }, \"for\": { \"style\": \"onePerLine\", \"alignment\": \"beforeOpenParen\", \"indentation\": 0 } } } } }")]
+    [InlineData(".csformat.toml", "version = 1\n[format.wrapping.controlHeaders.if]\nstyle = \"wrapWhenNeeded\"\nalignment = \"afterOpenParen\"\nindentation = 2\n[format.wrapping.controlHeaders.for]\nstyle = \"onePerLine\"\nalignment = \"beforeOpenParen\"\nindentation = 0\n")]
+    [InlineData(".csformat.xml", "<csformat version=\"1\"><format><wrapping><controlHeaders><if><style>wrapWhenNeeded</style><alignment>afterOpenParen</alignment><indentation>2</indentation></if><for><style>onePerLine</style><alignment>beforeOpenParen</alignment><indentation>0</indentation></for></controlHeaders></wrapping></format></csformat>")]
+    public void ParseFile_ReadsControlHeaderWrapping(string path, string text)
+    {
+        FormatConfigResult result = FormatConfigFileParser.Parse(path, text, strict: true);
+
+        Assert.True(result.IsValid, result.Error);
+        ControlHeaderWrappingOptions ifHeader = result.Options!.Wrapping.GetControlHeader(ControlHeaderKind.If);
+        ControlHeaderWrappingOptions forHeader = result.Options.Wrapping.GetControlHeader(ControlHeaderKind.For);
+        ControlHeaderWrappingOptions foreachHeader = result.Options.Wrapping.GetControlHeader(ControlHeaderKind.Foreach);
+        Assert.Equal(ListWrapStyle.WrapWhenNeeded, ifHeader.Style);
+        Assert.Equal(ControlHeaderAlignment.AfterOpenParen, ifHeader.Alignment);
+        Assert.Equal(2, ifHeader.Indentation);
+        Assert.Equal(ListWrapStyle.OnePerLine, forHeader.Style);
+        Assert.Equal(ControlHeaderAlignment.BeforeOpenParen, forHeader.Alignment);
+        Assert.Equal(0, forHeader.Indentation);
+        Assert.Equal(ListWrapStyle.Preserve, foreachHeader.Style);
+        Assert.Equal(ControlHeaderAlignment.Indent, foreachHeader.Alignment);
+        Assert.Equal(1, foreachHeader.Indentation);
+    }
+
+    [Theory]
+    [InlineData("{ \"version\": 1, \"format\": { \"wrapping\": { \"controlHeaders\": { \"if\": { \"indentation\": -1 } } } } }")]
+    [InlineData("{ \"version\": 1, \"format\": { \"wrapping\": { \"controlHeaders\": { \"foreach\": { \"indentation\": 3 } } } } }")]
+    [InlineData("{ \"version\": 1, \"format\": { \"wrapping\": { \"controlHeaders\": { \"while\": { \"alignment\": \"insideParen\" } } } } }")]
+    public void Parse_RejectsInvalidControlHeaderWrapping(string text)
+    {
+        FormatConfigResult result = FormatConfigParser.Parse(text, strict: true);
+
+        Assert.False(result.IsValid);
+        Assert.Contains("wrapping.controlHeaders", result.Error, StringComparison.Ordinal);
     }
 
     [Theory]

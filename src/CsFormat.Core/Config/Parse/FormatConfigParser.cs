@@ -70,6 +70,20 @@ public static class FormatConfigParser
         ("queryClauses", WrappingCategory.QueryClauses)
     ];
 
+    private static readonly (string Name, ControlHeaderKind Kind)[] ControlHeaderKinds =
+    [
+        ("if", ControlHeaderKind.If),
+        ("for", ControlHeaderKind.For),
+        ("foreach", ControlHeaderKind.Foreach),
+        ("while", ControlHeaderKind.While),
+        ("doWhile", ControlHeaderKind.DoWhile),
+        ("switch", ControlHeaderKind.Switch),
+        ("catch", ControlHeaderKind.Catch),
+        ("using", ControlHeaderKind.Using),
+        ("lock", ControlHeaderKind.Lock),
+        ("fixed", ControlHeaderKind.Fixed)
+    ];
+
     private static readonly (string Name, WrappingCategory Category)[] ClosingDelimiterCategories =
     [
         ("arguments", WrappingCategory.Arguments),
@@ -623,6 +637,7 @@ public static class FormatConfigParser
                     "switchExpressions",
                     "assignments",
                     "queryClauses",
+                    "controlHeaders",
                     "widths",
                     "closingDelimiters",
                     "closingDelimiterOverrides");
@@ -735,6 +750,13 @@ public static class FormatConfigParser
                     collectionExpressions = collectionExpressionsValue;
                 }
 
+                ImmutableDictionary<ControlHeaderKind, ControlHeaderWrappingOptions> controlHeaders =
+                    options.Wrapping.ControlHeaders;
+                if (!ReadControlHeaders(wrappingElement, strict, warnings, ref controlHeaders, out error))
+                {
+                    return Invalid(error!);
+                }
+
                 ImmutableDictionary<WrappingCategory, int> widths = options.Wrapping.Widths;
                 if (!ReadWidthOverrides(wrappingElement, strict, warnings, ref widths, out error))
                 {
@@ -806,6 +828,7 @@ public static class FormatConfigParser
                         Assignments = assignments,
                         QueryClauses = queryClauses,
                         Widths = widths,
+                        ControlHeaders = controlHeaders,
                         ClosingDelimiters = closingDelimiters,
                         ClosingDelimiterOverrides = closingDelimiterOverrides
                     }
@@ -1264,6 +1287,130 @@ public static class FormatConfigParser
 
         category = default;
         return false;
+    }
+
+    private static bool ReadControlHeaders(
+        JsonElement parent,
+        bool strict,
+        List<string> warnings,
+        ref ImmutableDictionary<ControlHeaderKind, ControlHeaderWrappingOptions> controlHeaders,
+        out string? error)
+    {
+        error = null;
+        if (!parent.TryGetPropertyIgnoreCase("controlHeaders", out JsonElement element))
+        {
+            return true;
+        }
+
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            error = "wrapping.controlHeaders must be an object.";
+            return false;
+        }
+
+        string[] headerNames = ControlHeaderKinds.Select(header => header.Name).ToArray();
+        string? propertiesError = CheckProperties(element, strict, warnings, headerNames);
+        if (propertiesError != null)
+        {
+            error = propertiesError;
+            return false;
+        }
+
+        foreach ((string name, ControlHeaderKind kind) in ControlHeaderKinds)
+        {
+            if (!element.TryGetPropertyIgnoreCase(name, out JsonElement headerElement))
+            {
+                continue;
+            }
+
+            string prefix = $"wrapping.controlHeaders.{name}";
+            if (headerElement.ValueKind != JsonValueKind.Object)
+            {
+                error = $"{prefix} must be an object.";
+                return false;
+            }
+
+            string? headerPropertiesError = CheckProperties(headerElement, strict, warnings, "style", "alignment", "indentation");
+            if (headerPropertiesError != null)
+            {
+                error = headerPropertiesError;
+                return false;
+            }
+
+            ControlHeaderWrappingOptions configured = controlHeaders.TryGetValue(kind, out ControlHeaderWrappingOptions? existing)
+                ? existing
+                : ControlHeaderWrappingOptions.Default;
+            ListWrapStyle style = configured.Style;
+            ControlHeaderAlignment alignment = configured.Alignment;
+            int indentation = configured.Indentation;
+
+            if (headerElement.TryGetPropertyIgnoreCase("style", out JsonElement styleElement))
+            {
+                if (styleElement.ValueKind != JsonValueKind.String)
+                {
+                    error = $"{prefix}.style must be a string.";
+                    return false;
+                }
+
+                switch (styleElement.GetString()?.ToLowerInvariant())
+                {
+                    case "preserve":
+                        style = ListWrapStyle.Preserve;
+                        break;
+                    case "oneperline":
+                        style = ListWrapStyle.OnePerLine;
+                        break;
+                    case "wrapwhenneeded":
+                        style = ListWrapStyle.WrapWhenNeeded;
+                        break;
+                    default:
+                        error = $"{prefix}.style must be 'preserve', 'onePerLine', or 'wrapWhenNeeded'.";
+                        return false;
+                }
+            }
+
+            if (headerElement.TryGetPropertyIgnoreCase("alignment", out JsonElement alignmentElement))
+            {
+                if (alignmentElement.ValueKind != JsonValueKind.String)
+                {
+                    error = $"{prefix}.alignment must be a string.";
+                    return false;
+                }
+
+                switch (alignmentElement.GetString()?.ToLowerInvariant())
+                {
+                    case "indent":
+                        alignment = ControlHeaderAlignment.Indent;
+                        break;
+                    case "beforeopenparen":
+                        alignment = ControlHeaderAlignment.BeforeOpenParen;
+                        break;
+                    case "afteropenparen":
+                        alignment = ControlHeaderAlignment.AfterOpenParen;
+                        break;
+                    default:
+                        error = $"{prefix}.alignment must be 'indent', 'beforeOpenParen', or 'afterOpenParen'.";
+                        return false;
+                }
+            }
+
+            if (headerElement.TryGetPropertyIgnoreCase("indentation", out JsonElement indentationElement))
+            {
+                if (indentationElement.ValueKind != JsonValueKind.Number
+                    || !indentationElement.TryGetInt32(out indentation)
+                    || indentation is < 0 or > 2)
+                {
+                    error = $"{prefix}.indentation must be 0, 1, or 2.";
+                    return false;
+                }
+            }
+
+            controlHeaders = controlHeaders.SetItem(
+                kind,
+                configured with { Style = style, Alignment = alignment, Indentation = indentation });
+        }
+
+        return true;
     }
 
     private static bool ReadWidthOverrides(

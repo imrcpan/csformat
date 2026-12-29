@@ -71,6 +71,12 @@ public sealed record FormatResult(string Text, bool HasChanges, bool HasSyntaxEr
 
 public static class CSharpFormatter
 {
+    private readonly record struct ControlHeaderInfo(
+        ControlHeaderKind Kind,
+        SyntaxNode Owner,
+        SyntaxToken OpenParenToken,
+        SyntaxToken CloseParenToken);
+
     public static FormatResult Format(string source, FormatOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -94,6 +100,7 @@ public static class CSharpFormatter
         Dictionary<int, (WrappingCategory Category, int Index)> closingDelimiterIndexes =
             GetClosingDelimiterIndexes(tokens);
         var output = new StringBuilder(source.Length);
+        var controlHeaderOpenParenColumns = new Dictionary<int, long>();
         int previousEnd = 0;
         int depth = 0;
         SyntaxToken previous = default;
@@ -118,7 +125,8 @@ public static class CSharpFormatter
                     formatOptions,
                     source,
                     sourceNewLine,
-                    closingDelimiterIndexes);
+                    closingDelimiterIndexes,
+                    controlHeaderOpenParenColumns);
             }
 
             if (token.IsKind(SyntaxKind.EndOfFileToken))
@@ -132,6 +140,11 @@ public static class CSharpFormatter
             }
 
             output.Append(token.Text);
+            if (TryGetControlHeader(token, out ControlHeaderInfo header)
+                && token == header.OpenParenToken)
+            {
+                controlHeaderOpenParenColumns[token.SpanStart] = GetOutputColumn(output, formatOptions.TabWidth) - 1;
+            }
 
             if (token.IsKind(SyntaxKind.OpenBraceToken))
             {
@@ -177,9 +190,34 @@ public static class CSharpFormatter
         FormatOptions options,
         string source,
         string sourceNewLine,
-        IReadOnlyDictionary<int, (WrappingCategory Category, int Index)> closingDelimiterIndexes)
+        IReadOnlyDictionary<int, (WrappingCategory Category, int Index)> closingDelimiterIndexes,
+        IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns)
     {
-        if (TryAppendLineCommentGap(output, gap, previous, next, depth, indentation, options, source))
+        if (TryAppendLineCommentGap(
+                output,
+                gap,
+                previous,
+                next,
+                depth,
+                indentation,
+                options,
+                source,
+                controlHeaderOpenParenColumns))
+        {
+            return;
+        }
+
+        if (TryAppendControlHeaderWrapGap(
+                output,
+                gap,
+                previous,
+                next,
+                depth,
+                indentation,
+                options,
+                source,
+                sourceNewLine,
+                controlHeaderOpenParenColumns))
         {
             return;
         }
@@ -194,7 +232,8 @@ public static class CSharpFormatter
                 options,
                 source,
                 sourceNewLine,
-                closingDelimiterIndexes))
+                closingDelimiterIndexes,
+                controlHeaderOpenParenColumns))
         {
             return;
         }
@@ -240,7 +279,7 @@ public static class CSharpFormatter
                 output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             }
 
-            AppendContinuationIndent(output, indentation, next, source, options, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
             return;
         }
 
@@ -251,98 +290,98 @@ public static class CSharpFormatter
             string newLine = GetNewLine(gap, options.NewLine, sourceNewLine);
             output.Append(newLine);
             output.Append(newLine);
-            AppendContinuationIndent(output, indentation, next, source, options, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapIsExpression(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapAsExpression(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapWithExpression(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapCheckedExpression(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapDefaultExpression(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapStackAllocExpression(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapNewExpression(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapThrowOperand(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapPrefixKeywordOperand(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapPrefixUnaryOperand(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapAwaitOperand(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapCastOperand(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapExpressionBody(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
@@ -352,14 +391,14 @@ public static class CSharpFormatter
             int continuationDepth = HasLineBreak(source, previous.Span.End, next.SpanStart)
                 ? depth
                 : depth + 1;
-            AppendContinuationIndent(output, indentation, next, source, options, continuationDepth);
+            AppendContinuationIndent(output, indentation, next, source, options, continuationDepth, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapConditionalExpression(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
@@ -368,7 +407,7 @@ public static class CSharpFormatter
             || ShouldWrapSwitchExpressionEnd(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + (next.IsKind(SyntaxKind.CloseBraceToken) ? 0 : 1));
+            AppendContinuationIndent(output, indentation, next, source, options, depth + (next.IsKind(SyntaxKind.CloseBraceToken) ? 0 : 1), controlHeaderOpenParenColumns);
             return;
         }
 
@@ -378,42 +417,42 @@ public static class CSharpFormatter
             int continuationDepth = options.AssignmentContinuationIndent.HasValue
                 ? depth + options.AssignmentContinuationIndent.Value
                 : depth + 1;
-            AppendContinuationIndent(output, indentation, next, source, options, continuationDepth);
+            AppendContinuationIndent(output, indentation, next, source, options, continuationDepth, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapPattern(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapRangeExpression(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapBinaryExpression(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
         if (ShouldWrapConditionalAccessChain(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
         if (next.IsKind(SyntaxKind.DotToken) && ShouldWrapFluentChain(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
@@ -431,14 +470,14 @@ public static class CSharpFormatter
             && ShouldWrapList(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
             return;
         }
 
         if (previous.IsKind(SyntaxKind.CommaToken) && ShouldWrapList(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
             return;
         }
 
@@ -458,7 +497,7 @@ public static class CSharpFormatter
             && ShouldWrapList(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
             return;
         }
 
@@ -468,7 +507,7 @@ public static class CSharpFormatter
             if (tokenNewLine.Value)
             {
                 output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-                AppendContinuationIndent(output, indentation, next, source, options, depth);
+                AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
             }
             else
             {
@@ -481,7 +520,7 @@ public static class CSharpFormatter
         if (ShouldWrapQueryClause(next, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1);
+            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
             return;
         }
 
@@ -520,7 +559,7 @@ public static class CSharpFormatter
         if (previous.IsKind(SyntaxKind.ColonToken) && previous.Parent is SwitchLabelSyntax)
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
             return;
         }
 
@@ -535,7 +574,7 @@ public static class CSharpFormatter
                 || previous.Parent is YieldStatementSyntax))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
             return;
         }
 
@@ -548,7 +587,7 @@ public static class CSharpFormatter
         if (previous.IsKind(SyntaxKind.CloseBraceToken) && IsStatementStart(next))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
             return;
         }
 
@@ -558,7 +597,7 @@ public static class CSharpFormatter
             && !next.IsKind(SyntaxKind.CloseBraceToken))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
             return;
         }
 
@@ -567,7 +606,7 @@ public static class CSharpFormatter
             && !IsConditionalListBrace(next, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
             return;
         }
 
@@ -592,7 +631,7 @@ public static class CSharpFormatter
             if (placement == BracePlacement.NextLine)
             {
                 output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-                AppendContinuationIndent(output, indentation, next, source, options, depth);
+                AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
                 return;
             }
         }
@@ -629,7 +668,7 @@ public static class CSharpFormatter
 
         if (lineStart)
         {
-            AppendContinuationIndent(output, indentation, next, source, options, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
         }
     }
 
@@ -844,7 +883,8 @@ public static class CSharpFormatter
         FormatOptions options,
         string source,
         string sourceNewLine,
-        IReadOnlyDictionary<int, (WrappingCategory Category, int Index)> closingDelimiterIndexes)
+        IReadOnlyDictionary<int, (WrappingCategory Category, int Index)> closingDelimiterIndexes,
+        IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns)
     {
         bool hasInlineBlockComment = TryGetInlineBlockCommentBounds(
             gap,
@@ -901,7 +941,7 @@ public static class CSharpFormatter
             }
 
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
         }
         else if (hasInlineBlockComment)
         {
@@ -1483,6 +1523,246 @@ public static class CSharpFormatter
 
         return options.Wrapping.RangeExpressions == ListWrapStyle.WrapWhenNeeded
             && ExceedsWidth(expression, source, options.Wrapping.GetWidth(WrappingCategory.RangeExpressions, options.LineWidth), options.TabWidth);
+    }
+
+    private static bool TryAppendControlHeaderWrapGap(
+        StringBuilder output,
+        string gap,
+        SyntaxToken previous,
+        SyntaxToken next,
+        int depth,
+        string indentation,
+        FormatOptions options,
+        string source,
+        string sourceNewLine,
+        IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns)
+    {
+        if (!IsWhitespace(gap)
+            || gap.IndexOfAny(['\r', '\n']) >= 0
+            || !TryGetControlHeaderForGap(previous, next, out ControlHeaderInfo header)
+            || !options.Wrapping.ControlHeaders.TryGetValue(header.Kind, out ControlHeaderWrappingOptions? configured)
+            || configured.Style == ListWrapStyle.Preserve
+            || !ShouldWrapControlHeaderAtGap(previous, next, header, configured, source, options))
+        {
+            return false;
+        }
+
+        output.Append(GetNewLine(gap, sourceNewLine));
+        AppendControlHeaderIndent(
+            output,
+            indentation,
+            next,
+            source,
+            options,
+            depth,
+            header,
+            configured,
+            controlHeaderOpenParenColumns);
+        return true;
+    }
+
+    private static bool ShouldWrapControlHeaderAtGap(
+        SyntaxToken previous,
+        SyntaxToken next,
+        ControlHeaderInfo header,
+        ControlHeaderWrappingOptions configured,
+        string source,
+        FormatOptions options)
+    {
+        if (configured.Style == ListWrapStyle.WrapWhenNeeded
+            && !ExceedsControlHeaderWidth(header, source, options.LineWidth, options.TabWidth))
+        {
+            return false;
+        }
+
+        if (previous == header.OpenParenToken)
+        {
+            return true;
+        }
+
+        if (next.Parent is BinaryExpressionSyntax binary && binary.OperatorToken == next)
+        {
+            return true;
+        }
+
+        if (next.Parent is BinaryPatternSyntax pattern && pattern.OperatorToken == next)
+        {
+            return true;
+        }
+
+        if (header.Kind == ControlHeaderKind.For
+            && previous.IsKind(SyntaxKind.SemicolonToken)
+            && previous.Parent == header.Owner)
+        {
+            return true;
+        }
+
+        return header.Kind == ControlHeaderKind.Foreach
+            && next.IsKind(SyntaxKind.InKeyword)
+            && next.Parent == header.Owner;
+    }
+
+    private static bool ExceedsControlHeaderWidth(
+        ControlHeaderInfo header,
+        string source,
+        int lineWidth,
+        int tabWidth)
+    {
+        int start = header.OpenParenToken.SpanStart;
+        int end = header.CloseParenToken.Span.End;
+        if (lineWidth == 0 || HasLineBreak(source, start, end))
+        {
+            return false;
+        }
+
+        while (start > 0 && source[start - 1] != '\r' && source[start - 1] != '\n')
+        {
+            start--;
+        }
+
+        return AdvanceColumn(source.AsSpan(start, end - start), 0, tabWidth) > lineWidth;
+    }
+
+    private static bool TryGetControlHeaderForGap(
+        SyntaxToken previous,
+        SyntaxToken next,
+        out ControlHeaderInfo header)
+    {
+        if (TryGetControlHeader(next, out header))
+        {
+            return true;
+        }
+
+        return TryGetControlHeader(previous, out header);
+    }
+
+    private static bool TryGetControlHeader(SyntaxToken token, out ControlHeaderInfo header)
+    {
+        for (SyntaxNode? node = token.Parent; node != null; node = node.Parent)
+        {
+            switch (node)
+            {
+                case IfStatementSyntax statement when IsControlHeaderToken(token, statement.OpenParenToken, statement.CloseParenToken):
+                    header = new ControlHeaderInfo(ControlHeaderKind.If, statement, statement.OpenParenToken, statement.CloseParenToken);
+                    return true;
+                case ForStatementSyntax statement when IsControlHeaderToken(token, statement.OpenParenToken, statement.CloseParenToken):
+                    header = new ControlHeaderInfo(ControlHeaderKind.For, statement, statement.OpenParenToken, statement.CloseParenToken);
+                    return true;
+                case ForEachStatementSyntax statement when IsControlHeaderToken(token, statement.OpenParenToken, statement.CloseParenToken):
+                    header = new ControlHeaderInfo(ControlHeaderKind.Foreach, statement, statement.OpenParenToken, statement.CloseParenToken);
+                    return true;
+                case ForEachVariableStatementSyntax statement when IsControlHeaderToken(token, statement.OpenParenToken, statement.CloseParenToken):
+                    header = new ControlHeaderInfo(ControlHeaderKind.Foreach, statement, statement.OpenParenToken, statement.CloseParenToken);
+                    return true;
+                case WhileStatementSyntax statement when IsControlHeaderToken(token, statement.OpenParenToken, statement.CloseParenToken):
+                    header = new ControlHeaderInfo(ControlHeaderKind.While, statement, statement.OpenParenToken, statement.CloseParenToken);
+                    return true;
+                case DoStatementSyntax statement when IsControlHeaderToken(token, statement.OpenParenToken, statement.CloseParenToken):
+                    header = new ControlHeaderInfo(ControlHeaderKind.DoWhile, statement, statement.OpenParenToken, statement.CloseParenToken);
+                    return true;
+                case SwitchStatementSyntax statement when IsControlHeaderToken(token, statement.OpenParenToken, statement.CloseParenToken):
+                    header = new ControlHeaderInfo(ControlHeaderKind.Switch, statement, statement.OpenParenToken, statement.CloseParenToken);
+                    return true;
+                case CatchDeclarationSyntax declaration when IsControlHeaderToken(token, declaration.OpenParenToken, declaration.CloseParenToken):
+                    header = new ControlHeaderInfo(ControlHeaderKind.Catch, declaration, declaration.OpenParenToken, declaration.CloseParenToken);
+                    return true;
+                case UsingStatementSyntax statement when IsControlHeaderToken(token, statement.OpenParenToken, statement.CloseParenToken):
+                    header = new ControlHeaderInfo(ControlHeaderKind.Using, statement, statement.OpenParenToken, statement.CloseParenToken);
+                    return true;
+                case LockStatementSyntax statement when IsControlHeaderToken(token, statement.OpenParenToken, statement.CloseParenToken):
+                    header = new ControlHeaderInfo(ControlHeaderKind.Lock, statement, statement.OpenParenToken, statement.CloseParenToken);
+                    return true;
+                case FixedStatementSyntax statement when IsControlHeaderToken(token, statement.OpenParenToken, statement.CloseParenToken):
+                    header = new ControlHeaderInfo(ControlHeaderKind.Fixed, statement, statement.OpenParenToken, statement.CloseParenToken);
+                    return true;
+            }
+        }
+
+        header = default;
+        return false;
+    }
+
+    private static bool IsControlHeaderToken(SyntaxToken token, SyntaxToken openParenToken, SyntaxToken closeParenToken)
+    {
+        return openParenToken.RawKind != 0
+            && closeParenToken.RawKind != 0
+            && token.SpanStart >= openParenToken.SpanStart
+            && token.Span.End <= closeParenToken.Span.End;
+    }
+
+    private static void AppendControlHeaderIndent(
+        StringBuilder output,
+        string indentation,
+        SyntaxToken token,
+        string source,
+        FormatOptions options,
+        int depth,
+        ControlHeaderInfo header,
+        ControlHeaderWrappingOptions configured,
+        IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns)
+    {
+        if (configured.Alignment != ControlHeaderAlignment.Indent)
+        {
+            long column = controlHeaderOpenParenColumns.TryGetValue(header.OpenParenToken.SpanStart, out long formattedColumn)
+                ? formattedColumn
+                : GetSourceColumn(header.OpenParenToken.SpanStart, source, options.TabWidth);
+            if (configured.Alignment == ControlHeaderAlignment.AfterOpenParen)
+            {
+                column++;
+            }
+
+            AppendIndentToColumn(output, column, options);
+            return;
+        }
+
+        AppendIndent(
+            output,
+            indentation,
+            depth + configured.Indentation + GetContinuationIndentExtra(token, source, options));
+    }
+
+    private static long GetOutputColumn(StringBuilder output, int tabWidth)
+    {
+        int lineStart = output.Length;
+        while (lineStart > 0 && output[lineStart - 1] != '\r' && output[lineStart - 1] != '\n')
+        {
+            lineStart--;
+        }
+
+        long column = 0;
+        for (int index = lineStart; index < output.Length; index++)
+        {
+            column += output[index] == '\t' ? tabWidth - column % tabWidth : 1;
+        }
+
+        return column;
+    }
+
+    private static long GetSourceColumn(int position, string source, int tabWidth)
+    {
+        int lineStart = position;
+        while (lineStart > 0 && source[lineStart - 1] != '\r' && source[lineStart - 1] != '\n')
+        {
+            lineStart--;
+        }
+
+        return AdvanceColumn(source.AsSpan(lineStart, position - lineStart), 0, tabWidth);
+    }
+
+    private static void AppendIndentToColumn(StringBuilder output, long targetColumn, FormatOptions options)
+    {
+        long column = 0;
+        while (options.UseTabs && column + options.TabWidth - column % options.TabWidth <= targetColumn)
+        {
+            output.Append('\t');
+            column += options.TabWidth - column % options.TabWidth;
+        }
+
+        while (column < targetColumn)
+        {
+            output.Append(' ');
+            column++;
+        }
     }
 
     private static bool ShouldWrapBinaryExpression(SyntaxToken token, string source, FormatOptions options)
@@ -2599,7 +2879,8 @@ public static class CSharpFormatter
         int depth,
         string indentation,
         FormatOptions options,
-        string source)
+        string source,
+        IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns)
     {
         if (!options.SpaceBeforeLineComment || previous.RawKind == 0)
         {
@@ -2632,7 +2913,7 @@ public static class CSharpFormatter
             && trailingIndentStart > commentStart
             && (gap[trailingIndentStart - 1] == '\n' || gap[trailingIndentStart - 1] == '\r'))
         {
-            AppendContinuationIndent(output, indentation, next, source, options, depth);
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
         }
 
         return true;
@@ -2657,8 +2938,24 @@ public static class CSharpFormatter
         SyntaxToken token,
         string source,
         FormatOptions options,
-        int depth)
+        int depth,
+        IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns)
     {
+        if (TryGetControlHeader(token, out ControlHeaderInfo header))
+        {
+            AppendControlHeaderIndent(
+                output,
+                indentation,
+                token,
+                source,
+                options,
+                depth,
+                header,
+                options.Wrapping.GetControlHeader(header.Kind),
+                controlHeaderOpenParenColumns);
+            return;
+        }
+
         AppendIndent(output, indentation, depth + GetContinuationIndentExtra(token, source, options));
     }
 
@@ -2705,6 +3002,16 @@ public static class CSharpFormatter
                 throw new ArgumentOutOfRangeException(
                     nameof(options),
                     $"Wrapping width for {category} must be positive.");
+            }
+        }
+
+        foreach ((ControlHeaderKind kind, ControlHeaderWrappingOptions header) in options.Wrapping.ControlHeaders)
+        {
+            if (header.Indentation is < 0 or > 2)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(options),
+                    $"Control header indentation for {kind} must be 0, 1, or 2.");
             }
         }
 

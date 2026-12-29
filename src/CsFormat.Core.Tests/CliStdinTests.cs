@@ -284,6 +284,44 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task StdinFilenameLoadsInheritedProjectConfigurations()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-stdin-config-chain-{Guid.NewGuid():N}");
+        string sourceDirectory = Path.Combine(root, "src");
+        Directory.CreateDirectory(sourceDirectory);
+        string sourcePath = Path.Combine(sourceDirectory, "Input.cs");
+        string parentConfigPath = Path.Combine(root, ".csformat");
+        string childConfigPath = Path.Combine(sourceDirectory, ".csformat");
+        try
+        {
+            await File.WriteAllTextAsync(sourcePath, string.Empty);
+            await File.WriteAllTextAsync(
+                parentConfigPath,
+                "{ \"version\": 1, \"format\": { \"indentation\": { \"size\": 2 } } }");
+            await File.WriteAllTextAsync(
+                childConfigPath,
+                "{ \"version\": 1, \"format\": { \"finalNewline\": false } }");
+
+            CliResult result = await RunCli(
+                "class C{void M(){int value=1;}}",
+                "--stdin",
+                "--stdin-filename",
+                sourcePath);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Contains("\n  void M()", result.Stdout, StringComparison.Ordinal);
+            Assert.Contains("\n  { int value = 1; }", result.Stdout, StringComparison.Ordinal);
+            Assert.False(result.Stdout.EndsWith("\n", StringComparison.Ordinal));
+            Assert.Empty(result.Stderr);
+            Assert.Equal(string.Empty, await File.ReadAllTextAsync(sourcePath));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ExplicitConfigPathControlsFormattingOutsideSourceDirectory()
     {
         string root = Path.Combine(Path.GetTempPath(), $"csformat-config-{Guid.NewGuid():N}");
@@ -337,6 +375,37 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task NoConfigSkipsEditorConfigFiles()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-no-editorconfig-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        string sourcePath = Path.Combine(root, "Input.cs");
+        string editorConfigPath = Path.Combine(root, ".editorconfig");
+        try
+        {
+            await File.WriteAllTextAsync(sourcePath, "class C{}");
+            await File.WriteAllTextAsync(
+                editorConfigPath,
+                "root = true\n[*.cs]\ninsert_final_newline = false\n");
+
+            CliResult result = await RunCli(string.Empty, "--no-config", sourcePath);
+            CliResult stdin = await RunCli("class C{}", "--no-config", "--stdin", "--stdin-filename", sourcePath);
+            string formatted = await File.ReadAllTextAsync(sourcePath);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(0, stdin.ExitCode);
+            Assert.EndsWith("\n", formatted, StringComparison.Ordinal);
+            Assert.EndsWith("\n", stdin.Stdout, StringComparison.Ordinal);
+            Assert.Empty(result.Stderr);
+            Assert.Empty(stdin.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ListFilesReportsSelectedFilesWithoutFormatting()
     {
         string root = Path.Combine(Path.GetTempPath(), $"csformat-list-{Guid.NewGuid():N}");
@@ -359,6 +428,35 @@ public sealed class CliStdinTests
             Assert.Equal(new[] { first, second, string.Empty }, outputLines[1..]);
             Assert.Empty(result.Stderr);
             Assert.Equal("class First{}\n", await File.ReadAllTextAsync(first));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ListFilesReturnsFailureForInvalidStrictConfig()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-list-strict-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        string sourcePath = Path.Combine(root, "Input.cs");
+        string configPath = Path.Combine(root, ".csformat");
+        try
+        {
+            await File.WriteAllTextAsync(sourcePath, "class C{}\n");
+            await File.WriteAllTextAsync(configPath, "{ \"version\": 1, \"unknownSetting\": true }");
+
+            CliResult result = await RunCliInDirectory(
+                string.Empty,
+                root,
+                "--list-files",
+                "--strict-config",
+                sourcePath);
+
+            Assert.Equal(3, result.ExitCode);
+            Assert.Contains(sourcePath, result.Stdout, StringComparison.Ordinal);
+            Assert.Contains("unknownSetting", result.Stderr, StringComparison.Ordinal);
         }
         finally
         {
@@ -473,7 +571,47 @@ public sealed class CliStdinTests
     }
 
     [Fact]
-    public async Task ChildRootConfigIgnoresAncestorConfigurationConflicts()
+    public async Task ExplainConfigKeepsAncestorFileExclusionsEffectiveAfterChildOverrides()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-explain-selection-{Guid.NewGuid():N}");
+        string sourceDirectory = Path.Combine(root, "src");
+        Directory.CreateDirectory(sourceDirectory);
+        string sourcePath = Path.Combine(sourceDirectory, "Input.cs");
+        string parentConfigPath = Path.Combine(root, ".csformat");
+        string childConfigPath = Path.Combine(sourceDirectory, ".csformat");
+        try
+        {
+            await File.WriteAllTextAsync(sourcePath, "class C{}\n");
+            await File.WriteAllTextAsync(
+                parentConfigPath,
+                "{ \"version\": 1, \"files\": { \"exclude\": [\"src/Input.cs\"] } }");
+            await File.WriteAllTextAsync(
+                childConfigPath,
+                "{ \"version\": 1, \"overrides\": [{ \"include\": [\"Input.cs\"], \"format\": { \"enabled\": true } }] }");
+
+            CliResult explanation = await RunCliInDirectory(string.Empty, sourceDirectory, "--explain-config", sourcePath);
+            CliResult listing = await RunCliInDirectory(string.Empty, sourceDirectory, "--list-files", sourcePath);
+
+            Assert.Equal(0, explanation.ExitCode);
+            Assert.Contains("files: excluded", explanation.Stdout, StringComparison.Ordinal);
+            Assert.Contains("override: enabled (Input.cs)", explanation.Stdout, StringComparison.Ordinal);
+            Assert.Contains("selected: False", explanation.Stdout, StringComparison.Ordinal);
+            Assert.Equal(0, listing.ExitCode);
+            Assert.DoesNotContain(sourcePath, listing.Stdout, StringComparison.Ordinal);
+            Assert.Empty(explanation.Stderr);
+            Assert.Empty(listing.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(".csformat", "{ \"version\": 1, \"root\": true, \"format\": { \"indentation\": { \"size\": 6 } } }")]
+    [InlineData(".csformat.toml", "version = 1\nroot = true\n[format.indentation]\nsize = 6\n")]
+    [InlineData(".csformat.xml", "<CsFormat Version=\"1\" Root=\"true\"><Format><Indentation><Size>6</Size></Indentation></Format></CsFormat>")]
+    public async Task ChildRootConfigIgnoresAncestorConfigurationConflicts(string childConfigName, string childConfigText)
     {
         string root = Path.Combine(Path.GetTempPath(), $"csformat-root-marker-{Guid.NewGuid():N}");
         string parent = Path.Combine(root, "Parent");
@@ -482,15 +620,13 @@ public sealed class CliStdinTests
         string sourcePath = Path.Combine(child, "Test.cs");
         string jsonConfigPath = Path.Combine(parent, ".csformat.json");
         string tomlConfigPath = Path.Combine(parent, ".csformat.toml");
-        string childConfigPath = Path.Combine(child, ".csformat");
+        string childConfigPath = Path.Combine(child, childConfigName);
         try
         {
             await File.WriteAllTextAsync(sourcePath, "class C{}\n");
             await File.WriteAllTextAsync(jsonConfigPath, "{ \"version\": 1 }");
             await File.WriteAllTextAsync(tomlConfigPath, "version = 1\n");
-            await File.WriteAllTextAsync(
-                childConfigPath,
-                "{ \"version\": 1, \"root\": true, \"format\": { \"indentation\": { \"size\": 6 } } }");
+            await File.WriteAllTextAsync(childConfigPath, childConfigText);
 
             CliResult result = await RunCliInDirectory(string.Empty, child, "--explain-config", sourcePath);
 
@@ -505,6 +641,21 @@ public sealed class CliStdinTests
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task StdinRejectsConfigValidationWithClearDiagnostic()
+    {
+        CliResult result = await RunCli(
+            "class C{}",
+            "--stdin",
+            "--stdin-filename",
+            "Input.cs",
+            "--validate-config");
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Contains("--validate-config", result.Stderr, StringComparison.Ordinal);
+        Assert.Empty(result.Stdout);
     }
 
     [Fact]

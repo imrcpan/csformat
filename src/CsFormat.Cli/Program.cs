@@ -308,7 +308,7 @@ if (checkConfig)
         return 0;
     }
 
-    FormatOptions defaults = EditorConfigParser.Parse(sourcePath);
+    FormatOptions defaults = GetEditorOptions(sourcePath, noConfig);
     int configFailures = 0;
     foreach (string configPath in configPaths)
     {
@@ -359,7 +359,7 @@ if (stdinMode)
 {
     if (paths.Count > 0 || includePatterns.Count > 0 || excludePatterns.Count > 0 || explainConfig || listFiles || validateConfig)
     {
-        Console.Error.WriteLine("--stdin cannot be combined with paths, file filters, --explain-config, or file listing options.");
+        Console.Error.WriteLine("--stdin cannot be combined with paths, file filters, --validate-config, --explain-config, or file listing options.");
         return 2;
     }
 
@@ -369,7 +369,7 @@ if (stdinMode)
     {
         if (stdinFilenameOverride != null)
         {
-            stdinOptions = EditorConfigParser.Parse(stdinFilenameOverride);
+            stdinOptions = GetEditorOptions(stdinFilenameOverride, noConfig);
         }
 
         string[] stdinConfigPaths = stdinFilenameOverride == null && configPathOverride == null
@@ -538,7 +538,7 @@ if (validateConfig)
         {
             try
             {
-                FormatOptions editorOptions = EditorConfigParser.Parse(path);
+                FormatOptions editorOptions = GetEditorOptions(path, noConfig);
                 List<(string Path, FormatConfigResult Config)> configs = LoadConfigChain(
                     path, editorOptions, configCache, configPathsCache, strictConfig, configPathOverride, noConfig);
                 if (configs.Count == 0)
@@ -584,7 +584,7 @@ if (explainConfig)
     {
         try
         {
-            FormatOptions editorOptions = EditorConfigParser.Parse(path);
+            FormatOptions editorOptions = GetEditorOptions(path, noConfig);
             List<(string Path, FormatConfigResult Config)> configs = LoadConfigChain(
                 path, editorOptions, configCache, configPathsCache, strictConfig, configPathOverride, noConfig);
             FormatOptions effective = configs.Count == 0
@@ -635,7 +635,7 @@ if (listFiles)
         Console.WriteLine(path);
     }
 
-    return 0;
+    return reportedConfigErrors.Count > 0 ? 3 : 0;
 }
 
 var outputTexts = new string?[inputPaths.Count];
@@ -653,7 +653,7 @@ Parallel.For(
         string path = inputPaths[index];
         try
         {
-            FormatOptions editorOptions = EditorConfigParser.Parse(path);
+            FormatOptions editorOptions = GetEditorOptions(path, noConfig);
             FormatOptions? options = editorOptions;
             foreach (string configPath in FindConfigPaths(path, configPathsCache, configPathOverride, noConfig))
             {
@@ -888,7 +888,7 @@ async Task<int> ProcessWorkspaceStreaming(string root)
             {
                 try
                 {
-                    FormatOptions editorOptions = EditorConfigParser.Parse(path);
+                    FormatOptions editorOptions = GetEditorOptions(path, noConfig);
                     FormatOptions? options = editorOptions;
                     bool configFailed = false;
                     bool enabled = true;
@@ -1270,7 +1270,7 @@ static bool MatchesConfiguredFiles(
     List<(string Path, FormatConfigResult Config)> configs;
     try
     {
-        FormatOptions editorOptions = EditorConfigParser.Parse(sourcePath);
+        FormatOptions editorOptions = GetEditorOptions(sourcePath, noConfig);
         configs = LoadConfigChain(sourcePath, editorOptions, configCache, configPathsCache, strictConfig, configPathOverride, noConfig);
     }
     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
@@ -1380,6 +1380,7 @@ static void WriteConfigExplanation(
     string? lineEndingOverride)
 {
     bool selected = true;
+    bool enabled = true;
     Console.WriteLine($"{sourcePath}:");
     if (configs.Count == 0)
     {
@@ -1413,14 +1414,14 @@ static void WriteConfigExplanation(
             {
                 if (formatOverride.Include.Any(pattern => MatchesGlob(pattern, relativePath)))
                 {
-                    selected = formatOverride.Enabled;
+                    enabled = formatOverride.Enabled;
                     Console.WriteLine($"    override: {(formatOverride.Enabled ? "enabled" : "disabled")} ({string.Join(", ", formatOverride.Include)})");
                 }
             }
         }
     }
 
-    Console.WriteLine($"  selected: {selected}");
+    Console.WriteLine($"  selected: {selected && enabled}");
     var commandLineOverrides = new List<string>();
     if (lineWidthOverride != null)
     {
@@ -1519,6 +1520,11 @@ static void WriteConfigExplanation(
 
     Console.WriteLine($"  sources: lineWidth={lineWidthSource}, indentSize={indentSizeSource}, useTabs={useTabsSource}, finalNewline={finalNewlineSource}, lineEnding={lineEndingSource}");
     Console.WriteLine($"  effective: lineWidth={effective.LineWidth}, indentSize={effective.IndentSize}, useTabs={effective.UseTabs}, finalNewline={effective.FinalNewline}, lineEnding={effective.NewLine switch { "\n" => "lf", "\r\n" => "crlf", _ => "preserve" }}");
+}
+
+static FormatOptions GetEditorOptions(string sourcePath, bool noConfig)
+{
+    return noConfig ? new FormatOptions() : EditorConfigParser.Parse(sourcePath);
 }
 
 static string[] FindConfigPaths(

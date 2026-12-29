@@ -1869,6 +1869,32 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Parse_MatchesSlashRelativeEditorConfigGlobsAtZeroAndNestedDepths()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-editorconfig-glob-{Guid.NewGuid():N}");
+        string directDirectory = Path.Combine(root, "src");
+        string nestedDirectory = Path.Combine(directDirectory, "deep", "nested");
+        Directory.CreateDirectory(nestedDirectory);
+        string configPath = Path.Combine(root, ".editorconfig");
+        try
+        {
+            File.WriteAllText(
+                configPath,
+                "root = true\n[src/**/*.cs]\nindent_size = 3\n[src/deep/**/*.cs]\nindent_size = 5\n");
+
+            FormatOptions direct = EditorConfigParser.Parse(Path.Combine(directDirectory, "Input.cs"));
+            FormatOptions nested = EditorConfigParser.Parse(Path.Combine(nestedDirectory, "Input.cs"));
+
+            Assert.Equal(3, direct.IndentSize);
+            Assert.Equal(5, nested.IndentSize);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Format_ConfiguresGenericDelimiterSpacingWithoutChangingComparisons()
     {
         const string source = "class C<T>{System.Collections.Generic.List<T> Values;bool M(int x,int y){return x<y;}}";
@@ -2926,6 +2952,92 @@ public sealed class CSharpFormatterTests
         Assert.True(xml.IsValid, xml.Error);
         Assert.Equal(103, xml.Options!.LineWidth);
         Assert.True(xml.Options.FinalNewline);
+    }
+
+    [Fact]
+    public void ParseFile_ReadsSingleXmlFilePatterns()
+    {
+        const string text = "<CsFormat Version=\"1\"><Files><Include>src/**/*.cs</Include><Exclude>src/Generated/**</Exclude></Files><Format><Wrapping><ClosingDelimiterOverrides><Override><Category>parameters</Category><Index>1</Index><Placement>sameLine</Placement></Override></ClosingDelimiterOverrides></Wrapping></Format></CsFormat>";
+
+        FormatConfigResult result = FormatConfigFileParser.Parse("project/.csformat.xml", text, strict: true);
+
+        Assert.True(result.IsValid, result.Error);
+        Assert.Equal(["src/**/*.cs"], result.Files!.Include);
+        Assert.Equal(["src/Generated/**"], result.Files.Exclude);
+        Assert.Equal(
+            ClosingDelimiterPlacement.SameLine,
+            result.Options!.Wrapping.ClosingDelimiterOverrides[(WrappingCategory.Parameters, 1)]);
+    }
+
+    [Fact]
+    public void ParseFile_ReadsMultilineTomlFilePatterns()
+    {
+        const string text = """
+            version = 1
+            root = true
+            [files]
+            include = [
+                "src/**/*.cs",
+                "src/**/*.csx",
+            ]
+            exclude = [
+                "src/Generated/**"
+            ]
+            """;
+
+        FormatConfigResult result = FormatConfigFileParser.Parse("project/.csformat.toml", text, strict: true);
+
+        Assert.True(result.IsValid, result.Error);
+        Assert.True(result.StopsInheritance);
+        Assert.Equal(["src/**/*.cs", "src/**/*.csx"], result.Files!.Include);
+        Assert.Equal(["src/Generated/**"], result.Files.Exclude);
+    }
+
+    [Theory]
+    [InlineData(".csformat", "{ \"version\": 1, \"overrides\": [{ \"include\": [\"**/*.g.cs\"], \"format\": { \"enabled\": false } }] }")]
+    [InlineData(".csformat.toml", "version = 1\n[[overrides]]\ninclude = [\"**/*.g.cs\"]\nformat = { enabled = false }\n")]
+    [InlineData(".csformat.toml", "version = 1\n[[overrides]]\ninclude = [\"**/*.g.cs\"]\n[overrides.format]\nenabled = false\n")]
+    [InlineData(".csformat.xml", "<CsFormat Version=\"1\"><Overrides><Include>**/*.g.cs</Include><Format><Enabled>false</Enabled></Format></Overrides></CsFormat>")]
+    public void ParseFile_ReadsSingleFileOverrideAcrossFormats(string path, string text)
+    {
+        FormatConfigResult result = FormatConfigFileParser.Parse("project/" + path, text, strict: true);
+
+        Assert.True(result.IsValid, result.Error);
+        Assert.Single(result.Overrides!);
+        Assert.Equal(["**/*.g.cs"], result.Overrides[0].Include);
+        Assert.False(result.Overrides[0].Enabled);
+    }
+
+    [Theory]
+    [InlineData(".csformat", "{ \"version\": 1, \"root\": true, \"format\": { \"indentation\": { \"size\": 2 } } }")]
+    [InlineData(".csformat.toml", "version = 1\nroot = true\n[format.indentation]\nsize = 2\n")]
+    [InlineData(".csformat.xml", "<CsFormat Version=\"1\" Root=\"true\"><Format><Indentation><Size>2</Size></Indentation></Format></CsFormat>")]
+    public void ParseFile_PreservesDefaultsAcrossFormatsWithRootMarker(string path, string text)
+    {
+        var defaults = new FormatOptions { IndentSize = 6, LineWidth = 120, FinalNewline = false };
+
+        FormatConfigResult result = FormatConfigFileParser.Parse("project/" + path, text, strict: true, defaults);
+
+        Assert.True(result.IsValid, result.Error);
+        Assert.True(result.StopsInheritance);
+        Assert.Equal(2, result.Options!.IndentSize);
+        Assert.Equal(120, result.Options.LineWidth);
+        Assert.False(result.Options.FinalNewline);
+    }
+
+    [Theory]
+    [InlineData(".csformat", "{ \"version\": 1, \"format\": { \"unknownRule\": true } }")]
+    [InlineData(".csformat.toml", "version = 1\n[format]\nunknownRule = true\n")]
+    [InlineData(".csformat.xml", "<CsFormat Version=\"1\"><Format><UnknownRule>true</UnknownRule></Format></CsFormat>")]
+    public void ParseFile_UnknownSettingWarnsOrFailsAcrossFormats(string path, string text)
+    {
+        FormatConfigResult permissive = FormatConfigFileParser.Parse("project/" + path, text);
+        FormatConfigResult strict = FormatConfigFileParser.Parse("project/" + path, text, strict: true);
+
+        Assert.True(permissive.IsValid, permissive.Error);
+        Assert.Contains(permissive.Warnings!, warning => warning.Contains("unknownRule", StringComparison.OrdinalIgnoreCase));
+        Assert.False(strict.IsValid);
+        Assert.Contains("unknownRule", strict.Error, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]

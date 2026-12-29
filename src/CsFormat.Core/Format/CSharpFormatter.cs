@@ -1745,6 +1745,7 @@ public static class CSharpFormatter
             else if (node is InvocationExpressionSyntax invocation
                 && invocation.Span.Contains(token.Span)
                 && invocation.Expression is MemberAccessExpressionSyntax memberAccess
+                && memberAccess.OperatorToken.SpanStart <= token.SpanStart
                 && HasLineBreak(source, memberAccess.Expression.Span.End, memberAccess.OperatorToken.SpanStart))
             {
                 indentation++;

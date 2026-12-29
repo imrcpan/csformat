@@ -2445,6 +2445,77 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_AlignsNestedFluentCallsInsideWrappedLambdaBodies()
+    {
+        const string source = "class C{async Task M(){\nawait Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>\nawait Runner(model, requests: recorder)\n.RunAsync(sessionId, \"agent-test\", 1, Request(), 2, stop.Token)\n.ToListAsync());\n}}";
+        var options = new FormatOptions
+        {
+            LineWidth = 80,
+            Wrapping = new WrappingOptions
+            {
+                Arguments = ListWrapStyle.WrapWhenNeeded,
+                Widths = ImmutableDictionary<WrappingCategory, int>.Empty
+                    .Add(WrappingCategory.Arguments, 60)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(
+            "await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>\n"
+                + "            await Runner(model, requests: recorder)\n"
+                + "                .RunAsync(\n"
+                + "                    sessionId,\n"
+                + "                    \"agent-test\",\n"
+                + "                    1,\n"
+                + "                    Request(),\n"
+                + "                    2,\n"
+                + "                    stop.Token\n"
+                + "                )\n"
+                + "                .ToListAsync());",
+            result.Text);
+        Assert.Equal(
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source).GetRoot()
+                .DescendantTokens().Select(token => (token.RawKind, token.Text)).ToArray(),
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(result.Text).GetRoot()
+                .DescendantTokens().Select(token => (token.RawKind, token.Text)).ToArray());
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsConditionalBranchesOneLevelInsideWrappedArrayElements()
+    {
+        const string source = "class C{void M(int dispatches,Event[] events){Assert.Equal(new[]{ModelRequestStatus.Starting,dispatches==0?ModelRequestStatus.Interrupted:ModelRequestStatus.Completed},events);}}";
+        var options = new FormatOptions
+        {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            LineWidth = 80,
+            Wrapping = new WrappingOptions
+            {
+                ArrayInitializer = ListWrapStyle.WrapWhenNeeded,
+                ConditionalExpressions = ListWrapStyle.WrapWhenNeeded,
+                Widths = ImmutableDictionary<WrappingCategory, int>.Empty
+                    .Add(WrappingCategory.ArrayInitializer, 55)
+                    .Add(WrappingCategory.ConditionalExpressions, 55)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(
+            "ModelRequestStatus.Starting,\n            dispatches == 0\n                ? ModelRequestStatus.Interrupted\n                : ModelRequestStatus.Completed",
+            result.Text);
+        Assert.Equal(
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source).GetRoot()
+                .DescendantTokens().Select(token => (token.RawKind, token.Text)).ToArray(),
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(result.Text).GetRoot()
+                .DescendantTokens().Select(token => (token.RawKind, token.Text)).ToArray());
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
     public void Format_WrapsLongFluentChainsByLineWidth()
     {
         const string source = "class C{void M(){service.Start().Then().Finish();}}";

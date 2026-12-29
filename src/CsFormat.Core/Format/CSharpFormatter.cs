@@ -2311,7 +2311,7 @@ public static class CSharpFormatter
                 OperatorSpacingStyle.None => false,
                 _ => options.SpaceAroundOperators
             };
-            return addSpace ? " " : string.Empty;
+            return addSpace || WouldMergeTokensWithoutSpace(previous, next) ? " " : string.Empty;
         }
 
         if (options.SpaceAroundOperators && (IsOperator(previous) || IsOperator(next)))
@@ -2413,6 +2413,15 @@ public static class CSharpFormatter
     private static bool IsBinaryOperator(SyntaxToken token)
     {
         return token.Parent is BinaryExpressionSyntax binary && binary.OperatorToken == token;
+    }
+
+    private static bool WouldMergeTokensWithoutSpace(SyntaxToken previous, SyntaxToken next)
+    {
+        return string.Concat(previous.Text, next.Text) is
+            "++" or "--" or "+++" or "---" or "->" or "&&" or "||" or "??" or "?." or "?["
+            or "<<" or ">>" or "<=" or ">=" or "==" or "!=" or "=>"
+            or "+=" or "-=" or "*=" or "/=" or "%=" or "&=" or "|=" or "^="
+            or "<<=" or ">>=" or "??=" or "/*" or "//";
     }
 
     private static bool IsOperator(SyntaxToken token)

@@ -1185,6 +1185,28 @@ public sealed class CSharpFormatterTests
         Assert.Contains(expected, result.Text);
     }
 
+    [Theory]
+    [InlineData(OperatorSpacingStyle.None)]
+    [InlineData(OperatorSpacingStyle.Before)]
+    public void Format_PreservesAdjacentUnaryAndBinaryOperatorTokens(OperatorSpacingStyle spacing)
+    {
+        const string source = "unsafe class C{int Positive(int a,int b){return a+ +b;}int Negative(int a,int b){return a- -b;}int PreIncrement(int a,int b){return a+ ++b;}int PreDecrement(int a,int b){return a- --b;}int Divide(int a,int* pointer){return a/ *pointer;}}";
+        var options = new FormatOptions { BinaryOperatorSpacing = spacing };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+        Microsoft.CodeAnalysis.SyntaxNode formattedRoot = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(result.Text).GetRoot();
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.DoesNotContain(
+            formattedRoot.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error);
+        Assert.Equal(
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source).GetRoot()
+                .DescendantTokens().Select(token => (token.RawKind, token.Text)),
+            formattedRoot.DescendantTokens().Select(token => (token.RawKind, token.Text)));
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
     [Fact]
     public void Format_WrapsArgumentsAndParametersOnSeparateLines()
     {

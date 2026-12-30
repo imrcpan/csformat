@@ -193,6 +193,20 @@ public static class CSharpFormatter
         IReadOnlyDictionary<int, (WrappingCategory Category, int Index)> closingDelimiterIndexes,
         IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns)
     {
+        if (TryAppendPreprocessorGap(
+                output,
+                gap,
+                next,
+                depth,
+                indentation,
+                options,
+                source,
+                sourceNewLine,
+                controlHeaderOpenParenColumns))
+        {
+            return;
+        }
+
         if (TryAppendCommentBoundaryGap(
                 output,
                 gap,
@@ -232,6 +246,7 @@ public static class CSharpFormatter
                 indentation,
                 options,
                 source,
+                sourceNewLine,
                 controlHeaderOpenParenColumns))
         {
             return;
@@ -667,6 +682,16 @@ public static class CSharpFormatter
                 AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
                 return;
             }
+        }
+
+        if ((IsMemberBoundary(previous, next)
+                || IsAttributeListBoundary(previous, next)
+                || IsAttributeDeclarationBoundary(previous, next) && gap.Length == 0)
+            && gap.IndexOfAny(['\r', '\n']) < 0)
+        {
+            output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
+            return;
         }
 
         if (gap.IndexOfAny(['\r', '\n']) < 0)
@@ -2055,6 +2080,13 @@ public static class CSharpFormatter
             {
                 indentation += options.AssignmentContinuationIndent.GetValueOrDefault();
             }
+            else if (node is BinaryExpressionSyntax binary
+                && binary.OperatorToken.IsKind(SyntaxKind.QuestionQuestionToken)
+                && binary.Right.Span.Contains(token.Span)
+                && HasLineBreak(source, binary.OperatorToken.Span.End, binary.Right.SpanStart))
+            {
+                indentation += options.AssignmentContinuationIndent.GetValueOrDefault();
+            }
             else if (node is InvocationExpressionSyntax invocation
                 && invocation.Span.Contains(token.Span)
                 && invocation.Expression is MemberAccessExpressionSyntax memberAccess
@@ -2683,7 +2715,8 @@ public static class CSharpFormatter
         bool documentationComment = next.LeadingTrivia.Any(trivia =>
                 trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia)
                 || trivia.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia))
-            && gap.AsSpan(commentStart).StartsWith("///", StringComparison.Ordinal);
+            && (gap.AsSpan(commentStart).StartsWith("///", StringComparison.Ordinal)
+                || gap.AsSpan(commentStart).StartsWith("/**", StringComparison.Ordinal));
 
         int trailingWhitespaceStart = gap.Length;
         while (trailingWhitespaceStart > commentStart && char.IsWhiteSpace(gap[trailingWhitespaceStart - 1]))
@@ -2734,12 +2767,30 @@ public static class CSharpFormatter
                 desiredTrailingLineBreaks = documentationComment ? 1 : 2;
             }
         }
-        else
+        else if (!(memberBoundary && documentationComment))
         {
             return false;
         }
 
-        if (leadingLineBreaks == 0 && !(documentationComment && desiredLeadingLineBreaks > 0))
+        if (documentationComment
+            && memberBoundary
+            && desiredLeadingLineBreaks == 0
+            && leadingLineBreaks == 0)
+        {
+            desiredLeadingLineBreaks = 1;
+        }
+
+        if (documentationComment && desiredLeadingLineBreaks > 0)
+        {
+            string documentationNewLine = GetNewLine(gap, options.NewLine, sourceNewLine);
+            for (int line = 0; line < desiredLeadingLineBreaks; line++)
+            {
+                output.Append(documentationNewLine);
+            }
+
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
+        }
+        else if (leadingLineBreaks == 0)
         {
             bool lineComment = lineCommentStart >= 0 && lineCommentStart == commentStart;
             if (previous.RawKind != 0
@@ -2783,7 +2834,24 @@ public static class CSharpFormatter
             }
         }
 
-        output.Append(gap.AsSpan(commentStart, trailingWhitespaceStart - commentStart));
+        if (documentationComment)
+        {
+            AppendIndentedCommentText(
+                output,
+                gap.AsSpan(commentStart, trailingWhitespaceStart - commentStart),
+                indentation,
+                next,
+                source,
+                options,
+                depth,
+                controlHeaderOpenParenColumns,
+                GetNewLine(gap, options.NewLine, sourceNewLine));
+        }
+        else
+        {
+            output.Append(gap.AsSpan(commentStart, trailingWhitespaceStart - commentStart));
+        }
+
         if (desiredTrailingLineBreaks == 0)
         {
             if (options.SpaceAroundBlockComments)
@@ -2820,12 +2888,6 @@ public static class CSharpFormatter
         string sourceNewLine,
         IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns)
     {
-        bool? tokenNewLine = GetNewLinePreference(next, options);
-        if (!tokenNewLine.HasValue)
-        {
-            return false;
-        }
-
         int lineCommentStart = gap.IndexOf("//", StringComparison.Ordinal);
         int blockCommentStart = gap.IndexOf("/*", StringComparison.Ordinal);
         int commentStart = lineCommentStart < 0
@@ -2836,6 +2898,10 @@ public static class CSharpFormatter
             return false;
         }
 
+        bool hasLineBreakBeforeComment = gap.AsSpan(0, commentStart).ContainsAny('\r', '\n');
+        bool memberCommentBoundary = IsMemberBoundary(previous, next) && hasLineBreakBeforeComment;
+        bool? tokenNewLine = GetNewLinePreference(next, options);
+
         int trailingWhitespaceStart = gap.Length;
         while (trailingWhitespaceStart > commentStart && char.IsWhiteSpace(gap[trailingWhitespaceStart - 1]))
         {
@@ -2844,8 +2910,32 @@ public static class CSharpFormatter
 
         bool lineComment = gap[commentStart + 1] == '/';
         bool hasLineComment = ContainsLineComment(gap, commentStart);
-        bool hasLineBreakBeforeComment = gap.AsSpan(0, commentStart).ContainsAny('\r', '\n');
-        if (previous.RawKind != 0 && !hasLineBreakBeforeComment)
+        if (!lineComment && IsMemberBoundary(previous, next))
+        {
+            memberCommentBoundary = true;
+        }
+
+        bool continuationCommentBoundary = !memberCommentBoundary
+            && !lineComment
+            && CountLineBreaks(gap.AsSpan(trailingWhitespaceStart)) > 0
+            && GetContinuationIndentExtra(next, source, options) > 0;
+        if (!tokenNewLine.HasValue && !memberCommentBoundary && !continuationCommentBoundary)
+        {
+            return false;
+        }
+
+        if (memberCommentBoundary)
+        {
+            string commentNewLine = GetNewLine(gap, options.NewLine, sourceNewLine);
+            int leadingLineBreaks = Math.Max(1, CountLineBreaks(gap.AsSpan(0, commentStart)));
+            for (int line = 0; line < leadingLineBreaks; line++)
+            {
+                output.Append(commentNewLine);
+            }
+
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
+        }
+        else if (previous.RawKind != 0 && !hasLineBreakBeforeComment)
         {
             if ((lineComment && options.SpaceBeforeLineComment)
                 || (!lineComment && options.SpaceAroundBlockComments))
@@ -2858,8 +2948,43 @@ public static class CSharpFormatter
             output.Append(gap.AsSpan(0, commentStart));
         }
 
-        output.Append(gap.AsSpan(commentStart, trailingWhitespaceStart - commentStart));
-        if (hasLineComment || tokenNewLine.Value)
+        if (memberCommentBoundary || continuationCommentBoundary)
+        {
+            AppendIndentedCommentText(
+                output,
+                gap.AsSpan(commentStart, trailingWhitespaceStart - commentStart),
+                indentation,
+                next,
+                source,
+                options,
+                depth,
+                controlHeaderOpenParenColumns,
+                GetNewLine(gap, options.NewLine, sourceNewLine));
+        }
+        else
+        {
+            output.Append(gap.AsSpan(commentStart, trailingWhitespaceStart - commentStart));
+        }
+        if (memberCommentBoundary || continuationCommentBoundary)
+        {
+            int trailingLineBreaks = CountLineBreaks(gap.AsSpan(trailingWhitespaceStart));
+            if (memberCommentBoundary)
+            {
+                trailingLineBreaks = Math.Max(1, trailingLineBreaks);
+            }
+
+            if (trailingLineBreaks > 0)
+            {
+                string newLine = GetNewLine(gap, options.NewLine, sourceNewLine);
+                for (int line = 0; line < trailingLineBreaks; line++)
+                {
+                    output.Append(newLine);
+                }
+
+                AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
+            }
+        }
+        else if (hasLineComment || tokenNewLine == true)
         {
             string newLine = GetNewLine(gap, options.NewLine, sourceNewLine);
             output.Append(newLine);
@@ -2871,6 +2996,50 @@ public static class CSharpFormatter
         }
 
         return true;
+    }
+
+    private static void AppendIndentedCommentText(
+        StringBuilder output,
+        ReadOnlySpan<char> comment,
+        string indentation,
+        SyntaxToken next,
+        string source,
+        FormatOptions options,
+        int depth,
+        IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns,
+        string newLine)
+    {
+        for (int index = 0; index < comment.Length; index++)
+        {
+            char character = comment[index];
+            if (character == '\r')
+            {
+                if (index + 1 < comment.Length && comment[index + 1] == '\n')
+                {
+                    index++;
+                }
+
+                output.Append(newLine);
+                AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
+                while (index + 1 < comment.Length && (comment[index + 1] == ' ' || comment[index + 1] == '\t'))
+                {
+                    index++;
+                }
+            }
+            else if (character == '\n')
+            {
+                output.Append(newLine);
+                AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
+                while (index + 1 < comment.Length && (comment[index + 1] == ' ' || comment[index + 1] == '\t'))
+                {
+                    index++;
+                }
+            }
+            else
+            {
+                output.Append(character);
+            }
+        }
     }
 
     private static bool ContainsLineComment(string gap, int start)
@@ -2967,6 +3136,23 @@ public static class CSharpFormatter
         }
 
         return lineBreaks;
+    }
+
+    private static bool IsAttributeDeclarationBoundary(SyntaxToken previous, SyntaxToken next)
+    {
+        return previous.Parent is AttributeListSyntax attributeList
+            && attributeList.CloseBracketToken == previous
+            && attributeList.Parent == next.Parent?.AncestorsAndSelf()
+                .OfType<MemberDeclarationSyntax>()
+                .FirstOrDefault();
+    }
+
+    private static bool IsAttributeListBoundary(SyntaxToken previous, SyntaxToken next)
+    {
+        return previous.Parent is AttributeListSyntax previousList
+            && next.Parent is AttributeListSyntax nextList
+            && previousList != nextList
+            && previousList.Parent == nextList.Parent;
     }
 
     private static bool IsMemberBoundary(SyntaxToken previous, SyntaxToken next)
@@ -3121,6 +3307,101 @@ public static class CSharpFormatter
         }
     }
 
+    private static bool TryAppendPreprocessorGap(
+        StringBuilder output,
+        string gap,
+        SyntaxToken next,
+        int depth,
+        string indentation,
+        FormatOptions options,
+        string source,
+        string sourceNewLine,
+        IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns)
+    {
+        if (!ContainsPreprocessorDirective(gap))
+        {
+            return false;
+        }
+
+        string newLine = GetNewLine(gap, options.NewLine, sourceNewLine);
+        int directiveDepth = next.IsKind(SyntaxKind.CloseBraceToken) ? depth + 1 : depth;
+        int index = 0;
+        bool lineAfterBreak = false;
+        while (index < gap.Length)
+        {
+            int lineStart = index;
+            while (index < gap.Length && gap[index] != '\r' && gap[index] != '\n')
+            {
+                index++;
+            }
+
+            ReadOnlySpan<char> line = gap.AsSpan(lineStart, index - lineStart);
+            int contentStart = 0;
+            while (contentStart < line.Length && (line[contentStart] == ' ' || line[contentStart] == '\t'))
+            {
+                contentStart++;
+            }
+
+            if (contentStart < line.Length)
+            {
+                AppendIndent(output, indentation, directiveDepth);
+                output.Append(line[contentStart..]);
+                lineAfterBreak = false;
+            }
+
+            if (index < gap.Length)
+            {
+                if (gap[index] == '\r' && index + 1 < gap.Length && gap[index + 1] == '\n')
+                {
+                    index++;
+                }
+
+                index++;
+                output.Append(newLine);
+                lineAfterBreak = true;
+            }
+        }
+
+        if (lineAfterBreak)
+        {
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
+        }
+
+        return true;
+    }
+
+    private static bool ContainsPreprocessorDirective(string gap)
+    {
+        int index = 0;
+        while (index < gap.Length)
+        {
+            int lineStart = index;
+            while (index < gap.Length && gap[index] != '\r' && gap[index] != '\n')
+            {
+                index++;
+            }
+
+            while (lineStart < index && (gap[lineStart] == ' ' || gap[lineStart] == '\t'))
+            {
+                lineStart++;
+            }
+
+            if (lineStart < index && gap[lineStart] == '#')
+            {
+                return true;
+            }
+
+            if (index < gap.Length && gap[index] == '\r' && index + 1 < gap.Length && gap[index + 1] == '\n')
+            {
+                index++;
+            }
+
+            index++;
+        }
+
+        return false;
+    }
+
     private static bool TryAppendBlockCommentGap(
         StringBuilder output,
         string gap,
@@ -3192,6 +3473,7 @@ public static class CSharpFormatter
         string indentation,
         FormatOptions options,
         string source,
+        string sourceNewLine,
         IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns)
     {
         if (!options.SpaceBeforeLineComment || previous.RawKind == 0)
@@ -3213,19 +3495,31 @@ public static class CSharpFormatter
         }
 
         output.Append(' ');
-        int trailingIndentStart = gap.Length;
-        while (trailingIndentStart > commentStart
-            && (gap[trailingIndentStart - 1] == ' ' || gap[trailingIndentStart - 1] == '\t'))
+        int trailingWhitespaceStart = gap.Length;
+        while (trailingWhitespaceStart > commentStart && char.IsWhiteSpace(gap[trailingWhitespaceStart - 1]))
         {
-            trailingIndentStart--;
+            trailingWhitespaceStart--;
         }
 
-        output.Append(gap.AsSpan(commentStart, trailingIndentStart - commentStart));
-        if (!next.IsKind(SyntaxKind.EndOfFileToken)
-            && trailingIndentStart > commentStart
-            && (gap[trailingIndentStart - 1] == '\n' || gap[trailingIndentStart - 1] == '\r'))
+        output.Append(gap.AsSpan(commentStart, trailingWhitespaceStart - commentStart));
+        ReadOnlySpan<char> trailingWhitespace = gap.AsSpan(trailingWhitespaceStart);
+        int trailingLineBreaks = CountLineBreaks(trailingWhitespace);
+        if (trailingLineBreaks > 0)
         {
-            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
+            string newLine = GetNewLine(gap, options.NewLine, sourceNewLine);
+            for (int line = 0; line < trailingLineBreaks; line++)
+            {
+                output.Append(newLine);
+            }
+
+            if (!next.IsKind(SyntaxKind.EndOfFileToken))
+            {
+                AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
+            }
+        }
+        else
+        {
+            output.Append(trailingWhitespace);
         }
 
         return true;

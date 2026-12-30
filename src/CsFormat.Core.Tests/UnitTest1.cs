@@ -2446,6 +2446,291 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_IndentsMultilineDocumentationCommentBeforeTarget()
+    {
+        const string source = "class C{void First(){}\n/** <summary>Doc</summary>*/\nvoid Second(){}}";
+
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("}\n    /** <summary>Doc</summary>*/\n    void Second()", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text).Text);
+    }
+
+    [Fact]
+    public void Format_SeparatesOrdinaryBlockCommentFromFollowingMember()
+    {
+        const string source = "class C{void First(){}\n/* note */\nvoid Second(){}}";
+
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("}\n    /* note */\n    void Second()", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsXmlDocumentationWithoutAuthoredBlankLine()
+    {
+        const string source = "class C{void First(){}\n/// <summary>Doc</summary>\nvoid Second(){}}";
+        var options = new FormatOptions
+        {
+            BlankLinesBetweenMembers = 0,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne
+        };
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("}\n    /// <summary>Doc</summary>\n    void Second()", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreservesMixedOrdinaryAndXmlCommentOrder()
+    {
+        const string source = "class C{void First(){}\n/* ordinary */\n/// <summary>Doc</summary>\nvoid Second(){}}";
+        var options = new FormatOptions
+        {
+            BlankLinesBetweenMembers = 0,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne
+        };
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("    /* ordinary */\n    /// <summary>Doc</summary>\n    void Second()", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Theory]
+    [InlineData("\n", "\n")]
+    [InlineData("\r\n", "\r\n")]
+    public void Format_IndentsStandaloneCommentsBetweenMembers(string newLine, string expectedNewLine)
+    {
+        string source = "class C{" + newLine
+            + "void First(){}" + newLine
+            + "// note" + newLine
+            + "void Second(){}}";
+        var options = new FormatOptions
+        {
+            BlankLinesBetweenMembers = 0,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne,
+            NewLine = expectedNewLine
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("    // note" + expectedNewLine + "    void Second", result.Text);
+        Assert.DoesNotContain("First(){}" + expectedNewLine + "// note", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Theory]
+    [InlineData("class C{void First(){}void Second(){}}", "    void First()\n    {\n    }\n    void Second()")]
+    [InlineData("namespace N{class C{void First(){}void Second(){}}}", "        void First()\n        {\n        }\n        void Second()")]
+    public void Format_SeparatesCompactAdjacentMembers(string source, string expected)
+    {
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(expected, result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text).Text);
+    }
+
+    [Fact]
+    public void Format_SeparatesCompactAttributeListsAndMembers()
+    {
+        const string source = "class C{[Obsolete][Serializable]void A(){}[CLSCompliant(true)]void B(){}}";
+
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("    [Obsolete]\n    [Serializable]\n    void A()", result.Text);
+        Assert.Contains("    }\n    [CLSCompliant(true)]\n    void B()", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text).Text);
+    }
+
+    [Theory]
+    [InlineData("class C{void First(){}/* note */void Second(){}}", "    /* note */\n    void Second()")]
+    [InlineData("class C{void First(){} /* block */ // line\nvoid Second(){}}", "    /* block */ // line\n    void Second()")]
+    [InlineData("class C{void First(){}/* note */[Obsolete]void Second(){}}", "    /* note */\n    [Obsolete]\n    void Second()")]
+    public void Format_SeparatesCompactBlockCommentsFromMembers(string source, string expected)
+    {
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(expected, result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsPreprocessorDirectivesAndMembersInsideTypes()
+    {
+        const string source = "class C{\n#if true\nvoid A(){}\n#endif\nvoid B(){}}";
+
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("    #if true\n    void A()", result.Text);
+        Assert.Contains("    }\n    #endif\n    void B()", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsMultilineXmlDocumentationWithConfiguredLineEnding()
+    {
+        const string source = "class C{void First(){}\r\n/// <summary>\r\n/// line\r\n/// </summary>\r\nvoid Second(){}}";
+        var options = new FormatOptions
+        {
+            BlankLinesBetweenMembers = 0,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne,
+            NewLine = "\n"
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("}\n    /// <summary>\n    /// line\n    /// </summary>\n    void Second", result.Text);
+        Assert.DoesNotContain("\r", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_NormalizesCompactLineCommentWithConfiguredLineEnding()
+    {
+        const string source = "class C{void First(){}// note\r\nvoid Second(){}}";
+        var options = new FormatOptions
+        {
+            BlankLinesBetweenMembers = 0,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne,
+            NewLine = "\n"
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("} // note\n    void Second", result.Text);
+        Assert.DoesNotContain("\r", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsLeadingLineCommentWithConfiguredLineEnding()
+    {
+        const string source = "class C{void First(){}\r\n// note\r\nvoid Second(){}}";
+        var options = new FormatOptions
+        {
+            BlankLinesBetweenMembers = 0,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne,
+            NewLine = "\n"
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("}\n    // note\n    void Second", result.Text);
+        Assert.DoesNotContain("\r", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsWrappedArgumentsAfterBlockComments()
+    {
+        const string source = "class C{void M(){Call(first, /* keep */\nsecond, third);}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions { Arguments = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.DoesNotContain("\nsecond", result.Text);
+        Assert.Contains("\n            second", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsMultilineBlockCommentsInWrappedArguments()
+    {
+        const string source = "class C{void M(){Call(first, /* keep\n * note */\nsecond, third);}}";
+        var options = new FormatOptions
+        {
+            Wrapping = new WrappingOptions { Arguments = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("/* keep\n            * note */", result.Text);
+        Assert.Contains("*/\n            second", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_NormalizesReverseConfiguredLineEnding()
+    {
+        const string source = "class C{void First(){}// note\nvoid Second(){}}";
+        var options = new FormatOptions
+        {
+            BlankLinesBetweenMembers = 0,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne,
+            NewLine = "\r\n"
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("} // note\r\n    void Second", result.Text);
+        Assert.DoesNotContain("\n    void Second", result.Text.Replace("\r\n", string.Empty, StringComparison.Ordinal));
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_DoesNotTreatCommentMarkerTextAsDocumentation()
+    {
+        const string source = "class C{void First(){}\n/* says /// syntax and /** syntax */\nvoid Second(){}}";
+        var options = new FormatOptions
+        {
+            BlankLinesBetweenMembers = 0,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("    /* says /// syntax and /** syntax */\n    void Second()", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreservesPreprocessorDirectiveTrailingComments()
+    {
+        const string source = "class C{\n#if true // marker\nvoid A(){}\n#endif // end\nvoid B(){}}";
+
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("    #if true // marker\n    void A()", result.Text);
+        Assert.Contains("    #endif // end\n    void B()", result.Text);
+        Assert.DoesNotContain("\n// end", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsNestedClosingPreprocessorDirective()
+    {
+        const string source = "#if true\nnamespace N{\n#if true\nclass C{void A(){}void B(){}}\n#endif\n}\n#endif";
+
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("    #endif\n}", result.Text);
+        Assert.Contains("#endif\n", result.Text[^7..]);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text).Text);
+    }
+
+    [Fact]
     public void Format_CollapsesRepeatedBlankLinesBetweenMembersWithZeroSpacing()
     {
         const string source = "class C{int First{get;set;}\n\n\nint Second{get;set;}}";
@@ -2598,6 +2883,42 @@ public sealed class CSharpFormatterTests
             Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(result.Text).GetRoot()
                 .DescendantTokens().Select(token => token.Text).ToArray());
         Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Theory]
+    [InlineData(0, "        new ChatConversationHistory(template.Messages);")]
+    [InlineData(1, "            new ChatConversationHistory(template.Messages);")]
+    [InlineData(2, "                new ChatConversationHistory(template.Messages);")]
+    public void Format_IndentsNullCoalescingAssignmentContinuation(int levels, string expectedLine)
+    {
+        const string source = "class C{void M(){var history=initialHistory??\nnew ChatConversationHistory(template.Messages);}}";
+        var options = new FormatOptions
+        {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            AssignmentContinuationIndent = levels,
+            Wrapping = new WrappingOptions { Assignments = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(expectedLine, result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsNullCoalescingAssignmentFromParsedConfiguration()
+    {
+        const string configText = "{ \"version\": 1, \"format\": { \"indentation\": { \"assignmentContinuation\": 1 }, \"wrapping\": { \"assignments\": \"onePerLine\" } } }";
+        FormatConfigResult config = FormatConfigParser.Parse(configText, strict: true);
+        const string source = "class C{void M(){var history=initialHistory??\nnew ChatConversationHistory(template.Messages);}}";
+
+        Assert.True(config.IsValid, config.Error);
+        FormatResult result = CSharpFormatter.Format(source, config.Options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("initialHistory ??\n            new ChatConversationHistory", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, config.Options).Text);
     }
 
     [Fact]

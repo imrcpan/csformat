@@ -2392,6 +2392,76 @@ public sealed class CSharpFormatterTests
         Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
     }
 
+    [Theory]
+    [InlineData(0, "}\n\n/// <summary>Decision.</summary>\npublic sealed record ApprovalDecision;")]
+    [InlineData(1, "}\n\n/// <summary>Decision.</summary>\npublic sealed record ApprovalDecision;")]
+    [InlineData(2, "}\n\n\n/// <summary>Decision.</summary>\npublic sealed record ApprovalDecision;")]
+    public void Format_KeepsXmlDocumentationWithTargetDeclaration(int blankLinesBetweenMembers, string expected)
+    {
+        const string source = "enum E { Value }\n\n/// <summary>Decision.</summary>\npublic sealed record ApprovalDecision;";
+        var options = new FormatOptions
+        {
+            BlankLinesBetweenMembers = blankLinesBetweenMembers,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(expected, result.Text);
+        Assert.DoesNotContain("</summary>\n\npublic sealed record", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Theory]
+    [InlineData("class C{void First(){}/// <summary>Doc</summary>\nvoid Second(){}}")]
+    [InlineData("class C{void First(){}    /// <summary>Doc</summary>\nvoid Second(){}}")]
+    public void Format_IndentsCompactXmlDocumentationBeforeTarget(string source)
+    {
+        var options = new FormatOptions { BlankLinesBetweenMembers = 1 };
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("}\n\n    /// <summary>Doc</summary>\n    void Second()", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Theory]
+    [InlineData("class ApprovalRequest{\npublic string SessionId=>Call.SessionId;\npublic string AgentId=>Call.AgentId;\npublic long AgentTurnNumber=>Call.TurnNumber;\npublic Guid ApprovalId{get;}\npublic Guid ToolCallId=>Call.Id;\npublic ToolCall Call{get;}\n}")]
+    [InlineData("class C{int First{get;set;}\nint Second{get;set;}\nint Third{get;set;}}")]
+    public void Format_PreservesAdjacentMembersWithZeroSpacing(string source)
+    {
+        var options = new FormatOptions
+        {
+            BlankLinesBetweenMembers = 0,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne,
+            SimpleBlocks = SimpleBlockStyle.MultiLine
+        };
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.DoesNotContain("SessionId => Call.SessionId;\n\n", result.Text);
+        Assert.DoesNotContain("First { get; set; }\n\n", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_CollapsesRepeatedBlankLinesBetweenMembersWithZeroSpacing()
+    {
+        const string source = "class C{int First{get;set;}\n\n\nint Second{get;set;}}";
+        var options = new FormatOptions
+        {
+            BlankLinesBetweenMembers = 0,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne,
+            SimpleBlocks = SimpleBlockStyle.MultiLine
+        };
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("First { get; set; }\n\n    int Second", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
     [Fact]
     public void Format_PreservesAtMostOneBlankLineInsideLambdaBodies()
     {

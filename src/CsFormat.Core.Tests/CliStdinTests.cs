@@ -236,6 +236,47 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task ZeroMemberSpacingKeepsAdjacentPropertiesThroughCli()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-adjacent-members-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        string sourcePath = Path.Combine(root, "Input.cs");
+        string configPath = Path.Combine(root, "format.jsonc");
+        const string source = """
+            public sealed class ApprovalRequest
+            {
+                public string SessionId => Call.SessionId;
+                public string AgentId => Call.AgentId;
+                public long AgentTurnNumber => Call.TurnNumber;
+                public Guid ApprovalId { get; }
+                public Guid ToolCallId => Call.Id;
+                public ToolCall Call { get; }
+            }
+            """;
+        try
+        {
+            await File.WriteAllTextAsync(sourcePath, source);
+            await File.WriteAllTextAsync(
+                configPath,
+                "{ \"version\": 1, \"format\": { \"blankLinesBetweenMembers\": 0, \"blankLinePolicy\": \"preserveAtMostOne\" } }");
+
+            CliResult result = await RunCli(string.Empty, "--config", configPath, sourcePath);
+            string formatted = await File.ReadAllTextAsync(sourcePath);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.DoesNotContain("SessionId => Call.SessionId;\n\n", formatted);
+            Assert.DoesNotContain("AgentId => Call.AgentId;\n\n", formatted);
+            Assert.DoesNotContain("AgentTurnNumber => Call.TurnNumber;\n\n", formatted);
+            Assert.DoesNotContain("ApprovalId { get; }\n\n", formatted);
+            Assert.Empty(result.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task PreserveBlankLinesKeepsControlBoundariesWithMemberSpacing()
     {
         string root = Path.Combine(Path.GetTempPath(), $"csformat-control-blank-lines-{Guid.NewGuid():N}");

@@ -2680,6 +2680,11 @@ public static class CSharpFormatter
             return false;
         }
 
+        bool documentationComment = next.LeadingTrivia.Any(trivia =>
+                trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia)
+                || trivia.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia))
+            && gap.AsSpan(commentStart).StartsWith("///", StringComparison.Ordinal);
+
         int trailingWhitespaceStart = gap.Length;
         while (trailingWhitespaceStart > commentStart && char.IsWhiteSpace(gap[trailingWhitespaceStart - 1]))
         {
@@ -2698,25 +2703,35 @@ public static class CSharpFormatter
         int desiredTrailingLineBreaks = trailingLineBreaks;
         if (memberBoundary && options.BlankLinesBetweenMembers > 0)
         {
-            if (leadingLineBreaks > 0)
+            if (documentationComment)
             {
-                desiredLeadingLineBreaks = 1;
+                desiredLeadingLineBreaks = options.BlankLinesBetweenMembers + 1;
+                desiredTrailingLineBreaks = 1;
             }
+            else
+            {
+                if (leadingLineBreaks > 0)
+                {
+                    desiredLeadingLineBreaks = 1;
+                }
 
-            desiredTrailingLineBreaks = options.BlankLinesBetweenMembers + 1;
+                desiredTrailingLineBreaks = options.BlankLinesBetweenMembers + 1;
+            }
         }
         else if (options.BlankLinePolicy == BlankLinePolicy.PreserveAtMostOne
-            && statementBoundary
+            && (statementBoundary || (memberBoundary && documentationComment))
             && (leadingLineBreaks > 1 || trailingLineBreaks > 1))
         {
             if (leadingLineBreaks > 1)
             {
                 desiredLeadingLineBreaks = 2;
-                desiredTrailingLineBreaks = Math.Min(trailingLineBreaks, 1);
+                desiredTrailingLineBreaks = documentationComment
+                    ? 1
+                    : Math.Min(trailingLineBreaks, 1);
             }
             else
             {
-                desiredTrailingLineBreaks = 2;
+                desiredTrailingLineBreaks = documentationComment ? 1 : 2;
             }
         }
         else
@@ -2724,7 +2739,7 @@ public static class CSharpFormatter
             return false;
         }
 
-        if (leadingLineBreaks == 0)
+        if (leadingLineBreaks == 0 && !(documentationComment && desiredLeadingLineBreaks > 0))
         {
             bool lineComment = lineCommentStart >= 0 && lineCommentStart == commentStart;
             if (previous.RawKind != 0
@@ -2758,7 +2773,14 @@ public static class CSharpFormatter
                 indentationStart--;
             }
 
-            output.Append(leadingWhitespace[indentationStart..]);
+            if (documentationComment)
+            {
+                AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
+            }
+            else
+            {
+                output.Append(leadingWhitespace[indentationStart..]);
+            }
         }
 
         output.Append(gap.AsSpan(commentStart, trailingWhitespaceStart - commentStart));

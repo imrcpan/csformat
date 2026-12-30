@@ -106,7 +106,7 @@ var result = Calculate(first, second, third);
 
 ### `format.blankLinePolicy`
 
-Controls authored blank lines between sibling statements, switch sections, and declarations. Set it to `preserveAtMostOne` to preserve one blank line when the input contains one or more, collapse repeated blank lines to one, and leave adjacent lines without an authored blank line adjacent. The same boundary rules apply when comments occur between the siblings. Default: unset (existing whitespace behavior).
+Controls authored blank lines between sibling statements, switch sections, and declarations. Set it to `preserveAtMostOne` to preserve one blank line when the input contains one or more, collapse repeated blank lines to one, and leave adjacent lines without an authored blank line adjacent. The same boundary rules apply when comments occur between the siblings. XML documentation comments stay attached to their declaration, so member spacing remains before the documentation rather than between it and the declaration. Default: unset (existing whitespace behavior).
 
 A positive `format.blankLinesBetweenMembers` value takes precedence at member boundaries and inserts exactly that many blank lines, regardless of input spacing. A value of `0` does not override this policy.
 

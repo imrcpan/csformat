@@ -2017,6 +2017,56 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_AppliesBranchPlacementAfterInlineComments()
+    {
+        const string source = "class C{void M(bool value){if(value){}/* else note */else{}try{}/* catch note */catch{}try{}/* finally note */finally{}do{}/* while note */while(value);}}";
+        FormatResult result = CSharpFormatter.Format(source, new FormatOptions
+        {
+            NewLineBeforeWhile = true
+        });
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("} /* else note */\n        else", result.Text);
+        Assert.Contains("} /* catch note */\n        catch", result.Text);
+        Assert.Contains("} /* finally note */\n        finally", result.Text);
+        Assert.Contains("} /* while note */\n        while", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, new FormatOptions
+        {
+            NewLineBeforeWhile = true
+        }).Text);
+
+        FormatResult sameLine = CSharpFormatter.Format(source, new FormatOptions
+        {
+            NewLineBeforeElse = false,
+            NewLineBeforeCatch = false,
+            NewLineBeforeFinally = false,
+            NewLineBeforeWhile = false
+        });
+
+        Assert.Contains("} /* else note */ else", sameLine.Text);
+        Assert.Contains("} /* catch note */ catch", sameLine.Text);
+        Assert.Contains("} /* finally note */ finally", sameLine.Text);
+        Assert.Contains("} /* while note */ while", sameLine.Text);
+        Assert.Equal(sameLine.Text, CSharpFormatter.Format(sameLine.Text, new FormatOptions
+        {
+            NewLineBeforeElse = false,
+            NewLineBeforeCatch = false,
+            NewLineBeforeFinally = false,
+            NewLineBeforeWhile = false
+        }).Text);
+
+        const string lineCommentSource = "class C{void M(bool value){if(value){}/* block */ // trailing\nelse{}}}";
+        FormatResult lineComment = CSharpFormatter.Format(lineCommentSource, new FormatOptions
+        {
+            NewLineBeforeElse = false
+        });
+
+        Assert.False(lineComment.HasSyntaxErrors);
+        Assert.Contains("// trailing\n        else", lineComment.Text);
+        Assert.False(CSharpFormatter.Format(lineComment.Text).HasSyntaxErrors);
+    }
+
+    [Fact]
     public void Format_UsesConfiguredSimpleBlockLayout()
     {
         const string source = "class C{void M(){if(true){return;}if(false){}}}";
@@ -2193,6 +2243,136 @@ public sealed class CSharpFormatterTests
         Assert.DoesNotContain("}\n\n        if (condition)", result.Text);
         Assert.DoesNotContain("Throw();\n\n        Continue();", result.Text);
         Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, parsed.Options).Text);
+    }
+
+    [Theory]
+    [InlineData("class C{void M(){A(); // trailing\nB();}}", "// trailing\n", "// trailing\n\n\n")]
+    [InlineData("class C{void M(){A(); // trailing\n\nB();}}", "// trailing\n\n", "// trailing\n\n\n")]
+    [InlineData("class C{void M(){A(); // trailing\n\n\nB();}}", "// trailing\n\n", "// trailing\n\n\n")]
+    [InlineData("class C{void M(){A();\n// standalone\n\n\nB();}}", "// standalone\n\n", "// standalone\n\n\n")]
+    [InlineData("class C{void M(){A();\n\n\n// leading\nB();}}", "A();\n\n// leading\n", "A();\n\n\n// leading")]
+    [InlineData("class C{void M(){A();\n\n\n// both\n\n\nB();}}", "A();\n\n// both\n        B();", "// both\n\n\n")]
+    [InlineData("class C{void M(){A();\n/* block\ncomment */\n\n\nB();}}", "comment */\n\n", "comment */\n\n\n")]
+    [InlineData("class C{void M(int value){switch(value){case 1:break; // section end\n\n\ncase 2:break;}}}", "// section end\n\n", "// section end\n\n\n")]
+    [InlineData("class C{void M(int value){switch(value){case 1:break;\n\n\n// section note\ncase 2:break;}}}", "break;\n\n// section note\n            case 2:", "break;\n\n\n// section note")]
+    public void Format_CollapsesRepeatedBlankLinesAfterComments(string source, string expected, string repeatedGap)
+    {
+        var options = new FormatOptions
+        {
+            BlankLinesBetweenMembers = 1,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(expected, result.Text);
+        Assert.DoesNotContain(repeatedGap, result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Theory]
+    [InlineData(true, "/* note */ B();")]
+    [InlineData(false, "/* note */B();")]
+    public void Format_PreservesBlockCommentSpacingAfterLeadingBlankLine(bool spaceAroundComments, string expected)
+    {
+        const string source = "class C{void M(){A();\n\n/* note */B();}}";
+        var options = new FormatOptions
+        {
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne,
+            SpaceAroundBlockComments = spaceAroundComments
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("A();\n\n" + expected, result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreservesOneBlankLineBetweenEmptySwitchSections()
+    {
+        const string source = "class C{void M(int value){switch(value){case 1:\n\n\ncase 2:Work();break;}}}";
+        var options = new FormatOptions { BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("case 1:\n\n            case 2:", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_UsesConfiguredNewLineForCollapsedCommentGaps()
+    {
+        const string source = "class C{void M(){A(); // note\n\n\nB();}}";
+        var options = new FormatOptions
+        {
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne,
+            NewLine = "\r\n"
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("// note\r\n\r\n", result.Text);
+        Assert.DoesNotContain("// note\r\n\r\n\r\n", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreservesOneBlankLineBetweenSwitchSections()
+    {
+        const string source = "class C{void M(int value){switch(value){case 1:Work();break;\n\n\ncase 2:Work();break;\ncase 3:Work();break;}}}";
+        var options = new FormatOptions { BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("break;\n\n            case 2:", result.Text);
+        Assert.Contains("break;\n            case 3:", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Theory]
+    [InlineData("class C{void First(){} /* note */ void Second(){}}", "/* note */")]
+    [InlineData("class C{void First(){}    /* note */ void Second(){}}", "/* note */")]
+    [InlineData("class C{void First(){} // note\nvoid Second(){}}", "// note")]
+    [InlineData("class C{void First(){}\n\n\n// note\nvoid Second(){}}", "// note")]
+    public void Format_AppliesConfiguredMemberSpacingAfterComments(string source, string comment)
+    {
+        var options = new FormatOptions
+        {
+            BlankLinesBetweenMembers = 2,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(comment + "\n\n\n    void Second", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Theory]
+    [InlineData(true, "} /* note */")]
+    [InlineData(false, "}    /* note */")]
+    public void Format_NormalizesInlineSpacingBeforeMemberComments(bool spaceAroundComments, string expected)
+    {
+        const string source = "class C{void First(){}    /* note */ void Second(){}}";
+        var options = new FormatOptions
+        {
+            BlankLinesBetweenMembers = 2,
+            BlankLinePolicy = BlankLinePolicy.PreserveAtMostOne,
+            SpaceAroundBlockComments = spaceAroundComments
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(expected + "\n\n\n    void Second", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
     }
 
     [Fact]

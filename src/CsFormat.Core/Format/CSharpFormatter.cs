@@ -193,6 +193,36 @@ public static class CSharpFormatter
         IReadOnlyDictionary<int, (WrappingCategory Category, int Index)> closingDelimiterIndexes,
         IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns)
     {
+        if (TryAppendCommentBoundaryGap(
+                output,
+                gap,
+                previous,
+                next,
+                depth,
+                indentation,
+                options,
+                source,
+                sourceNewLine,
+                controlHeaderOpenParenColumns))
+        {
+            return;
+        }
+
+        if (TryAppendCommentPlacementGap(
+                output,
+                gap,
+                previous,
+                next,
+                depth,
+                indentation,
+                options,
+                source,
+                sourceNewLine,
+                controlHeaderOpenParenColumns))
+        {
+            return;
+        }
+
         if (TryAppendLineCommentGap(
                 output,
                 gap,
@@ -285,7 +315,10 @@ public static class CSharpFormatter
 
         if (options.BlankLinePolicy == BlankLinePolicy.PreserveAtMostOne
             && CountLineBreaks(gap) > 1
-            && (IsMemberBoundary(previous, next) || IsStatementBoundary(previous, next)))
+            && (IsMemberBoundary(previous, next)
+                || IsStatementBoundary(previous, next)
+                || IsSwitchSectionBoundary(previous, next)
+                || IsSwitchLabelBoundary(previous, next)))
         {
             string newLine = GetNewLine(gap, options.NewLine, sourceNewLine);
             output.Append(newLine);
@@ -2621,6 +2654,232 @@ public static class CSharpFormatter
             : options.SpacesWithinBrackets;
     }
 
+    private static bool TryAppendCommentBoundaryGap(
+        StringBuilder output,
+        string gap,
+        SyntaxToken previous,
+        SyntaxToken next,
+        int depth,
+        string indentation,
+        FormatOptions options,
+        string source,
+        string sourceNewLine,
+        IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns)
+    {
+        bool memberBoundary = IsMemberBoundary(previous, next);
+        bool statementBoundary = IsStatementBoundary(previous, next)
+            || IsSwitchSectionBoundary(previous, next)
+            || IsSwitchLabelBoundary(previous, next);
+        int lineCommentStart = gap.IndexOf("//", StringComparison.Ordinal);
+        int blockCommentStart = gap.IndexOf("/*", StringComparison.Ordinal);
+        int commentStart = lineCommentStart < 0
+            ? blockCommentStart
+            : blockCommentStart < 0 ? lineCommentStart : Math.Min(lineCommentStart, blockCommentStart);
+        if (commentStart < 0)
+        {
+            return false;
+        }
+
+        int trailingWhitespaceStart = gap.Length;
+        while (trailingWhitespaceStart > commentStart && char.IsWhiteSpace(gap[trailingWhitespaceStart - 1]))
+        {
+            trailingWhitespaceStart--;
+        }
+
+        ReadOnlySpan<char> leadingWhitespace = gap.AsSpan(0, commentStart);
+        if (!IsWhitespace(leadingWhitespace))
+        {
+            return false;
+        }
+
+        int leadingLineBreaks = CountLineBreaks(leadingWhitespace);
+        int trailingLineBreaks = CountLineBreaks(gap.AsSpan(trailingWhitespaceStart));
+        int desiredLeadingLineBreaks = leadingLineBreaks;
+        int desiredTrailingLineBreaks = trailingLineBreaks;
+        if (memberBoundary && options.BlankLinesBetweenMembers > 0)
+        {
+            if (leadingLineBreaks > 0)
+            {
+                desiredLeadingLineBreaks = 1;
+            }
+
+            desiredTrailingLineBreaks = options.BlankLinesBetweenMembers + 1;
+        }
+        else if (options.BlankLinePolicy == BlankLinePolicy.PreserveAtMostOne
+            && statementBoundary
+            && (leadingLineBreaks > 1 || trailingLineBreaks > 1))
+        {
+            if (leadingLineBreaks > 1)
+            {
+                desiredLeadingLineBreaks = 2;
+                desiredTrailingLineBreaks = Math.Min(trailingLineBreaks, 1);
+            }
+            else
+            {
+                desiredTrailingLineBreaks = 2;
+            }
+        }
+        else
+        {
+            return false;
+        }
+
+        if (leadingLineBreaks == 0)
+        {
+            bool lineComment = lineCommentStart >= 0 && lineCommentStart == commentStart;
+            if (previous.RawKind != 0
+                && ((lineComment && options.SpaceBeforeLineComment)
+                    || (!lineComment && options.SpaceAroundBlockComments)))
+            {
+                output.Append(' ');
+            }
+            else
+            {
+                output.Append(leadingWhitespace);
+            }
+        }
+        else if (desiredLeadingLineBreaks == leadingLineBreaks)
+        {
+            output.Append(leadingWhitespace);
+        }
+        else
+        {
+            string newLine = GetNewLine(gap, options.NewLine, sourceNewLine);
+            for (int line = 0; line < desiredLeadingLineBreaks; line++)
+            {
+                output.Append(newLine);
+            }
+
+            int indentationStart = leadingWhitespace.Length;
+            while (indentationStart > 0
+                && leadingWhitespace[indentationStart - 1] != '\r'
+                && leadingWhitespace[indentationStart - 1] != '\n')
+            {
+                indentationStart--;
+            }
+
+            output.Append(leadingWhitespace[indentationStart..]);
+        }
+
+        output.Append(gap.AsSpan(commentStart, trailingWhitespaceStart - commentStart));
+        if (desiredTrailingLineBreaks == 0)
+        {
+            if (options.SpaceAroundBlockComments)
+            {
+                output.Append(' ');
+            }
+            else
+            {
+                output.Append(gap.AsSpan(trailingWhitespaceStart));
+            }
+
+            return true;
+        }
+
+        string trailingNewLine = GetNewLine(gap, options.NewLine, sourceNewLine);
+        for (int line = 0; line < desiredTrailingLineBreaks; line++)
+        {
+            output.Append(trailingNewLine);
+        }
+
+        AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
+        return true;
+    }
+
+    private static bool TryAppendCommentPlacementGap(
+        StringBuilder output,
+        string gap,
+        SyntaxToken previous,
+        SyntaxToken next,
+        int depth,
+        string indentation,
+        FormatOptions options,
+        string source,
+        string sourceNewLine,
+        IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns)
+    {
+        bool? tokenNewLine = GetNewLinePreference(next, options);
+        if (!tokenNewLine.HasValue)
+        {
+            return false;
+        }
+
+        int lineCommentStart = gap.IndexOf("//", StringComparison.Ordinal);
+        int blockCommentStart = gap.IndexOf("/*", StringComparison.Ordinal);
+        int commentStart = lineCommentStart < 0
+            ? blockCommentStart
+            : blockCommentStart < 0 ? lineCommentStart : Math.Min(lineCommentStart, blockCommentStart);
+        if (commentStart < 0)
+        {
+            return false;
+        }
+
+        int trailingWhitespaceStart = gap.Length;
+        while (trailingWhitespaceStart > commentStart && char.IsWhiteSpace(gap[trailingWhitespaceStart - 1]))
+        {
+            trailingWhitespaceStart--;
+        }
+
+        bool lineComment = gap[commentStart + 1] == '/';
+        bool hasLineComment = ContainsLineComment(gap, commentStart);
+        bool hasLineBreakBeforeComment = gap.AsSpan(0, commentStart).ContainsAny('\r', '\n');
+        if (previous.RawKind != 0 && !hasLineBreakBeforeComment)
+        {
+            if ((lineComment && options.SpaceBeforeLineComment)
+                || (!lineComment && options.SpaceAroundBlockComments))
+            {
+                output.Append(' ');
+            }
+        }
+        else
+        {
+            output.Append(gap.AsSpan(0, commentStart));
+        }
+
+        output.Append(gap.AsSpan(commentStart, trailingWhitespaceStart - commentStart));
+        if (hasLineComment || tokenNewLine.Value)
+        {
+            string newLine = GetNewLine(gap, options.NewLine, sourceNewLine);
+            output.Append(newLine);
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
+        }
+        else if (options.SpaceAroundBlockComments)
+        {
+            output.Append(' ');
+        }
+
+        return true;
+    }
+
+    private static bool ContainsLineComment(string gap, int start)
+    {
+        for (int index = start; index + 1 < gap.Length; index++)
+        {
+            if (gap[index] != '/')
+            {
+                continue;
+            }
+
+            if (gap[index + 1] == '/')
+            {
+                return true;
+            }
+
+            if (gap[index + 1] == '*')
+            {
+                int commentEnd = gap.IndexOf("*/", index + 2, StringComparison.Ordinal);
+                if (commentEnd < 0)
+                {
+                    return false;
+                }
+
+                index = commentEnd + 1;
+            }
+        }
+
+        return false;
+    }
+
     private static bool IsStatementBoundary(SyntaxToken previous, SyntaxToken next)
     {
         StatementSyntax? previousStatement = GetStatementInContainingList(previous);
@@ -2629,6 +2888,27 @@ public static class CSharpFormatter
             && nextStatement != null
             && previousStatement != nextStatement
             && previousStatement.Parent == nextStatement.Parent;
+    }
+
+    private static bool IsSwitchLabelBoundary(SyntaxToken previous, SyntaxToken next)
+    {
+        return previous.IsKind(SyntaxKind.ColonToken)
+            && previous.Parent is SwitchLabelSyntax
+            && (next.IsKind(SyntaxKind.CaseKeyword) || next.IsKind(SyntaxKind.DefaultKeyword));
+    }
+
+    private static bool IsSwitchSectionBoundary(SyntaxToken previous, SyntaxToken next)
+    {
+        SwitchSectionSyntax? previousSection = previous.Parent?.AncestorsAndSelf()
+            .OfType<SwitchSectionSyntax>()
+            .FirstOrDefault();
+        SwitchSectionSyntax? nextSection = next.Parent?.AncestorsAndSelf()
+            .OfType<SwitchSectionSyntax>()
+            .FirstOrDefault();
+        return previousSection != null
+            && nextSection != null
+            && previousSection != nextSection
+            && previousSection.Parent == nextSection.Parent;
     }
 
     private static StatementSyntax? GetStatementInContainingList(SyntaxToken token)
@@ -2645,7 +2925,7 @@ public static class CSharpFormatter
         return null;
     }
 
-    private static int CountLineBreaks(string text)
+    private static int CountLineBreaks(ReadOnlySpan<char> text)
     {
         int lineBreaks = 0;
         for (int index = 0; index < text.Length; index++)

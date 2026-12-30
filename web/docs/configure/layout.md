@@ -106,7 +106,7 @@ var result = Calculate(first, second, third);
 
 ### `format.blankLinePolicy`
 
-Controls authored blank lines between sibling statements and declarations. Set it to `preserveAtMostOne` to preserve one blank line when the input contains one or more, collapse repeated blank lines to one, and leave adjacent lines without an authored blank line adjacent. Default: unset (existing whitespace behavior).
+Controls authored blank lines between sibling statements, switch sections, and declarations. Set it to `preserveAtMostOne` to preserve one blank line when the input contains one or more, collapse repeated blank lines to one, and leave adjacent lines without an authored blank line adjacent. The same boundary rules apply when comments occur between the siblings. Default: unset (existing whitespace behavior).
 
 A positive `format.blankLinesBetweenMembers` value takes precedence at member boundaries and inserts exactly that many blank lines, regardless of input spacing. A value of `0` does not override this policy.
 
@@ -152,7 +152,7 @@ class C { }
 
 Controls whether `else` starts on a new line. Default: `true`.
 
-`true`: `}\nelse`. `false`: `} else` for braced `if` bodies. An unbraced `if` body always puts `else` on the next line, regardless of this setting.
+`true`: `}\nelse`. `false`: `} else` for braced `if` bodies. An unbraced `if` body always puts `else` on the next line, regardless of this setting. These placement settings still apply when an inline block comment appears before `else`, `catch`, `finally`, or the `while` in a `do`/`while` statement.
 
 ```jsonc
 "newLines": { "beforeElse": false }

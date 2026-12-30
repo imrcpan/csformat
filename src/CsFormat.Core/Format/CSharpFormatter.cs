@@ -2083,6 +2083,9 @@ public static class CSharpFormatter
             else if (node is BinaryExpressionSyntax binary
                 && binary.OperatorToken.IsKind(SyntaxKind.QuestionQuestionToken)
                 && binary.Right.Span.Contains(token.Span)
+                && binary.Ancestors().Any(ancestor =>
+                    ancestor is AssignmentExpressionSyntax
+                    || ancestor is EqualsValueClauseSyntax)
                 && HasLineBreak(source, binary.OperatorToken.Span.End, binary.Right.SpanStart))
             {
                 indentation += options.AssignmentContinuationIndent.GetValueOrDefault();
@@ -2845,7 +2848,8 @@ public static class CSharpFormatter
                 options,
                 depth,
                 controlHeaderOpenParenColumns,
-                GetNewLine(gap, options.NewLine, sourceNewLine));
+                GetNewLine(gap, options.NewLine, sourceNewLine),
+                gap.AsSpan(commentStart).StartsWith("/**", StringComparison.Ordinal));
         }
         else
         {
@@ -3007,33 +3011,38 @@ public static class CSharpFormatter
         FormatOptions options,
         int depth,
         IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns,
-        string newLine)
+        string newLine,
+        bool preserveDocumentationStarLayout = false)
     {
         for (int index = 0; index < comment.Length; index++)
         {
             char character = comment[index];
-            if (character == '\r')
+            if (character == '\r' || character == '\n')
             {
-                if (index + 1 < comment.Length && comment[index + 1] == '\n')
+                if (character == '\r'
+                    && index + 1 < comment.Length
+                    && comment[index + 1] == '\n')
                 {
                     index++;
                 }
 
                 output.Append(newLine);
                 AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
-                while (index + 1 < comment.Length && (comment[index + 1] == ' ' || comment[index + 1] == '\t'))
+                int contentStart = index + 1;
+                while (contentStart < comment.Length
+                    && (comment[contentStart] == ' ' || comment[contentStart] == '\t'))
                 {
-                    index++;
+                    contentStart++;
                 }
-            }
-            else if (character == '\n')
-            {
-                output.Append(newLine);
-                AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
-                while (index + 1 < comment.Length && (comment[index + 1] == ' ' || comment[index + 1] == '\t'))
+
+                if (preserveDocumentationStarLayout
+                    && contentStart < comment.Length
+                    && comment[contentStart] == '*')
                 {
-                    index++;
+                    output.Append(' ');
                 }
+
+                index = contentStart - 1;
             }
             else
             {
@@ -3318,7 +3327,9 @@ public static class CSharpFormatter
         string sourceNewLine,
         IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns)
     {
-        if (!ContainsPreprocessorDirective(gap))
+        bool hasDirectiveTrivia = next.LeadingTrivia.Any(trivia => trivia.GetStructure() is DirectiveTriviaSyntax);
+        bool hasDisabledText = next.LeadingTrivia.Any(trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia));
+        if (!hasDirectiveTrivia || hasDisabledText)
         {
             return false;
         }
@@ -3368,38 +3379,6 @@ public static class CSharpFormatter
         }
 
         return true;
-    }
-
-    private static bool ContainsPreprocessorDirective(string gap)
-    {
-        int index = 0;
-        while (index < gap.Length)
-        {
-            int lineStart = index;
-            while (index < gap.Length && gap[index] != '\r' && gap[index] != '\n')
-            {
-                index++;
-            }
-
-            while (lineStart < index && (gap[lineStart] == ' ' || gap[lineStart] == '\t'))
-            {
-                lineStart++;
-            }
-
-            if (lineStart < index && gap[lineStart] == '#')
-            {
-                return true;
-            }
-
-            if (index < gap.Length && gap[index] == '\r' && index + 1 < gap.Length && gap[index + 1] == '\n')
-            {
-                index++;
-            }
-
-            index++;
-        }
-
-        return false;
     }
 
     private static bool TryAppendBlockCommentGap(

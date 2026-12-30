@@ -2446,6 +2446,18 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_PreservesMultilineStarDocumentationLayout()
+    {
+        const string source = "class C{void First(){}\n/**\n * note\n */\nvoid Second(){}}";
+
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("    /**\n     * note\n     */\n    void Second()", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text).Text);
+    }
+
+    [Fact]
     public void Format_IndentsMultilineDocumentationCommentBeforeTarget()
     {
         const string source = "class C{void First(){}\n/** <summary>Doc</summary>*/\nvoid Second(){}}";
@@ -2704,6 +2716,30 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_PreservesIndentedDisabledText()
+    {
+        const string source = "class C{\n#if false\n      int   disabled = 1;\n#endif\nvoid M(){}}";
+
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("#if false\n      int   disabled = 1;\n#endif", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text).Text);
+    }
+
+    [Fact]
+    public void Format_DoesNotTreatDirectiveTextInsideBlockCommentsAsActive()
+    {
+        const string source = "class C{void A(){/*\n#if false\n  disabled\n#endif\n*/}void B(){}}";
+
+        FormatResult result = CSharpFormatter.Format(source);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("/*\n#if false\n  disabled\n#endif\n*/", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text).Text);
+    }
+
+    [Fact]
     public void Format_PreservesPreprocessorDirectiveTrailingComments()
     {
         const string source = "class C{\n#if true // marker\nvoid A(){}\n#endif // end\nvoid B(){}}";
@@ -2903,6 +2939,24 @@ public sealed class CSharpFormatterTests
 
         Assert.False(result.HasSyntaxErrors);
         Assert.Contains(expectedLine, result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_DoesNotApplyAssignmentContinuationToReturnExpressions()
+    {
+        const string source = "class C{object M(object value){return value??\nfallback;}}";
+        var options = new FormatOptions
+        {
+            AssignmentContinuationIndent = 2,
+            Wrapping = new WrappingOptions { Assignments = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("return value ??\n        fallback;", result.Text);
+        Assert.DoesNotContain("return value ??\n                fallback;", result.Text);
         Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
     }
 

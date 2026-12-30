@@ -74,6 +74,9 @@ under the lock; the copy is outside it.
 
 ### Before and after committing
 
+You MUST follow this rules unless get user's explicitly authorized
+exceptions in "0. Top Rules".
+
 - MUST ALWATS run code style format before commit. 
 - Commit when you are asked to, or when the task you are running says to. A
   new convention or rule document is shown to its owner before it is

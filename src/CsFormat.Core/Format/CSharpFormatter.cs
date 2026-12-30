@@ -2068,6 +2068,19 @@ public static class CSharpFormatter
             {
                 indentation++;
             }
+            else if (node is DelegateDeclarationSyntax delegateDeclaration
+                && token.SpanStart >= delegateDeclaration.Identifier.SpanStart
+                && HasLineBreak(source, delegateDeclaration.ReturnType.Span.End, delegateDeclaration.Identifier.SpanStart))
+            {
+                indentation++;
+            }
+            else if (node is VariableDeclarationSyntax variableDeclaration
+                && variableDeclaration.Variables.Count > 0
+                && variableDeclaration.Variables[0].Identifier.Span.Contains(token.Span)
+                && HasLineBreak(source, variableDeclaration.Type.Span.End, variableDeclaration.Variables[0].Identifier.SpanStart))
+            {
+                indentation++;
+            }
             else if (node is AssignmentExpressionSyntax assignment
                 && assignment.Right.Span.Contains(token.Span)
                 && HasLineBreak(source, assignment.OperatorToken.Span.End, assignment.Right.SpanStart))
@@ -2112,12 +2125,14 @@ public static class CSharpFormatter
         where TNode : SyntaxNode
     {
         int itemStart = token.SpanStart;
+        int itemIndex = -1;
         bool belongsToList = false;
         for (int index = 0; index < nodes.Count; index++)
         {
             if (nodes[index].Span.Contains(token.Span))
             {
                 itemStart = nodes[index].SpanStart;
+                itemIndex = index;
                 belongsToList = true;
                 break;
             }
@@ -2136,6 +2151,12 @@ public static class CSharpFormatter
 
         if (GetListWrapStyle(openToken, options) != ListWrapStyle.Preserve
             && ShouldWrapList(openToken, source, options))
+        {
+            return true;
+        }
+
+        if (itemIndex > 0
+            && HasLineBreak(source, nodes.GetSeparator(itemIndex - 1).Span.End, itemStart))
         {
             return true;
         }
@@ -2946,6 +2967,20 @@ public static class CSharpFormatter
             {
                 output.Append(' ');
             }
+        }
+        else if (continuationCommentBoundary && hasLineBreakBeforeComment)
+        {
+            ReadOnlySpan<char> leadingWhitespace = gap.AsSpan(0, commentStart);
+            int indentationStart = leadingWhitespace.Length;
+            while (indentationStart > 0
+                && leadingWhitespace[indentationStart - 1] != '\r'
+                && leadingWhitespace[indentationStart - 1] != '\n')
+            {
+                indentationStart--;
+            }
+
+            output.Append(leadingWhitespace[..indentationStart]);
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
         }
         else
         {

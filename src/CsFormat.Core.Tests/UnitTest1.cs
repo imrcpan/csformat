@@ -2897,6 +2897,274 @@ public sealed class CSharpFormatterTests
     }
 
     [Theory]
+    [InlineData(null, false)]
+    [InlineData(0, false)]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    public void Format_IndentsDelegateDeclarationContinuation(int? assignmentContinuation, bool useTabs)
+    {
+        const string source = "class C{public delegate ValueTask<ChatConversationHistory>\nAgentConversationHistoryResolver(\nstring sessionId,string agentId,ChatRequest template,\nCancellationToken cancel);}";
+        var options = new FormatOptions
+        {
+            LineWidth = 80,
+            AssignmentContinuationIndent = assignmentContinuation,
+            UseTabs = useTabs
+        };
+        string indent = useTabs ? "\t" : "    ";
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(
+            indent + "public delegate ValueTask<ChatConversationHistory>\n"
+                + indent + indent + "AgentConversationHistoryResolver(\n"
+                + indent + indent + indent + "string sessionId, string agentId, ChatRequest template,\n"
+                + indent + indent + indent + "CancellationToken cancel);",
+            result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(0, false)]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    public void Format_IndentsWrappedFieldDeclarationContinuation(int? assignmentContinuation, bool useTabs)
+    {
+        const string source = "class C{private readonly AgentRuntimeContextSnapshotResolver?\nruntimeContextResolver;}";
+        var options = new FormatOptions
+        {
+            LineWidth = 80,
+            AssignmentContinuationIndent = assignmentContinuation,
+            UseTabs = useTabs
+        };
+        string indent = useTabs ? "\t" : "    ";
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(
+            indent + "private readonly AgentRuntimeContextSnapshotResolver?\n"
+                + indent + indent + "runtimeContextResolver;",
+            result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_DoesNotAddDeclarationIndentWhenNamesStayOnTheLine()
+    {
+        const string source = "class C{public delegate Type Resolver(\nstring value);private Type field;}";
+        var options = new FormatOptions { LineWidth = 80 };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("    public delegate Type Resolver(\n        string value);", result.Text);
+        Assert.Contains("    private Type field;", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_DoesNotAddTypeIndentToSecondFieldDeclarator()
+    {
+        const string source = "class C{private Type first,\nsecond;}";
+        var options = new FormatOptions { LineWidth = 80 };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("    private Type first,\n    second;", result.Text);
+        Assert.DoesNotContain("    private Type first,\n        second;", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsCommentsBetweenDeclarationTypeAndName()
+    {
+        const string source = "class C{Type\n/* field note */\nfield;public delegate R\n/* delegate note */\nD(string value);}";
+        var options = new FormatOptions { LineWidth = 80 };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("    Type\n        /* field note */\n        field;", result.Text);
+        Assert.Contains("    public delegate R\n        /* delegate note */\n        D(string value);", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsDeclarationContinuationsWithTabsAndCrLf()
+    {
+        const string source = "class C{public delegate Type\nResolver(\nstring value);private Type\nfield;}";
+        var options = new FormatOptions
+        {
+            NewLine = "\r\n",
+            UseTabs = true
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("\tpublic delegate Type\r\n\t\tResolver(\r\n\t\t\tstring value);", result.Text);
+        Assert.Contains("\tprivate Type\r\n\t\tfield;", result.Text);
+        Assert.DoesNotContain("\n", result.Text.Replace("\r\n", string.Empty, StringComparison.Ordinal));
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsConstructorDeclarationParametersAfterBreaks()
+    {
+        const string source = "class C{public C(FirstType first,\nSecondType second){}}";
+        var options = new FormatOptions
+        {
+            LineWidth = 80,
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            Wrapping = new WrappingOptions { Parameters = ListWrapStyle.Preserve }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("    public C(FirstType first,\n        SecondType second)", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_CombinesDeclarationAndAssignmentContinuations()
+    {
+        const string source = "class C{private Type\nfield =\nCreate();void M(){Type\nvalue =\nCreate();}}";
+        var options = new FormatOptions
+        {
+            AssignmentContinuationIndent = 1,
+            SimpleBlocks = SimpleBlockStyle.MultiLine
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("    private Type\n        field =\n        Create();", result.Text);
+        Assert.Contains("        Type\n            value =\n            Create();", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsWrappedConstructorArgumentContinuation()
+    {
+        const string source = "class C{void M(){currentContext = new AgentContextSnapshot(++contextVersion,\nrequest);}}";
+        var options = new FormatOptions
+        {
+            LineWidth = 80,
+            AssignmentContinuationIndent = 1,
+            SimpleBlocks = SimpleBlockStyle.MultiLine
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("        currentContext = new AgentContextSnapshot(++contextVersion,\n            request);", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsWrappedInvocationArgumentContinuation()
+    {
+        const string source = "class C{void M(){Call(first,\nsecond);}}";
+        var options = new FormatOptions
+        {
+            LineWidth = 80,
+            AssignmentContinuationIndent = 1,
+            SimpleBlocks = SimpleBlockStyle.MultiLine
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("        Call(first,\n            second);", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Theory]
+    [InlineData(ListWrapStyle.Preserve)]
+    [InlineData(ListWrapStyle.WrapWhenNeeded)]
+    [InlineData(ListWrapStyle.OnePerLine)]
+    public void Format_IndentsSeparatedArgumentsForEveryListWrapStyle(ListWrapStyle style)
+    {
+        const string source = "class C{void M(){Call(first,\nsecond);}}";
+        var options = new FormatOptions
+        {
+            LineWidth = 80,
+            AssignmentContinuationIndent = 1,
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            Wrapping = new WrappingOptions { Arguments = style }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        if (style == ListWrapStyle.OnePerLine)
+        {
+            Assert.Contains("        Call(\n            first,\n            second", result.Text);
+        }
+        else
+        {
+            Assert.Contains("        Call(first,\n            second);", result.Text);
+        }
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_WrapsLongInvocationArgumentsWithContinuationIndent()
+    {
+        const string source = "class C{void M(){Call(firstArgumentName,secondArgumentName,thirdArgumentName);}}";
+        var options = new FormatOptions
+        {
+            LineWidth = 60,
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            Wrapping = new WrappingOptions { Arguments = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("\n            firstArgumentName,\n            secondArgumentName,\n            thirdArgumentName", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_UsesConfiguredLineEndingForArgumentContinuation()
+    {
+        const string source = "class C{void M(){Call(first,\nsecond);}}";
+        var options = new FormatOptions
+        {
+            NewLine = "\r\n",
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            Wrapping = new WrappingOptions { Arguments = ListWrapStyle.Preserve }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("        Call(first,\r\n            second);", result.Text);
+        Assert.DoesNotContain("\n", result.Text.Replace("\r\n", string.Empty, StringComparison.Ordinal));
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_UsesParsedContinuationConfigurationForLists()
+    {
+        const string configText = "{ \"version\": 1, \"format\": { \"lineWidth\": 80, \"indentation\": { \"assignmentContinuation\": 1 }, \"blocks\": { \"simpleBlocks\": \"multiLine\" }, \"wrapping\": { \"arguments\": \"wrapWhenNeeded\" } } }";
+        const string source = "class C{void M(){Call(first,\nsecond);}}";
+        FormatConfigResult config = FormatConfigParser.Parse(configText, strict: true);
+
+        Assert.True(config.IsValid, config.Error);
+        FormatResult result = CSharpFormatter.Format(source, config.Options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("        Call(first,\n            second);", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, config.Options).Text);
+    }
+
+    [Theory]
     [InlineData(0, 8)]
     [InlineData(1, 12)]
     [InlineData(2, 16)]

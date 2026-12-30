@@ -74,6 +74,11 @@ string json =
     JsonSerializer.Serialize(request, JsonSerializerOptions.Web);
 ```
 
+Structural continuations such as a wrapped declaration name, field identifier,
+or list item after a line-broken separator use one additional indentation level.
+They do not use `assignmentContinuation`; that setting remains specific to
+assignment right-hand sides and moved assignment operators.
+
 ### `format.lineEnding`
 
 Chooses the newline sequence. Default: `preserve`.

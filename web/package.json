@@ -5,11 +5,13 @@
   "packageManager": "pnpm@10.33.0",
   "scripts": {
     "dev": "vuepress dev docs",
-    "build": "vuepress build docs"
+    "build": "vuepress build docs",
+    "format:check": "prettier --check ../.github/workflows/ci.yml ../schemas/*.json ../version.json \"docs/**/*.md\" docs/.vuepress/client.ts docs/.vuepress/config.ts docs/.vuepress/HomeLayout.vue docs/.vuepress/styles/*.css package.json"
   },
   "devDependencies": {
     "@vuepress/bundler-vite": "2.0.0-rc.33",
     "@vuepress/theme-default": "2.0.0-rc.144",
+    "prettier": "3.10.3",
     "sass-embedded": "^1.89.0",
     "vue": "^3.5.0",
     "vuepress": "2.0.0-rc.33"

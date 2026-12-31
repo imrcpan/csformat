@@ -65,6 +65,7 @@ public sealed record FormatOptions
     public SimpleEmbeddedStatementPlacement SimpleEmbeddedStatements { get; init; }
 
     public WrappingOptions Wrapping { get; init; } = new();
+
 }
 
 public sealed record FormatResult(string Text, bool HasChanges, bool HasSyntaxErrors);
@@ -76,6 +77,11 @@ public static class CSharpFormatter
         SyntaxNode Owner,
         SyntaxToken OpenParenToken,
         SyntaxToken CloseParenToken);
+
+    private readonly record struct AssignmentWrapCandidate(
+        SyntaxNode Node,
+        int AddedLines,
+        int CategoryOrder);
 
     public static FormatResult Format(string source, FormatOptions? options = null)
     {
@@ -99,6 +105,34 @@ public static class CSharpFormatter
         var tokens = tree.GetRoot().DescendantTokens(descendIntoTrivia: false).ToArray();
         Dictionary<int, (WrappingCategory Category, int Index)> closingDelimiterIndexes =
             GetClosingDelimiterIndexes(tokens);
+        IReadOnlyDictionary<SyntaxNode, SyntaxNode> assignmentWrapCandidates =
+            new Dictionary<SyntaxNode, SyntaxNode>();
+        if (formatOptions.Wrapping.AssignmentBreakPreference == AssignmentBreakPreference.PreserveLeft
+            && formatOptions.Wrapping.Assignments == ListWrapStyle.WrapWhenNeeded)
+        {
+            var candidates = new Dictionary<SyntaxNode, SyntaxNode>();
+            foreach (AssignmentExpressionSyntax assignment in tree.GetRoot().DescendantNodes().OfType<AssignmentExpressionSyntax>())
+            {
+                if (assignment.Parent is AssignmentExpressionSyntax parent
+                    && (parent.Left == assignment || parent.Right == assignment))
+                {
+                    continue;
+                }
+
+                AssignmentWrapCandidate? selected = SelectAssignmentWrapCandidate(
+                    assignment,
+                    source,
+                    formatOptions,
+                    closingDelimiterIndexes);
+                if (selected.HasValue)
+                {
+                    candidates.Add(assignment, selected.Value.Node);
+                }
+            }
+
+            assignmentWrapCandidates = candidates;
+        }
+
         var output = new StringBuilder(source.Length);
         var controlHeaderOpenParenColumns = new Dictionary<int, long>();
         int previousEnd = 0;
@@ -126,7 +160,8 @@ public static class CSharpFormatter
                     source,
                     sourceNewLine,
                     closingDelimiterIndexes,
-                    controlHeaderOpenParenColumns);
+                    controlHeaderOpenParenColumns,
+                    assignmentWrapCandidates);
             }
 
             if (token.IsKind(SyntaxKind.EndOfFileToken))
@@ -191,7 +226,8 @@ public static class CSharpFormatter
         string source,
         string sourceNewLine,
         IReadOnlyDictionary<int, (WrappingCategory Category, int Index)> closingDelimiterIndexes,
-        IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns)
+        IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns,
+        IReadOnlyDictionary<SyntaxNode, SyntaxNode> assignmentWrapCandidates)
     {
         if (TryAppendPreprocessorGap(
                 output,
@@ -278,7 +314,8 @@ public static class CSharpFormatter
                 source,
                 sourceNewLine,
                 closingDelimiterIndexes,
-                controlHeaderOpenParenColumns))
+                controlHeaderOpenParenColumns,
+                assignmentWrapCandidates))
         {
             return;
         }
@@ -459,7 +496,7 @@ public static class CSharpFormatter
             return;
         }
 
-        if (ShouldWrapAssignment(next, source, options))
+        if (ShouldWrapAssignment(next, source, options, assignmentWrapCandidates))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             int continuationDepth = options.AssignmentContinuationIndent.HasValue
@@ -483,7 +520,7 @@ public static class CSharpFormatter
             return;
         }
 
-        if (ShouldWrapBinaryExpression(next, source, options))
+        if (ShouldWrapBinaryExpression(next, source, options, assignmentWrapCandidates))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
@@ -515,17 +552,34 @@ public static class CSharpFormatter
                 || previous.IsKind(SyntaxKind.LessThanToken) && IsGenericDelimiter(previous)
                 || previous.IsKind(SyntaxKind.ColonToken)
                     && (previous.Parent is BaseListSyntax || previous.Parent is TypeParameterConstraintClauseSyntax))
-            && ShouldWrapList(previous, source, options))
+            && ShouldWrapList(previous, source, options, assignmentWrapCandidates))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
+            AppendContinuationIndent(
+                output,
+                indentation,
+                next,
+                source,
+                options,
+                depth,
+                controlHeaderOpenParenColumns,
+                assignmentWrapCandidates);
             return;
         }
 
-        if (previous.IsKind(SyntaxKind.CommaToken) && ShouldWrapList(previous, source, options))
+        if (previous.IsKind(SyntaxKind.CommaToken)
+            && ShouldWrapList(previous, source, options, assignmentWrapCandidates))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
+            AppendContinuationIndent(
+                output,
+                indentation,
+                next,
+                source,
+                options,
+                depth,
+                controlHeaderOpenParenColumns,
+                assignmentWrapCandidates);
             return;
         }
 
@@ -542,7 +596,7 @@ public static class CSharpFormatter
                         || next.Parent is BracketedParameterListSyntax
                         || next.Parent is AttributeListSyntax)
                 || next.IsKind(SyntaxKind.GreaterThanToken) && IsGenericDelimiter(next))
-            && ShouldWrapList(next, source, options))
+            && ShouldWrapList(next, source, options, assignmentWrapCandidates))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
             AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
@@ -942,7 +996,8 @@ public static class CSharpFormatter
         string source,
         string sourceNewLine,
         IReadOnlyDictionary<int, (WrappingCategory Category, int Index)> closingDelimiterIndexes,
-        IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns)
+        IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns,
+        IReadOnlyDictionary<SyntaxNode, SyntaxNode> assignmentWrapCandidates)
     {
         bool hasInlineBlockComment = TryGetInlineBlockCommentBounds(
             gap,
@@ -977,7 +1032,7 @@ public static class CSharpFormatter
         bool contentsWrap = HasLineBreak(source, openToken.Span.End, next.SpanStart)
             || (switchExpression != null
                 ? ShouldWrapSwitchExpression(switchExpression, source, options)
-                : ShouldWrapList(openToken, source, options));
+                : ShouldWrapList(openToken, source, options, assignmentWrapCandidates));
         if (!contentsWrap)
         {
             return false;
@@ -1172,7 +1227,11 @@ public static class CSharpFormatter
         }
     }
 
-    private static bool ShouldWrapList(SyntaxToken token, string source, FormatOptions options)
+    private static bool ShouldWrapList(
+        SyntaxToken token,
+        string source,
+        FormatOptions options,
+        IReadOnlyDictionary<SyntaxNode, SyntaxNode>? assignmentWrapCandidates = null)
     {
         if ((token.Parent is CollectionExpressionSyntax collectionExpression
                 && collectionExpression.Elements.Count == 0)
@@ -1197,6 +1256,36 @@ public static class CSharpFormatter
         if (style != ListWrapStyle.WrapWhenNeeded || token.Parent == null)
         {
             return false;
+        }
+
+        if (assignmentWrapCandidates != null
+            && TryGetAssignmentWrapCandidateForNode(
+                token.Parent,
+                source,
+                options,
+                assignmentWrapCandidates,
+                out AssignmentWrapCandidate candidate))
+        {
+            if (candidate.Node == token.Parent)
+            {
+                return true;
+            }
+
+            if (candidate.Node.Span.Contains(token.Parent.Span))
+            {
+                int nestedWidth = GetEffectiveWidth(GetListWidth(token, options), options.LineWidth);
+                if (nestedWidth == 0)
+                {
+                    return false;
+                }
+
+                int depth = GetSyntaxDepth(candidate.Node) + 1 + GetSwitchSectionIndent(token);
+                return EstimateNodeWidth(
+                    token.Parent,
+                    GetIndentColumns(depth, options),
+                    source,
+                    options) > nestedWidth;
+            }
         }
 
         int width = GetListWidth(token, options);
@@ -1520,7 +1609,11 @@ public static class CSharpFormatter
                 && ExceedsWidth(expression, source, options.Wrapping.GetWidth(WrappingCategory.SwitchExpressions, options.LineWidth), options.TabWidth);
     }
 
-    private static bool ShouldWrapAssignment(SyntaxToken token, string source, FormatOptions options)
+    private static bool ShouldWrapAssignment(
+        SyntaxToken token,
+        string source,
+        FormatOptions options,
+        IReadOnlyDictionary<SyntaxNode, SyntaxNode> assignmentWrapCandidates)
     {
         if (token.Parent is AssignmentExpressionSyntax expression && expression.OperatorToken == token)
         {
@@ -1531,13 +1624,896 @@ public static class CSharpFormatter
                 root = parent;
             }
 
-            return options.Wrapping.Assignments == ListWrapStyle.OnePerLine
-                || options.Wrapping.Assignments == ListWrapStyle.WrapWhenNeeded
-                    && (HasLineBreak(source, expression.Left.Span.End, expression.OperatorToken.SpanStart)
-                        || ExceedsWidth(root, source, options.Wrapping.GetWidth(WrappingCategory.Assignments, options.LineWidth), options.TabWidth));
+            if (options.Wrapping.Assignments == ListWrapStyle.OnePerLine)
+            {
+                return true;
+            }
+
+            if (options.Wrapping.Assignments != ListWrapStyle.WrapWhenNeeded)
+            {
+                return false;
+            }
+
+            bool authoredBreak = HasLineBreak(source, expression.Left.Span.End, expression.OperatorToken.SpanStart);
+            bool preserveLeft = options.Wrapping.AssignmentBreakPreference == AssignmentBreakPreference.PreserveLeft;
+            bool exceedsWidth = preserveLeft
+                ? root is AssignmentExpressionSyntax assignment
+                    && ExceedsAssignmentWidth(
+                        assignment,
+                        source,
+                        GetEffectiveWidth(
+                            options.Wrapping.GetWidth(WrappingCategory.Assignments, options.LineWidth),
+                            options.LineWidth),
+                        options.TabWidth)
+                : ExceedsWidth(
+                    root,
+                    source,
+                    options.Wrapping.GetWidth(WrappingCategory.Assignments, options.LineWidth),
+                    options.TabWidth);
+            return authoredBreak
+                || exceedsWidth && !ShouldPreserveAssignmentLeft(root, options, assignmentWrapCandidates);
         }
 
         return false;
+    }
+
+    private static bool ShouldPreserveAssignmentLeft(
+        SyntaxNode root,
+        FormatOptions options,
+        IReadOnlyDictionary<SyntaxNode, SyntaxNode> assignmentWrapCandidates)
+    {
+        return options.Wrapping.AssignmentBreakPreference == AssignmentBreakPreference.PreserveLeft
+            && root is AssignmentExpressionSyntax assignment
+            && assignmentWrapCandidates.ContainsKey(assignment);
+    }
+
+    private static bool TryGetAssignmentWrapCandidateForNode(
+        SyntaxNode? node,
+        string source,
+        FormatOptions options,
+        IReadOnlyDictionary<SyntaxNode, SyntaxNode> assignmentWrapCandidates,
+        out AssignmentWrapCandidate candidate)
+    {
+        candidate = default;
+        if (node == null
+            || options.Wrapping.AssignmentBreakPreference != AssignmentBreakPreference.PreserveLeft)
+        {
+            return false;
+        }
+
+        for (SyntaxNode? ancestor = node; ancestor != null; ancestor = ancestor.Parent)
+        {
+            if (ancestor is AssignmentExpressionSyntax assignment
+                && assignment.Right.Span.Contains(node.Span))
+            {
+                if (assignmentWrapCandidates.TryGetValue(assignment, out SyntaxNode? selected))
+                {
+                    candidate = new AssignmentWrapCandidate(selected, AddedLines: 0, CategoryOrder: 0);
+                    return true;
+                }
+
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TryGetAssignmentPrefixExtra(AssignmentExpressionSyntax assignment, out int extra)
+    {
+        if (assignment.Parent is ExpressionStatementSyntax statement && statement.Expression == assignment)
+        {
+            extra = 0;
+            return true;
+        }
+
+        if (assignment.Parent is ReturnStatementSyntax returnStatement && returnStatement.Expression == assignment)
+        {
+            extra = "return ".Length;
+            return true;
+        }
+
+        if (assignment.Parent is ThrowStatementSyntax throwStatement && throwStatement.Expression == assignment)
+        {
+            extra = "throw ".Length;
+            return true;
+        }
+
+        extra = 0;
+        return false;
+    }
+
+    private static AssignmentWrapCandidate? SelectAssignmentWrapCandidate(
+        AssignmentExpressionSyntax assignment,
+        string source,
+        FormatOptions options,
+        IReadOnlyDictionary<int, (WrappingCategory Category, int Index)> closingDelimiterIndexes)
+    {
+        if (options.Wrapping.AssignmentBreakPreference != AssignmentBreakPreference.PreserveLeft
+            || options.Wrapping.Assignments != ListWrapStyle.WrapWhenNeeded)
+        {
+            return null;
+        }
+
+        int assignmentLimit = GetEffectiveWidth(
+            options.Wrapping.GetWidth(WrappingCategory.Assignments, options.LineWidth),
+            options.LineWidth);
+        if (assignmentLimit == 0
+            || HasLineBreak(source, assignment.Left.Span.End, assignment.OperatorToken.SpanStart)
+            || !ExceedsAssignmentWidth(assignment, source, assignmentLimit, options.TabWidth))
+        {
+            return null;
+        }
+
+        if (!TryGetAssignmentPrefixExtra(assignment, out int prefixExtra))
+        {
+            return null;
+        }
+
+        int depth = GetSyntaxDepth(assignment) + GetSwitchSectionIndent(assignment.GetFirstToken());
+        long baseIndent = GetIndentColumns(depth, options);
+        long prefixIndent = baseIndent + prefixExtra;
+        long continuationIndent = GetIndentColumns(depth + 1, options);
+
+        AssignmentWrapCandidate? best = null;
+        foreach (ArgumentListSyntax list in assignment.Right.DescendantNodesAndSelf().OfType<ArgumentListSyntax>())
+        {
+            if (list.Arguments.Count == 0 || IsNameofArgumentList(list))
+            {
+                continue;
+            }
+
+            ListWrapStyle style = options.Wrapping.Arguments;
+            int listWidth = options.Wrapping.GetWidth(WrappingCategory.Arguments, options.LineWidth);
+            bool requested = style == ListWrapStyle.OnePerLine
+                || style == ListWrapStyle.WrapWhenNeeded;
+            int listLimit = GetEffectiveWidth(listWidth, assignmentLimit);
+            bool closeOnNextLine = CandidateClosingDelimiterMovesToNextLine(
+                list.OpenParenToken,
+                WrappingCategory.Arguments,
+                closingDelimiterIndexes,
+                options);
+            long prefixWidth = EstimateAssignmentPrefixWidth(
+                assignment,
+                list.OpenParenToken.Span.End,
+                prefixIndent,
+                source,
+                options);
+            if (!requested
+                || !CandidatePrefixFits(assignment, list.OpenParenToken.Span.End, prefixIndent, assignmentLimit, source, options)
+                || listLimit > 0 && prefixWidth > listLimit
+                || !CandidateListTriviaFits(
+                    list.Arguments,
+                    list.OpenParenToken,
+                    list.CloseParenToken,
+                    assignment,
+                    prefixIndent,
+                    listLimit,
+                    source,
+                    options)
+                || !CandidateArgumentsFit(
+                    list,
+                    continuationIndent,
+                    listLimit,
+                    source,
+                    options)
+                || closeOnNextLine
+                    && !CandidateClosingDelimiterFits(list.GetLastToken(), baseIndent, listLimit, options)
+                || !closeOnNextLine
+                    && !CandidateInlineClosingDelimiterFits(
+                        list.Arguments,
+                        list.GetLastToken(),
+                        assignment,
+                        continuationIndent,
+                        listLimit,
+                        assignmentLimit,
+                        source,
+                        options)
+                || !CandidateSuffixFits(list, assignment, baseIndent, assignmentLimit, source, options))
+            {
+                continue;
+            }
+
+            SyntaxToken openToken = list.GetFirstToken();
+            ReadOnlySpan<char> openGap = source.AsSpan(
+                openToken.Span.End,
+                list.Arguments[0].SpanStart - openToken.Span.End);
+            int addedLines = list.Arguments.Count - 1
+                + (ContainsCommentTrivia(openGap) ? 0 : 1)
+                + (closeOnNextLine ? 1 : 0);
+            var candidate = new AssignmentWrapCandidate(list, addedLines, CategoryOrder: 0);
+            best = ChooseAssignmentWrapCandidate(best, candidate);
+        }
+
+        foreach (BracketedArgumentListSyntax list in assignment.Right.DescendantNodesAndSelf().OfType<BracketedArgumentListSyntax>())
+        {
+            if (list.Arguments.Count == 0)
+            {
+                continue;
+            }
+
+            ListWrapStyle style = options.Wrapping.ElementArguments;
+            int listWidth = options.Wrapping.GetWidth(WrappingCategory.ElementArguments, options.LineWidth);
+            bool requested = style == ListWrapStyle.OnePerLine
+                || style == ListWrapStyle.WrapWhenNeeded;
+            int listLimit = GetEffectiveWidth(listWidth, assignmentLimit);
+            bool closeOnNextLine = CandidateClosingDelimiterMovesToNextLine(
+                list.OpenBracketToken,
+                WrappingCategory.ElementArguments,
+                closingDelimiterIndexes,
+                options);
+            long prefixWidth = EstimateAssignmentPrefixWidth(
+                assignment,
+                list.OpenBracketToken.Span.End,
+                prefixIndent,
+                source,
+                options);
+            if (!requested
+                || !CandidatePrefixFits(assignment, list.OpenBracketToken.Span.End, prefixIndent, assignmentLimit, source, options)
+                || listLimit > 0 && prefixWidth > listLimit
+                || !CandidateListTriviaFits(
+                    list.Arguments,
+                    list.OpenBracketToken,
+                    list.CloseBracketToken,
+                    assignment,
+                    prefixIndent,
+                    listLimit,
+                    source,
+                    options)
+                || !CandidateArgumentsFit(
+                    list,
+                    continuationIndent,
+                    listLimit,
+                    source,
+                    options)
+                || closeOnNextLine
+                    && !CandidateClosingDelimiterFits(list.GetLastToken(), baseIndent, listLimit, options)
+                || !closeOnNextLine
+                    && !CandidateInlineClosingDelimiterFits(
+                        list.Arguments,
+                        list.GetLastToken(),
+                        assignment,
+                        continuationIndent,
+                        listLimit,
+                        assignmentLimit,
+                        source,
+                        options)
+                || !CandidateSuffixFits(list, assignment, baseIndent, assignmentLimit, source, options))
+            {
+                continue;
+            }
+
+            SyntaxToken openToken = list.GetFirstToken();
+            ReadOnlySpan<char> openGap = source.AsSpan(
+                openToken.Span.End,
+                list.Arguments[0].SpanStart - openToken.Span.End);
+            int addedLines = list.Arguments.Count - 1
+                + (ContainsCommentTrivia(openGap) ? 0 : 1)
+                + (closeOnNextLine ? 1 : 0);
+            var candidate = new AssignmentWrapCandidate(list, addedLines, CategoryOrder: 0);
+            best = ChooseAssignmentWrapCandidate(best, candidate);
+        }
+
+        foreach (ParenthesizedExpressionSyntax expression in assignment.Right.DescendantNodesAndSelf().OfType<ParenthesizedExpressionSyntax>())
+        {
+            ListWrapStyle style = options.Wrapping.ParenthesizedExpressions;
+            int expressionWidth = options.Wrapping.GetWidth(WrappingCategory.ParenthesizedExpressions, options.LineWidth);
+            int expressionLimit = GetEffectiveWidth(expressionWidth, assignmentLimit);
+            long prefixWidth = EstimateAssignmentPrefixWidth(
+                assignment,
+                expression.OpenParenToken.Span.End,
+                prefixIndent,
+                source,
+                options);
+            bool requested = style == ListWrapStyle.OnePerLine
+                || style == ListWrapStyle.WrapWhenNeeded;
+            if (!requested
+                || !CandidatePrefixFits(assignment, expression.OpenParenToken.Span.End, prefixIndent, assignmentLimit, source, options)
+                || expressionLimit > 0 && prefixWidth > expressionLimit
+                || !CandidateParenthesizedTriviaFits(
+                    expression,
+                    assignment,
+                    prefixIndent,
+                    expressionLimit,
+                    source,
+                    options)
+                || !CandidateExpressionFits(
+                    expression.Expression,
+                    continuationIndent,
+                    expressionLimit,
+                    source,
+                    options)
+                || !CandidateClosingDelimiterFits(expression.CloseParenToken, baseIndent, expressionLimit, options)
+                || !CandidateSuffixFits(expression, assignment, baseIndent, assignmentLimit, source, options))
+            {
+                continue;
+            }
+
+            ReadOnlySpan<char> openGap = source.AsSpan(
+                expression.OpenParenToken.Span.End,
+                expression.Expression.SpanStart - expression.OpenParenToken.Span.End);
+            int addedLines = ContainsCommentTrivia(openGap) ? 1 : 2;
+            var candidate = new AssignmentWrapCandidate(expression, addedLines, CategoryOrder: 1);
+            best = ChooseAssignmentWrapCandidate(best, candidate);
+        }
+
+        int binaryWidth = options.Wrapping.GetWidth(WrappingCategory.BinaryExpressions, options.LineWidth);
+        int binaryLimit = GetEffectiveWidth(binaryWidth, assignmentLimit);
+        foreach (BinaryExpressionSyntax expression in assignment.Right.DescendantNodesAndSelf().OfType<BinaryExpressionSyntax>())
+        {
+            if (expression.Parent is BinaryExpressionSyntax parent
+                && (parent.Left == expression || parent.Right == expression))
+            {
+                continue;
+            }
+
+            ListWrapStyle style = options.Wrapping.BinaryExpressions;
+            bool requested = style == ListWrapStyle.OnePerLine
+                || style == ListWrapStyle.WrapWhenNeeded;
+            long rightWidth = AdvanceColumn(expression.OperatorToken.Text.AsSpan(), continuationIndent, options.TabWidth);
+            string? operatorSpacing = SpacingBetween(expression.OperatorToken, expression.Right.GetFirstToken(), options);
+            if (operatorSpacing != null)
+            {
+                rightWidth = AdvanceColumn(operatorSpacing.AsSpan(), rightWidth, options.TabWidth);
+            }
+
+            rightWidth = EstimateNodeWidth(expression.Right, rightWidth, source, options);
+            long prefixWidth = EstimateAssignmentPrefixWidth(
+                assignment,
+                expression.Left.Span.End,
+                prefixIndent,
+                source,
+                options);
+            if (!requested
+                || !CandidatePrefixFits(assignment, expression.Left.Span.End, prefixIndent, assignmentLimit, source, options)
+                || binaryLimit > 0 && (prefixWidth > binaryLimit || rightWidth > binaryLimit)
+                || !CandidateSuffixFits(expression, assignment, continuationIndent, assignmentLimit, source, options))
+            {
+                continue;
+            }
+
+            var candidate = new AssignmentWrapCandidate(expression, 1, CategoryOrder: 2);
+            best = ChooseAssignmentWrapCandidate(best, candidate);
+        }
+
+        return best;
+    }
+
+    private static AssignmentWrapCandidate ChooseAssignmentWrapCandidate(
+        AssignmentWrapCandidate? current,
+        AssignmentWrapCandidate candidate)
+    {
+        if (!current.HasValue
+            || candidate.AddedLines < current.Value.AddedLines
+            || candidate.AddedLines == current.Value.AddedLines
+                && (candidate.CategoryOrder < current.Value.CategoryOrder
+                    || candidate.CategoryOrder == current.Value.CategoryOrder
+                        && candidate.Node.SpanStart < current.Value.Node.SpanStart))
+        {
+            return candidate;
+        }
+
+        return current.Value;
+    }
+
+    private static bool CandidateClosingDelimiterMovesToNextLine(
+        SyntaxToken openToken,
+        WrappingCategory category,
+        IReadOnlyDictionary<int, (WrappingCategory Category, int Index)> closingDelimiterIndexes,
+        FormatOptions options)
+    {
+        if (!closingDelimiterIndexes.TryGetValue(openToken.SpanStart, out (WrappingCategory Category, int Index) identity))
+        {
+            return true;
+        }
+
+        if (!options.Wrapping.ClosingDelimiterOverrides.TryGetValue(
+                (identity.Category, identity.Index),
+                out ClosingDelimiterPlacement placement)
+            && !options.Wrapping.ClosingDelimiters.TryGetValue(category, out placement))
+        {
+            return true;
+        }
+
+        return placement == ClosingDelimiterPlacement.NextLine;
+    }
+
+    private static bool CandidateInlineClosingDelimiterFits<TNode>(
+        SeparatedSyntaxList<TNode> items,
+        SyntaxToken closeToken,
+        AssignmentExpressionSyntax assignment,
+        long continuationIndent,
+        int listWidth,
+        int assignmentWidth,
+        string source,
+        FormatOptions options)
+        where TNode : SyntaxNode
+    {
+        SyntaxToken lastItem = items[items.Count - 1].GetFirstToken();
+        if (!TokenRangeFits(lastItem, closeToken, continuationIndent, listWidth, source, options))
+        {
+            return false;
+        }
+
+        return TokenRangeFits(
+            lastItem,
+            GetAssignmentEndToken(assignment),
+            continuationIndent,
+            assignmentWidth,
+            source,
+            options);
+    }
+
+    private static bool TokenRangeFits(
+        SyntaxToken first,
+        SyntaxToken last,
+        long indentation,
+        int width,
+        string source,
+        FormatOptions options)
+    {
+        long rangeWidth = EstimateTokenRangeWidth(first, last, indentation, source, options);
+        if (rangeWidth <= width)
+        {
+            return true;
+        }
+
+        for (SyntaxToken token = first; token.RawKind != 0; token = token.GetNextToken())
+        {
+            if (AdvanceColumn(token.Text.AsSpan(), 0, options.TabWidth) > width)
+            {
+                return true;
+            }
+
+            if (token == last)
+            {
+                break;
+            }
+        }
+
+        return false;
+    }
+
+    private static SyntaxToken GetAssignmentEndToken(AssignmentExpressionSyntax assignment)
+    {
+        if (assignment.Parent is ExpressionStatementSyntax statement && statement.Expression == assignment)
+        {
+            return statement.SemicolonToken;
+        }
+
+        if (assignment.Parent is ReturnStatementSyntax returnStatement && returnStatement.Expression == assignment)
+        {
+            return returnStatement.SemicolonToken;
+        }
+
+        if (assignment.Parent is ThrowStatementSyntax throwStatement && throwStatement.Expression == assignment)
+        {
+            return throwStatement.SemicolonToken;
+        }
+
+        return assignment.GetLastToken();
+    }
+
+    private static bool CandidateClosingDelimiterFits(
+        SyntaxToken closeToken,
+        long indentation,
+        int width,
+        FormatOptions options)
+    {
+        return width == 0
+            || AdvanceColumn(closeToken.Text.AsSpan(), indentation, options.TabWidth) <= width
+            || AdvanceColumn(closeToken.Text.AsSpan(), 0, options.TabWidth) > width;
+    }
+
+    private static bool CandidateSuffixFits(
+        SyntaxNode candidate,
+        AssignmentExpressionSyntax assignment,
+        long indentation,
+        int width,
+        string source,
+        FormatOptions options)
+    {
+        SyntaxToken first = candidate.GetLastToken();
+        SyntaxToken last = assignment.GetLastToken();
+        if (assignment.Parent is ExpressionStatementSyntax statement && statement.Expression == assignment)
+        {
+            last = statement.SemicolonToken;
+        }
+        else if (assignment.Parent is ReturnStatementSyntax returnStatement && returnStatement.Expression == assignment)
+        {
+            last = returnStatement.SemicolonToken;
+        }
+        else if (assignment.Parent is ThrowStatementSyntax throwStatement && throwStatement.Expression == assignment)
+        {
+            last = throwStatement.SemicolonToken;
+        }
+
+        if (first == last)
+        {
+            return true;
+        }
+
+        long suffixWidth = EstimateTokenRangeWidth(first, last, indentation, source, options);
+        if (suffixWidth <= width)
+        {
+            return true;
+        }
+
+        for (SyntaxToken token = first; token.RawKind != 0; token = token.GetNextToken())
+        {
+            if (AdvanceColumn(token.Text.AsSpan(), 0, options.TabWidth) > width)
+            {
+                return true;
+            }
+
+            if (token == last)
+            {
+                break;
+            }
+        }
+
+        return false;
+    }
+
+    private static long EstimateTokenRangeWidth(
+        SyntaxToken first,
+        SyntaxToken last,
+        long baseIndent,
+        string source,
+        FormatOptions options)
+    {
+        long column = baseIndent;
+        long maxColumn = column;
+        SyntaxToken previous = default;
+        for (SyntaxToken token = first; token.RawKind != 0; token = token.GetNextToken())
+        {
+            if (previous.RawKind != 0)
+            {
+                ReadOnlySpan<char> gap = source.AsSpan(previous.Span.End, token.SpanStart - previous.Span.End);
+                if (gap.ContainsAny((char)13, (char)10))
+                {
+                    maxColumn = Math.Max(maxColumn, column);
+                    column = baseIndent;
+                }
+
+                string? spacing = ContainsCommentTrivia(gap) ? null : SpacingBetween(previous, token, options);
+                if (spacing != null)
+                {
+                    column = AdvanceColumn(spacing.AsSpan(), column, options.TabWidth);
+                }
+                else if (!gap.ContainsAny((char)13, (char)10))
+                {
+                    column = AdvanceColumn(gap, column, options.TabWidth);
+                }
+            }
+
+            column = AdvanceColumn(token.Text.AsSpan(), column, options.TabWidth);
+            maxColumn = Math.Max(maxColumn, column);
+            previous = token;
+            if (token == last)
+            {
+                break;
+            }
+        }
+
+        return maxColumn;
+    }
+
+    private static bool ContainsCommentTrivia(ReadOnlySpan<char> text)
+    {
+        for (int index = 0; index + 1 < text.Length; index++)
+        {
+            if (text[index] == '/' && (text[index + 1] == '/' || text[index + 1] == '*'))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool CandidatePrefixFits(
+        AssignmentExpressionSyntax assignment,
+        int endPosition,
+        long baseIndent,
+        int assignmentLimit,
+        string source,
+        FormatOptions options)
+    {
+        long width = EstimateAssignmentPrefixWidth(assignment, endPosition, baseIndent, source, options);
+        int globalLimit = options.LineWidth;
+        return width <= assignmentLimit && (globalLimit == 0 || width <= globalLimit);
+    }
+
+    private static bool CandidateExpressionFits(
+        SyntaxNode expression,
+        long continuationIndent,
+        int expressionWidth,
+        string source,
+        FormatOptions options)
+    {
+        int effectiveWidth = GetEffectiveWidth(expressionWidth, options.LineWidth);
+        return effectiveWidth == 0
+            || EstimateNodeWidth(expression, continuationIndent, source, options) <= effectiveWidth
+            || ContainsIndivisibleToken(expression, effectiveWidth, options);
+    }
+
+    private static bool CandidateParenthesizedTriviaFits(
+        ParenthesizedExpressionSyntax expression,
+        AssignmentExpressionSyntax assignment,
+        long prefixIndent,
+        int width,
+        string source,
+        FormatOptions options)
+    {
+        ReadOnlySpan<char> openGap = source.AsSpan(
+            expression.OpenParenToken.Span.End,
+            expression.Expression.SpanStart - expression.OpenParenToken.Span.End);
+        if (ContainsCommentTrivia(openGap)
+            && EstimateAssignmentPrefixWidth(
+                assignment,
+                expression.Expression.Span.End,
+                prefixIndent,
+                source,
+                options) > width
+            && !ContainsIndivisibleToken(expression.Expression, width, options))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> closeGap = source.AsSpan(
+            expression.Expression.Span.End,
+            expression.CloseParenToken.SpanStart - expression.Expression.Span.End);
+        return !ContainsCommentTrivia(closeGap);
+    }
+
+    private static bool CandidateListTriviaFits<TNode>(
+        SeparatedSyntaxList<TNode> nodes,
+        SyntaxToken openToken,
+        SyntaxToken closeToken,
+        AssignmentExpressionSyntax assignment,
+        long baseIndent,
+        int width,
+        string source,
+        FormatOptions options)
+        where TNode : SyntaxNode
+    {
+        if (nodes.Count == 0)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> openGap = source.AsSpan(openToken.Span.End, nodes[0].SpanStart - openToken.Span.End);
+        if (ContainsCommentTrivia(openGap)
+            && EstimateAssignmentPrefixWidth(assignment, nodes[0].Span.End, baseIndent, source, options) > width)
+        {
+            return false;
+        }
+
+        for (int index = 0; index < nodes.SeparatorCount; index++)
+        {
+            SyntaxToken separator = nodes.GetSeparator(index);
+            ReadOnlySpan<char> separatorGap = source.AsSpan(
+                separator.Span.End,
+                nodes[index + 1].SpanStart - separator.Span.End);
+            if (ContainsCommentTrivia(separatorGap))
+            {
+                return false;
+            }
+        }
+
+        ReadOnlySpan<char> closingGap = source.AsSpan(nodes[^1].Span.End, closeToken.SpanStart - nodes[^1].Span.End);
+        return !ContainsCommentTrivia(closingGap);
+    }
+
+    private static bool CandidateArgumentsFit<TArgumentList>(
+        TArgumentList list,
+        long continuationIndent,
+        int listWidth,
+        string source,
+        FormatOptions options)
+        where TArgumentList : SyntaxNode
+    {
+        int effectiveWidth = GetEffectiveWidth(listWidth, options.LineWidth);
+        if (effectiveWidth == 0)
+        {
+            return true;
+        }
+
+        IEnumerable<SyntaxNode> arguments = list switch
+        {
+            ArgumentListSyntax argumentList => argumentList.Arguments,
+            BracketedArgumentListSyntax bracketedArgumentList => bracketedArgumentList.Arguments,
+            _ => Array.Empty<SyntaxNode>()
+        };
+        foreach (SyntaxNode argument in arguments)
+        {
+            long width = EstimateNodeWidth(argument, continuationIndent, source, options);
+            if (width > effectiveWidth && !ContainsIndivisibleToken(argument, effectiveWidth, options))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool ContainsIndivisibleToken(SyntaxNode node, int width, FormatOptions options)
+    {
+        SyntaxToken[] tokens = node.DescendantTokens().ToArray();
+        return tokens.Any(token => AdvanceColumn(token.Text.AsSpan(), 0, options.TabWidth) > width);
+    }
+
+    private static int GetEffectiveWidth(int categoryWidth, int lineWidth)
+    {
+        if (categoryWidth == 0)
+        {
+            return lineWidth;
+        }
+
+        return lineWidth == 0 ? categoryWidth : Math.Min(categoryWidth, lineWidth);
+    }
+
+    private static long GetIndentColumns(int depth, FormatOptions options)
+    {
+        return (long)Math.Max(0, depth) * (options.UseTabs ? options.TabWidth : options.IndentSize);
+    }
+
+    private static int GetSyntaxDepth(SyntaxNode node)
+    {
+        int depth = 0;
+        foreach (SyntaxNode ancestor in node.Ancestors())
+        {
+            depth += ancestor.ChildTokens().Count(token =>
+                token.IsKind(SyntaxKind.OpenBraceToken) && token.SpanStart < node.SpanStart);
+        }
+
+        return depth;
+    }
+
+    private static bool IsNameofArgumentList(ArgumentListSyntax list)
+    {
+        return list.Parent is InvocationExpressionSyntax invocation
+            && invocation.ArgumentList == list
+            && invocation.Expression is IdentifierNameSyntax identifier
+            && string.Equals(identifier.Identifier.ValueText, "nameof", StringComparison.Ordinal);
+    }
+
+    private static bool ExceedsAssignmentWidth(
+        AssignmentExpressionSyntax assignment,
+        string source,
+        int width,
+        int tabWidth)
+    {
+        if (width == 0)
+        {
+            return false;
+        }
+
+        SyntaxNode root = assignment;
+        while (root.Parent is AssignmentExpressionSyntax parent
+            && (parent.Left == root || parent.Right == root))
+        {
+            root = parent;
+        }
+
+        int end = root.Span.End;
+        if (root.Parent is ExpressionStatementSyntax statement && statement.Expression == root)
+        {
+            end = statement.SemicolonToken.Span.End;
+        }
+        else if (root.Parent is ReturnStatementSyntax returnStatement && returnStatement.Expression == root)
+        {
+            end = returnStatement.SemicolonToken.Span.End;
+        }
+        else if (root.Parent is ThrowStatementSyntax throwStatement && throwStatement.Expression == root)
+        {
+            end = throwStatement.SemicolonToken.Span.End;
+        }
+
+        if (HasLineBreak(source, root.SpanStart, end))
+        {
+            return false;
+        }
+
+        int lineStart = root.SpanStart;
+        while (lineStart > 0 && source[lineStart - 1] != '\r' && source[lineStart - 1] != '\n')
+        {
+            lineStart--;
+        }
+
+        return AdvanceColumn(source.AsSpan(lineStart, end - lineStart), 0, tabWidth) > width;
+    }
+
+    private static long EstimateAssignmentPrefixWidth(
+        AssignmentExpressionSyntax assignment,
+        int endPosition,
+        long baseIndent,
+        string source,
+        FormatOptions options)
+    {
+        long column = baseIndent;
+        long maxColumn = column;
+        SyntaxToken previous = default;
+        foreach (SyntaxToken token in assignment.DescendantTokens())
+        {
+            if (token.SpanStart < assignment.Left.SpanStart)
+            {
+                continue;
+            }
+
+            if (token.SpanStart >= endPosition)
+            {
+                break;
+            }
+
+            if (previous.RawKind != 0)
+            {
+                ReadOnlySpan<char> gap = source.AsSpan(previous.Span.End, token.SpanStart - previous.Span.End);
+                if (token == assignment.OperatorToken)
+                {
+                    string? spacing = ContainsCommentTrivia(gap) ? null : SpacingBetween(previous, token, options);
+                    column = AdvanceColumn(spacing == null ? gap : spacing.AsSpan(), column, options.TabWidth);
+                }
+                else if (gap.IndexOfAny(['\r', '\n']) >= 0)
+                {
+                    maxColumn = Math.Max(maxColumn, column);
+                    column = baseIndent + (options.UseTabs ? options.TabWidth : options.IndentSize);
+                    string? spacing = SpacingBetween(previous, token, options);
+                    if (spacing != null)
+                    {
+                        column = AdvanceColumn(spacing.AsSpan(), column, options.TabWidth);
+                    }
+                }
+                else
+                {
+                    string? spacing = ContainsCommentTrivia(gap) ? null : SpacingBetween(previous, token, options);
+                    ReadOnlySpan<char> renderedGap = spacing == null ? gap : spacing.AsSpan();
+                    column = AdvanceColumn(renderedGap, column, options.TabWidth);
+                }
+            }
+
+            column = AdvanceColumn(token.Text.AsSpan(), column, options.TabWidth);
+            maxColumn = Math.Max(maxColumn, column);
+            previous = token;
+        }
+
+        return maxColumn;
+    }
+
+    private static long EstimateNodeWidth(SyntaxNode node, long baseIndent, string source, FormatOptions options)
+    {
+        long column = baseIndent;
+        long maxColumn = column;
+        SyntaxToken previous = default;
+        foreach (SyntaxToken token in node.DescendantTokens())
+        {
+            if (previous.RawKind != 0)
+            {
+                ReadOnlySpan<char> gap = source.AsSpan(previous.Span.End, token.SpanStart - previous.Span.End);
+                if (gap.IndexOfAny(['\r', '\n']) >= 0)
+                {
+                    maxColumn = Math.Max(maxColumn, column);
+                    column = baseIndent;
+                }
+
+                string? spacing = ContainsCommentTrivia(gap) ? null : SpacingBetween(previous, token, options);
+                if (spacing != null)
+                {
+                    column = AdvanceColumn(spacing.AsSpan(), column, options.TabWidth);
+                }
+                else if (gap.IndexOfAny(['\r', '\n']) < 0)
+                {
+                    column = AdvanceColumn(gap, column, options.TabWidth);
+                }
+            }
+
+            column = AdvanceColumn(token.Text.AsSpan(), column, options.TabWidth);
+            maxColumn = Math.Max(maxColumn, column);
+            previous = token;
+        }
+
+        return maxColumn;
     }
 
     private static bool ShouldWrapPattern(SyntaxToken token, string source, FormatOptions options)
@@ -1823,7 +2799,11 @@ public static class CSharpFormatter
         }
     }
 
-    private static bool ShouldWrapBinaryExpression(SyntaxToken token, string source, FormatOptions options)
+    private static bool ShouldWrapBinaryExpression(
+        SyntaxToken token,
+        string source,
+        FormatOptions options,
+        IReadOnlyDictionary<SyntaxNode, SyntaxNode> assignmentWrapCandidates)
     {
         SyntaxNode? parentNode = token.Parent;
         if (parentNode is BinaryExpressionSyntax expression && expression.OperatorToken == token)
@@ -1843,6 +2823,25 @@ public static class CSharpFormatter
                 && (parent.Left == root || parent.Right == root))
             {
                 root = parent;
+            }
+
+            if (TryGetAssignmentWrapCandidateForNode(
+                    root,
+                    source,
+                    options,
+                    assignmentWrapCandidates,
+                    out AssignmentWrapCandidate candidate))
+            {
+                if (candidate.Node == expression)
+                {
+                    return true;
+                }
+
+                if (candidate.Node is BinaryExpressionSyntax selected
+                    && selected.DescendantNodesAndSelf().Contains(expression))
+                {
+                    return false;
+                }
             }
 
             return ExceedsWidth(root, source, options.Wrapping.GetWidth(WrappingCategory.BinaryExpressions, options.LineWidth), options.TabWidth);
@@ -1957,94 +2956,98 @@ public static class CSharpFormatter
         return column;
     }
 
-    private static int GetContinuationIndentExtra(SyntaxToken token, string source, FormatOptions options)
+    private static int GetContinuationIndentExtra(
+        SyntaxToken token,
+        string source,
+        FormatOptions options,
+        IReadOnlyDictionary<SyntaxNode, SyntaxNode>? assignmentWrapCandidates = null)
     {
         int indentation = 0;
         for (SyntaxNode? node = token.Parent; node != null; node = node.Parent)
         {
             if (node is ArgumentListSyntax argumentList
-                && IsContinuationList(argumentList.Arguments, argumentList.OpenParenToken, token, source, options))
+                && IsContinuationList(argumentList.Arguments, argumentList.OpenParenToken, token, source, options, assignmentWrapCandidates))
             {
                 indentation++;
             }
             else if (node is BracketedArgumentListSyntax bracketedArgumentList
-                && IsContinuationList(bracketedArgumentList.Arguments, bracketedArgumentList.OpenBracketToken, token, source, options))
+                && IsContinuationList(bracketedArgumentList.Arguments, bracketedArgumentList.OpenBracketToken, token, source, options, assignmentWrapCandidates))
             {
                 indentation++;
             }
             else if (node is ParameterListSyntax parameterList
-                && IsContinuationList(parameterList.Parameters, parameterList.OpenParenToken, token, source, options))
+                && IsContinuationList(parameterList.Parameters, parameterList.OpenParenToken, token, source, options, assignmentWrapCandidates))
             {
                 indentation++;
             }
             else if (node is BracketedParameterListSyntax bracketedParameterList
-                && IsContinuationList(bracketedParameterList.Parameters, bracketedParameterList.OpenBracketToken, token, source, options))
+                && IsContinuationList(bracketedParameterList.Parameters, bracketedParameterList.OpenBracketToken, token, source, options, assignmentWrapCandidates))
             {
                 indentation++;
             }
             else if (node is AttributeArgumentListSyntax attributeArgumentList
-                && IsContinuationList(attributeArgumentList.Arguments, attributeArgumentList.OpenParenToken, token, source, options))
+                && IsContinuationList(attributeArgumentList.Arguments, attributeArgumentList.OpenParenToken, token, source, options, assignmentWrapCandidates))
             {
                 indentation++;
             }
             else if (node is AttributeListSyntax attributeList
-                && IsContinuationList(attributeList.Attributes, attributeList.OpenBracketToken, token, source, options))
+                && IsContinuationList(attributeList.Attributes, attributeList.OpenBracketToken, token, source, options, assignmentWrapCandidates))
             {
                 indentation++;
             }
             else if (node is BaseListSyntax baseList
-                && IsContinuationList(baseList.Types, baseList.ColonToken, token, source, options))
+                && IsContinuationList(baseList.Types, baseList.ColonToken, token, source, options, assignmentWrapCandidates))
             {
                 indentation++;
             }
             else if (node is TypeParameterConstraintClauseSyntax constraintClause
-                && IsContinuationList(constraintClause.Constraints, constraintClause.ColonToken, token, source, options))
+                && IsContinuationList(constraintClause.Constraints, constraintClause.ColonToken, token, source, options, assignmentWrapCandidates))
             {
                 indentation++;
             }
             else if (node is ListPatternSyntax listPattern
-                && IsContinuationList(listPattern.Patterns, listPattern.OpenBracketToken, token, source, options))
+                && IsContinuationList(listPattern.Patterns, listPattern.OpenBracketToken, token, source, options, assignmentWrapCandidates))
             {
                 indentation++;
             }
             else if (node is PositionalPatternClauseSyntax positionalPatternClause
-                && IsContinuationList(positionalPatternClause.Subpatterns, positionalPatternClause.OpenParenToken, token, source, options))
+                && IsContinuationList(positionalPatternClause.Subpatterns, positionalPatternClause.OpenParenToken, token, source, options, assignmentWrapCandidates))
             {
                 indentation++;
             }
             else if (node is CollectionExpressionSyntax collectionExpression
-                && IsContinuationList(collectionExpression.Elements, collectionExpression.OpenBracketToken, token, source, options))
+                && IsContinuationList(collectionExpression.Elements, collectionExpression.OpenBracketToken, token, source, options, assignmentWrapCandidates))
             {
                 indentation++;
             }
             else if (node is TupleExpressionSyntax tupleExpression
-                && IsContinuationList(tupleExpression.Arguments, tupleExpression.OpenParenToken, token, source, options))
+                && IsContinuationList(tupleExpression.Arguments, tupleExpression.OpenParenToken, token, source, options, assignmentWrapCandidates))
             {
                 indentation++;
             }
             else if (node is TupleTypeSyntax tupleType
-                && IsContinuationList(tupleType.Elements, tupleType.OpenParenToken, token, source, options))
+                && IsContinuationList(tupleType.Elements, tupleType.OpenParenToken, token, source, options, assignmentWrapCandidates))
             {
                 indentation++;
             }
             else if (node is TypeArgumentListSyntax typeArgumentList
-                && IsContinuationList(typeArgumentList.Arguments, typeArgumentList.LessThanToken, token, source, options))
+                && IsContinuationList(typeArgumentList.Arguments, typeArgumentList.LessThanToken, token, source, options, assignmentWrapCandidates))
             {
                 indentation++;
             }
             else if (node is TypeParameterListSyntax typeParameterList
-                && IsContinuationList(typeParameterList.Parameters, typeParameterList.LessThanToken, token, source, options))
+                && IsContinuationList(typeParameterList.Parameters, typeParameterList.LessThanToken, token, source, options, assignmentWrapCandidates))
             {
                 indentation++;
             }
             else if (node is FunctionPointerParameterListSyntax functionPointerParameterList
-                && IsContinuationList(functionPointerParameterList.Parameters, functionPointerParameterList.LessThanToken, token, source, options))
+                && IsContinuationList(functionPointerParameterList.Parameters, functionPointerParameterList.LessThanToken, token, source, options, assignmentWrapCandidates))
             {
                 indentation++;
             }
             else if (node is ParenthesizedExpressionSyntax parenthesizedExpression
                 && parenthesizedExpression.Expression.Span.Contains(token.Span)
-                && (ShouldWrapList(parenthesizedExpression.OpenParenToken, source, options)
+                && (ShouldWrapList(parenthesizedExpression.OpenParenToken, source, options, assignmentWrapCandidates)
                     || HasLineBreak(source, parenthesizedExpression.OpenParenToken.Span.End, parenthesizedExpression.Expression.SpanStart)))
             {
                 indentation++;
@@ -2103,6 +3106,16 @@ public static class CSharpFormatter
             {
                 indentation += options.AssignmentContinuationIndent.GetValueOrDefault();
             }
+            else if (options.Wrapping.AssignmentBreakPreference == AssignmentBreakPreference.PreserveLeft
+                && node is BinaryExpressionSyntax binaryExpression
+                && binaryExpression.Ancestors().Any(ancestor => ancestor is AssignmentExpressionSyntax)
+                && (binaryExpression.OperatorToken == token
+                    && HasLineBreak(source, binaryExpression.Left.Span.End, binaryExpression.OperatorToken.SpanStart)
+                    || binaryExpression.Right.Span.Contains(token.Span)
+                        && HasLineBreak(source, binaryExpression.OperatorToken.Span.End, binaryExpression.Right.SpanStart)))
+            {
+                indentation++;
+            }
             else if (node is InvocationExpressionSyntax invocation
                 && invocation.Span.Contains(token.Span)
                 && invocation.Expression is MemberAccessExpressionSyntax memberAccess
@@ -2121,7 +3134,8 @@ public static class CSharpFormatter
         SyntaxToken openToken,
         SyntaxToken token,
         string source,
-        FormatOptions options)
+        FormatOptions options,
+        IReadOnlyDictionary<SyntaxNode, SyntaxNode>? assignmentWrapCandidates = null)
         where TNode : SyntaxNode
     {
         int itemStart = token.SpanStart;
@@ -2150,7 +3164,7 @@ public static class CSharpFormatter
         }
 
         if (GetListWrapStyle(openToken, options) != ListWrapStyle.Preserve
-            && ShouldWrapList(openToken, source, options))
+            && ShouldWrapList(openToken, source, options, assignmentWrapCandidates))
         {
             return true;
         }
@@ -3559,7 +4573,8 @@ public static class CSharpFormatter
         string source,
         FormatOptions options,
         int depth,
-        IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns)
+        IReadOnlyDictionary<int, long> controlHeaderOpenParenColumns,
+        IReadOnlyDictionary<SyntaxNode, SyntaxNode>? assignmentWrapCandidates = null)
     {
         if (TryGetControlHeader(token, out ControlHeaderInfo header))
         {
@@ -3576,7 +4591,10 @@ public static class CSharpFormatter
             return;
         }
 
-        AppendIndent(output, indentation, depth + GetContinuationIndentExtra(token, source, options));
+        AppendIndent(
+            output,
+            indentation,
+            depth + GetContinuationIndentExtra(token, source, options, assignmentWrapCandidates));
     }
 
     private static void AppendIndent(StringBuilder output, string indentation, int depth)

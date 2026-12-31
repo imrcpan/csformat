@@ -9,6 +9,12 @@ public enum ListWrapStyle
     WrapWhenNeeded
 }
 
+public enum AssignmentBreakPreference
+{
+    Default,
+    PreserveLeft
+}
+
 public enum BlankLinePolicy
 {
     PreserveAtMostOne
@@ -229,6 +235,8 @@ public sealed record WrappingOptions
     public ListWrapStyle SwitchExpressions { get; init; }
 
     public ListWrapStyle Assignments { get; init; }
+
+    public AssignmentBreakPreference AssignmentBreakPreference { get; init; } = AssignmentBreakPreference.Default;
 
     public ListWrapStyle QueryClauses { get; init; }
 }

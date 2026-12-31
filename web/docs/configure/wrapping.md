@@ -1,6 +1,6 @@
 # Wrapping
 
-Each wrapping setting accepts `preserve`, `onePerLine`, or `wrapWhenNeeded`. `preserve` keeps source line breaks; `onePerLine` forces breaks at the syntax boundaries named below; `wrapWhenNeeded` breaks only after the expression exceeds `format.lineWidth`. Set `format.lineWidth` to a positive integer to enable width-based wrapping.
+Wrapping style settings accept `preserve`, `onePerLine`, or `wrapWhenNeeded`. `preserve` keeps source line breaks; `onePerLine` forces breaks at the syntax boundaries named below; `wrapWhenNeeded` breaks only after the expression exceeds its effective width. A category width is capped by `format.lineWidth`. The assignment-specific `assignmentBreakPreference` setting is an enum described below. Set `format.lineWidth` to a positive integer to enable width-based wrapping.
 
 ## Control statement headers
 
@@ -703,15 +703,40 @@ var label = state switch { State.Ready => "ready", State.Stopped => "stopped", _
 
 Controls assignment operator and right-hand expression. Built-in default: `preserve`.
 
-“preserve” keeps existing line breaks; “onePerLine” places each assignment segment on its own line; “wrapWhenNeeded” breaks only when the expression exceeds `format.lineWidth`.
+“preserve” keeps existing line breaks; “onePerLine” places each assignment segment on its own line; “wrapWhenNeeded” moves the assignment operator only when the assignment exceeds its effective width (`widths.assignments`, capped by `format.lineWidth`).
 
 ```jsonc
-"wrapping": { "assignments": "onePerLine" }
+"wrapping": {
+  "assignments": "wrapWhenNeeded",
+  "assignmentBreakPreference": "preserveLeft"
+}
 ```
 
+With `assignmentBreakPreference: "default"` (the built-in default), assignment
+wrapping keeps its existing behavior. `preserveLeft` applies only to assignment
+expressions: when an assignment exceeds its effective width, the formatter
+considers nested argument lists, parenthesized expressions, and binary
+expressions while keeping `=` with the left-hand side. It chooses a valid
+layout with the fewest added lines; ties prefer arguments, then parenthesized
+expressions, then binary expressions. Every resulting assignment line,
+including a suffix after the nested expression, must fit the smaller of the
+assignment width and `format.lineWidth`; nested lines must also fit their own
+category width. If no candidate satisfies those limits, the formatter falls
+back to the normal assignment break. Inline comments are kept when the
+existing comment placement can fit the candidate; a comment that prevents a
+safe break causes fallback. A token wider than the applicable width cannot be
+split and may remain over width. The setting does not change
+`assignmentContinuation`; nested syntax keeps its own continuation rules, and
+that option retains its existing assignment-continuation meaning.
+
 ```csharp
-result = Create(first, second) + offset;
+this.agentId = AgentIdentity.Require(
+    agentId,
+    nameof(agentId)
+);
 ```
+
+The same setting names and values work in JSONC, TOML, and XML configurations.
 
 ### `format.wrapping.queryClauses`
 

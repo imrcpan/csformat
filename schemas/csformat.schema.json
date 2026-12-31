@@ -204,6 +204,7 @@
             "conditionalExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "switchExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "assignments": { "$ref": "#/$defs/listWrapStyle" },
+            "assignmentBreakPreference": { "$ref": "#/$defs/assignmentBreakPreference" },
             "queryClauses": { "$ref": "#/$defs/listWrapStyle" },
             "controlHeaders": {
               "type": "object",
@@ -407,6 +408,10 @@
     },
     "closingDelimiterPlacement": {
       "enum": ["preserve", "sameLine", "nextLine"]
+    },
+    "assignmentBreakPreference": {
+      "type": "string",
+      "enum": ["default", "preserveLeft"]
     },
     "controlHeaderWrapping": {
       "type": "object",

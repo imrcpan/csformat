@@ -4103,6 +4103,7 @@ public sealed class CSharpFormatterTests
                   "conditionalExpressions": "wrapWhenNeeded",
                   "switchExpressions": "onePerLine",
                   "assignments": "wrapWhenNeeded",
+                  "assignmentBreakPreference": "preserveLeft",
                   "queryClauses": "onePerLine"
                 }
               }
@@ -4203,6 +4204,7 @@ public sealed class CSharpFormatterTests
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.ConditionalExpressions);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.SwitchExpressions);
         Assert.Equal(ListWrapStyle.WrapWhenNeeded, result.Options.Wrapping.Assignments);
+        Assert.Equal(AssignmentBreakPreference.PreserveLeft, result.Options.Wrapping.AssignmentBreakPreference);
         Assert.Equal(ListWrapStyle.OnePerLine, result.Options.Wrapping.QueryClauses);
     }
 
@@ -4458,4 +4460,346 @@ public sealed class CSharpFormatterTests
     }
 
     private static string JoinLines(params string[] lines) => string.Join(Environment.NewLine, lines);
+    [Fact]
+    public void Format_PreserveLeftWrapsNestedArgumentsBeforeAssignmentOperator()
+    {
+        const string source = "class C{void M(){this.agentId = AgentIdentity.Require(agentId, nameof(agentId));}}";
+        FormatOptions options = new()
+        {
+            LineWidth = 80,
+            Wrapping = new WrappingOptions
+            {
+                Arguments = ListWrapStyle.WrapWhenNeeded,
+                BinaryExpressions = ListWrapStyle.WrapWhenNeeded,
+                Assignments = ListWrapStyle.WrapWhenNeeded,
+                AssignmentBreakPreference = AssignmentBreakPreference.PreserveLeft,
+                Widths = ImmutableDictionary<WrappingCategory, int>.Empty
+                    .Add(WrappingCategory.Assignments, 70)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("this.agentId = AgentIdentity.Require(\n", result.Text);
+        Assert.DoesNotContain("this.agentId\n", result.Text);
+        Assert.Contains("agentId,\n            nameof(agentId)\n", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreserveLeftWrapsBinaryExpressionBeforeAssignmentOperator()
+    {
+        const string source = "class C{void M(){historyLoaded = initialHistory != null || historyResolver == null;}}";
+        FormatOptions options = new()
+        {
+            LineWidth = 80,
+            Wrapping = new WrappingOptions
+            {
+                BinaryExpressions = ListWrapStyle.WrapWhenNeeded,
+                Assignments = ListWrapStyle.WrapWhenNeeded,
+                AssignmentBreakPreference = AssignmentBreakPreference.PreserveLeft,
+                Widths = ImmutableDictionary<WrappingCategory, int>.Empty
+                    .Add(WrappingCategory.Assignments, 70)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("historyLoaded = initialHistory != null\n", result.Text);
+        Assert.Contains("            || historyResolver == null;", result.Text);
+        Assert.DoesNotContain("historyLoaded\n", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreserveLeftWorksWithCompleteReportConfiguration()
+    {
+        const string configText = "{ \"version\": 1, \"format\": { \"indentation\": { \"style\": \"space\", \"size\": 4, \"tabWidth\": 4, \"assignmentContinuation\": 1 }, \"lineWidth\": 80, \"wrapping\": { \"arguments\": \"wrapWhenNeeded\", \"parameters\": \"wrapWhenNeeded\", \"binaryExpressions\": \"wrapWhenNeeded\", \"assignments\": \"wrapWhenNeeded\", \"assignmentBreakPreference\": \"preserveLeft\", \"widths\": { \"parameters\": 70, \"baseTypes\": 70, \"attributeArguments\": 70, \"typeConstraints\": 70, \"assignments\": 70 } } } }";
+        const string source = "class C{void M(){this.agentId = AgentIdentity.Require(agentId, nameof(agentId)); historyLoaded = initialHistory != null || historyResolver == null;}}";
+        FormatConfigResult config = FormatConfigParser.Parse(configText, strict: true);
+
+        Assert.True(config.IsValid, config.Error);
+        FormatResult result = CSharpFormatter.Format(source, config.Options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("this.agentId = AgentIdentity.Require(\n", result.Text);
+        Assert.Contains("agentId,\n            nameof(agentId)\n", result.Text);
+        Assert.Contains("historyLoaded = initialHistory != null\n", result.Text);
+        Assert.Contains("            || historyResolver == null;", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, config.Options).Text);
+    }
+
+    [Fact]
+    public void Format_PreserveLeftWrapsParenthesizedNestedExpression()
+    {
+        const string source = "class C{void M(){value = (firstValue + secondValue);}}";
+        FormatOptions options = new()
+        {
+            LineWidth = 80,
+            Wrapping = new WrappingOptions
+            {
+                ParenthesizedExpressions = ListWrapStyle.WrapWhenNeeded,
+                Assignments = ListWrapStyle.WrapWhenNeeded,
+                AssignmentBreakPreference = AssignmentBreakPreference.PreserveLeft,
+                Widths = ImmutableDictionary<WrappingCategory, int>.Empty
+                    .Add(WrappingCategory.Assignments, 40)
+                    .Add(WrappingCategory.ParenthesizedExpressions, 40)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("value = (\n", result.Text);
+        Assert.Contains("firstValue + secondValue\n", result.Text);
+        Assert.DoesNotContain("value\n", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreserveLeftSupportsInlineCommentBeforeArgument()
+    {
+        const string source = "class C{void M(){this.agentId = AgentIdentity.Require(/* keep */ agentId, nameof(agentId));}}";
+        FormatOptions options = new()
+        {
+            LineWidth = 80,
+            Wrapping = new WrappingOptions
+            {
+                Arguments = ListWrapStyle.WrapWhenNeeded,
+                Assignments = ListWrapStyle.WrapWhenNeeded,
+                AssignmentBreakPreference = AssignmentBreakPreference.PreserveLeft,
+                Widths = ImmutableDictionary<WrappingCategory, int>.Empty
+                    .Add(WrappingCategory.Assignments, 70)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.DoesNotContain("this.agentId\n", result.Text);
+        Assert.Contains("/* keep */", result.Text);
+        Assert.Contains("nameof(agentId)", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreserveLeftFallsBackForEmptyArguments()
+    {
+        const string source = "class C{void M(){value = Make().ToString();}}";
+        FormatOptions options = new()
+        {
+            LineWidth = 80,
+            Wrapping = new WrappingOptions
+            {
+                Arguments = ListWrapStyle.WrapWhenNeeded,
+                Assignments = ListWrapStyle.WrapWhenNeeded,
+                AssignmentBreakPreference = AssignmentBreakPreference.PreserveLeft,
+                Widths = ImmutableDictionary<WrappingCategory, int>.Empty
+                    .Add(WrappingCategory.Assignments, 35)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("value\n", result.Text);
+        Assert.Contains("= Make().ToString();", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreserveLeftFallsBackWhenArgumentWidthConflicts()
+    {
+        const string source = "class C{void M(){value = Create(alpha + beta + gamma);}}";
+        FormatOptions options = new()
+        {
+            LineWidth = 80,
+            Wrapping = new WrappingOptions
+            {
+                Arguments = ListWrapStyle.WrapWhenNeeded,
+                Assignments = ListWrapStyle.WrapWhenNeeded,
+                AssignmentBreakPreference = AssignmentBreakPreference.PreserveLeft,
+                Widths = ImmutableDictionary<WrappingCategory, int>.Empty
+                    .Add(WrappingCategory.Assignments, 30)
+                    .Add(WrappingCategory.Arguments, 20)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("value\n", result.Text);
+        Assert.Contains("= Create", result.Text);
+    }
+
+    [Fact]
+    public void Format_PreserveLeftWrapsArgumentsInChainedCalls()
+    {
+        const string source = "class C{void M(){value = Create(inputValue).Normalize();}}";
+        FormatOptions options = new()
+        {
+            LineWidth = 80,
+            Wrapping = new WrappingOptions
+            {
+                Arguments = ListWrapStyle.WrapWhenNeeded,
+                Assignments = ListWrapStyle.WrapWhenNeeded,
+                AssignmentBreakPreference = AssignmentBreakPreference.PreserveLeft,
+                Widths = ImmutableDictionary<WrappingCategory, int>.Empty
+                    .Add(WrappingCategory.Assignments, 35)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("value = Create(\n", result.Text);
+        Assert.Contains(").Normalize();", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreserveLeftRejectsCandidateWithOverWidthSuffix()
+    {
+        const string source = "class C{void M(){result = Make(a, b) + this.first.second.third.fourth.fifth.sixth.seventh.eighth.ninth.tenth.eleventh;}}";
+        FormatOptions options = new()
+        {
+            LineWidth = 80,
+            Wrapping = new WrappingOptions
+            {
+                Arguments = ListWrapStyle.WrapWhenNeeded,
+                BinaryExpressions = ListWrapStyle.WrapWhenNeeded,
+                Assignments = ListWrapStyle.WrapWhenNeeded,
+                AssignmentBreakPreference = AssignmentBreakPreference.PreserveLeft,
+                Widths = ImmutableDictionary<WrappingCategory, int>.Empty
+                    .Add(WrappingCategory.Assignments, 70)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("result\n", result.Text);
+        Assert.DoesNotContain("result = Make", result.Text);
+        Assert.Contains("eleventh;", result.Text);
+    }
+
+    [Fact]
+    public void Format_PreserveLeftFallsBackWhenSameLineCloserOverflows()
+    {
+        const string source = "class C{void M(){result = Make(first, second) + this.one.two.three.four;}}";
+        FormatOptions options = new()
+        {
+            LineWidth = 80,
+            Wrapping = new WrappingOptions
+            {
+                Arguments = ListWrapStyle.WrapWhenNeeded,
+                Assignments = ListWrapStyle.WrapWhenNeeded,
+                AssignmentBreakPreference = AssignmentBreakPreference.PreserveLeft,
+                ClosingDelimiters = ImmutableDictionary<WrappingCategory, ClosingDelimiterPlacement>.Empty
+                    .Add(WrappingCategory.Arguments, ClosingDelimiterPlacement.SameLine),
+                Widths = ImmutableDictionary<WrappingCategory, int>.Empty
+                    .Add(WrappingCategory.Assignments, 39)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("result\n", result.Text);
+        Assert.DoesNotContain("result = Make", result.Text);
+    }
+
+    [Fact]
+    public void Format_PreserveLeftKeepsAuthoredAssignmentContinuation()
+    {
+        const string source = "class C{void M(){value\n= Build(first, second);}}";
+        FormatOptions options = new()
+        {
+            LineWidth = 80,
+            AssignmentContinuationIndent = 1,
+            Wrapping = new WrappingOptions
+            {
+                Arguments = ListWrapStyle.WrapWhenNeeded,
+                Assignments = ListWrapStyle.WrapWhenNeeded,
+                AssignmentBreakPreference = AssignmentBreakPreference.PreserveLeft,
+                Widths = ImmutableDictionary<WrappingCategory, int>.Empty
+                    .Add(WrappingCategory.Assignments, 40)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("value\n            = Build", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreserveLeftFallsBackWhenNoNestedCandidateExists()
+    {
+        const string source = "class C{void M(){longValue = \"1234567890123456789012345678901234567890\";}}";
+        FormatOptions options = new()
+        {
+            LineWidth = 40,
+            Wrapping = new WrappingOptions
+            {
+                Assignments = ListWrapStyle.WrapWhenNeeded,
+                AssignmentBreakPreference = AssignmentBreakPreference.PreserveLeft
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("longValue\n", result.Text);
+        Assert.Contains("= \"1234567890123456789012345678901234567890\";", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_OmittedAssignmentBreakPreferenceKeepsExistingAssignmentBreak()
+    {
+        const string source = "class C{void M(){this.agentId = AgentIdentity.Require(agentId, nameof(agentId));}}";
+        FormatOptions options = new()
+        {
+            LineWidth = 80,
+            Wrapping = new WrappingOptions
+            {
+                Arguments = ListWrapStyle.WrapWhenNeeded,
+                Assignments = ListWrapStyle.WrapWhenNeeded,
+                Widths = ImmutableDictionary<WrappingCategory, int>.Empty
+                    .Add(WrappingCategory.Assignments, 70)
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("this.agentId\n", result.Text);
+        Assert.Contains("= AgentIdentity.Require", result.Text);
+    }
+
+    [Theory]
+    [InlineData(".csformat.jsonc", "{ \"version\": 1, \"format\": { \"wrapping\": { \"assignmentBreakPreference\": \"preserveLeft\" } } }")]
+    [InlineData(".csformat.toml", "version = 1\n[format.wrapping]\nassignmentBreakPreference = \"PRESERVELEFT\"\n")]
+    [InlineData(".csformat.xml", "<csformat version=\"1\"><format><wrapping><assignmentBreakPreference>PreserveLeft</assignmentBreakPreference></wrapping></format></csformat>")]
+    public void ParseFile_ReadsAssignmentBreakPreferenceAcrossFormats(string path, string text)
+    {
+        FormatConfigResult result = FormatConfigFileParser.Parse(path, text, strict: true);
+
+        Assert.True(result.IsValid, result.Error);
+        Assert.Equal(AssignmentBreakPreference.PreserveLeft, result.Options!.Wrapping.AssignmentBreakPreference);
+    }
+
+    [Fact]
+    public void Parse_OmittedAssignmentBreakPreferenceUsesDefault()
+    {
+        FormatConfigResult result = FormatConfigParser.Parse("{ \"version\": 1, \"format\": { \"wrapping\": { \"assignments\": \"wrapWhenNeeded\" } } }");
+
+        Assert.True(result.IsValid, result.Error);
+        Assert.Equal(AssignmentBreakPreference.Default, result.Options!.Wrapping.AssignmentBreakPreference);
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("\"nestedExpressionsFirst\"")]
+    public void Parse_RejectsInvalidAssignmentBreakPreference(string value)
+    {
+        string config = $$"""{ "version": 1, "format": { "wrapping": { "assignmentBreakPreference": {{value}} } } }""";
+
+        FormatConfigResult result = FormatConfigParser.Parse(config, strict: true);
+
+        Assert.False(result.IsValid);
+        Assert.Contains("wrapping.assignmentBreakPreference", result.Error);
+    }
 }

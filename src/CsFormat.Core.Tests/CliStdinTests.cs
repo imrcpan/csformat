@@ -1050,6 +1050,39 @@ public sealed class CliStdinTests
         Assert.Empty(result.Stderr);
     }
 
+    [Fact]
+    public async Task StdinPreservesAssignmentLeftWithCompleteConfiguration()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-assignment-preference-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        string configPath = Path.Combine(root, ".csformat");
+        try
+        {
+            await File.WriteAllTextAsync(
+                configPath,
+                "{ \"version\": 1, \"format\": { \"indentation\": { \"style\": \"space\", \"size\": 4, \"tabWidth\": 4, \"assignmentContinuation\": 1 }, \"lineWidth\": 80, \"spacing\": { \"spaceAfterComma\": true, \"spaceAroundOperators\": true }, \"wrapping\": { \"arguments\": \"wrapWhenNeeded\", \"parameters\": \"wrapWhenNeeded\", \"binaryExpressions\": \"wrapWhenNeeded\", \"newExpressions\": \"wrapWhenNeeded\", \"assignments\": \"wrapWhenNeeded\", \"assignmentBreakPreference\": \"preserveLeft\", \"widths\": { \"parameters\": 70, \"baseTypes\": 70, \"attributeArguments\": 70, \"typeConstraints\": 70, \"assignments\": 70 } } } }");
+            const string source = "class C{void M(){this.agentId = AgentIdentity.Require(agentId, nameof(agentId)); historyLoaded = initialHistory != null || historyResolver == null;}}";
+
+            CliResult result = await RunCli(
+                source,
+                "--stdin",
+                "--stdin-filename",
+                Path.Combine(root, "Assignment.cs"),
+                "--config",
+                configPath);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Contains("this.agentId = AgentIdentity.Require(\n            agentId,\n            nameof(agentId)\n        );", result.Stdout);
+            Assert.Contains("historyLoaded = initialHistory != null\n            || historyResolver == null;", result.Stdout);
+            Assert.DoesNotContain("assignmentBreakPreference", result.Stderr, StringComparison.OrdinalIgnoreCase);
+            Assert.Empty(result.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static Task<CliResult> RunCli(string input, params string[] arguments)
     {
         return RunCliInDirectory(input, Environment.CurrentDirectory, arguments);

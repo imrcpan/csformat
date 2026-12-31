@@ -63,7 +63,7 @@ class C
 
 ### `format.indentation.assignmentContinuation`
 
-Sets the continuation indentation for a right-hand side that starts on a new line and for an assignment operator moved to a continuation line. When omitted, the formatter keeps its existing layout; an explicit `0` adds no indentation level. With a four-space indent, `1` adds four spaces and `2` adds eight.
+Sets the continuation indentation for a right-hand side that starts on a new line and for an assignment operator moved to a continuation line. When omitted, the formatter keeps its existing layout; an explicit `0` adds no indentation level. With a four-space indent, `1` adds four spaces and `2` adds eight. `format.wrapping.assignmentBreakPreference: "preserveLeft"` changes only the preferred break location; it does not change this indentation amount. If no valid nested wrapping can keep `=` with the left-hand side, the normal assignment continuation remains unchanged.
 
 ```jsonc
 "indentation": { "assignmentContinuation": 1 }

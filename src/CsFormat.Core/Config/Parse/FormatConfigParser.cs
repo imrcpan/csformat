@@ -636,6 +636,7 @@ public static class FormatConfigParser
                     "conditionalExpressions",
                     "switchExpressions",
                     "assignments",
+                    "assignmentBreakPreference",
                     "queryClauses",
                     "controlHeaders",
                     "widths",
@@ -690,6 +691,7 @@ public static class FormatConfigParser
                 ListWrapStyle conditionalExpressions = options.Wrapping.ConditionalExpressions;
                 ListWrapStyle switchExpressions = options.Wrapping.SwitchExpressions;
                 ListWrapStyle assignments = options.Wrapping.Assignments;
+                AssignmentBreakPreference assignmentBreakPreference = options.Wrapping.AssignmentBreakPreference;
                 ListWrapStyle queryClauses = options.Wrapping.QueryClauses;
                 if (!ReadListWrap(wrappingElement, "arguments", ref arguments, out string? error)
                     || !ReadListWrap(wrappingElement, "elementArguments", ref elementArguments, out error)
@@ -734,6 +736,7 @@ public static class FormatConfigParser
                     || !ReadListWrap(wrappingElement, "conditionalExpressions", ref conditionalExpressions, out error)
                     || !ReadListWrap(wrappingElement, "switchExpressions", ref switchExpressions, out error)
                     || !ReadListWrap(wrappingElement, "assignments", ref assignments, out error)
+                    || !ReadAssignmentBreakPreference(wrappingElement, ref assignmentBreakPreference, out error)
                     || !ReadListWrap(wrappingElement, "queryClauses", ref queryClauses, out error))
                 {
                     return Invalid(error!);
@@ -826,6 +829,7 @@ public static class FormatConfigParser
                         ConditionalExpressions = conditionalExpressions,
                         SwitchExpressions = switchExpressions,
                         Assignments = assignments,
+                        AssignmentBreakPreference = assignmentBreakPreference,
                         QueryClauses = queryClauses,
                         Widths = widths,
                         ControlHeaders = controlHeaders,
@@ -1142,6 +1146,40 @@ public static class FormatConfigParser
         }
 
         error = $"wrapping.{name} must be 'preserve', 'onePerLine', or 'wrapWhenNeeded'.";
+        return false;
+    }
+
+    private static bool ReadAssignmentBreakPreference(
+        JsonElement parent,
+        ref AssignmentBreakPreference preference,
+        out string? error)
+    {
+        error = null;
+        if (!parent.TryGetPropertyIgnoreCase("assignmentBreakPreference", out JsonElement element))
+        {
+            return true;
+        }
+
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            error = "wrapping.assignmentBreakPreference must be a string.";
+            return false;
+        }
+
+        string? value = element.GetString();
+        if (string.Equals(value, "default", StringComparison.OrdinalIgnoreCase))
+        {
+            preference = AssignmentBreakPreference.Default;
+            return true;
+        }
+
+        if (string.Equals(value, "preserveLeft", StringComparison.OrdinalIgnoreCase))
+        {
+            preference = AssignmentBreakPreference.PreserveLeft;
+            return true;
+        }
+
+        error = "wrapping.assignmentBreakPreference must be 'default' or 'preserveLeft'.";
         return false;
     }
 

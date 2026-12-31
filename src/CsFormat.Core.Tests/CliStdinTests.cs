@@ -839,6 +839,37 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task StdinPreservesConstructorContinuationWithFullReportConfiguration()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-full-continuation-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        string configPath = Path.Combine(root, ".csformat");
+        try
+        {
+            await File.WriteAllTextAsync(
+                configPath,
+                "{ \"version\": 1, \"format\": { \"indentation\": { \"style\": \"Space\", \"size\": 4, \"tabWidth\": 4, \"assignmentContinuation\": 1 }, \"lineWidth\": 80, \"wrapping\": { \"arguments\": \"WrapWhenNeeded\", \"parameters\": \"WrapWhenNeeded\", \"newExpressions\": \"WrapWhenNeeded\", \"assignments\": \"WrapWhenNeeded\", \"widths\": { \"assignments\": 60 } } } }");
+            const string source = "class C{void M(){currentContext = new AgentContextSnapshot(++contextVersion,\nrequest);}}";
+
+            CliResult result = await RunCli(
+                source,
+                "--stdin",
+                "--stdin-filename",
+                Path.Combine(root, "Constructor.cs"),
+                "--config",
+                configPath);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Contains("currentContext = new AgentContextSnapshot(++contextVersion,\n            request);", result.Stdout);
+            Assert.Empty(result.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task StdinWritesFormattedOutputOnRepeatedPasses()
     {
         CliResult first = await RunCli("class C{}", "--stdin");

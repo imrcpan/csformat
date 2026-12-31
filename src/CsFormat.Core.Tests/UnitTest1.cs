@@ -3118,6 +3118,24 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_IndentsAllReportedContinuationsWithFullConfiguration()
+    {
+        const string configText = "{ \"version\": 1, \"format\": { \"indentation\": { \"style\": \"Space\", \"size\": 4, \"tabWidth\": 4, \"assignmentContinuation\": 1 }, \"lineWidth\": 80, \"wrapping\": { \"arguments\": \"WrapWhenNeeded\", \"parameters\": \"WrapWhenNeeded\", \"newExpressions\": \"WrapWhenNeeded\", \"assignments\": \"WrapWhenNeeded\", \"widths\": { \"assignments\": 60 } } } }";
+        const string source = "class C{public delegate ValueTask<ChatConversationHistory>\nAgentConversationHistoryResolver(\nstring sessionId,string agentId,ChatRequest template,\nCancellationToken cancel);private readonly AgentRuntimeContextSnapshotResolver?\nruntimeContextResolver;void M(){this.compactionOptions = compactionOptions ??\nnew ContextCompactionOptions();currentContext = new AgentContextSnapshot(++contextVersion,\nrequest);}}";
+        FormatConfigResult config = FormatConfigParser.Parse(configText, strict: true);
+
+        Assert.True(config.IsValid, config.Error);
+        FormatResult result = CSharpFormatter.Format(source, config.Options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("    public delegate ValueTask<ChatConversationHistory>\n        AgentConversationHistoryResolver(\n            string sessionId, string agentId, ChatRequest template,\n            CancellationToken cancel);", result.Text);
+        Assert.Contains("    private readonly AgentRuntimeContextSnapshotResolver?\n        runtimeContextResolver;", result.Text);
+        Assert.Contains("        this.compactionOptions = compactionOptions ??\n            new ContextCompactionOptions();", result.Text);
+        Assert.Contains("        currentContext = new AgentContextSnapshot(++contextVersion,\n            request);", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, config.Options).Text);
+    }
+
+    [Fact]
     public void Format_IndentsAutomaticallyWrappedConstructorArguments()
     {
         const string source = "class C{void M(){currentContext = new AgentContextSnapshot(++contextVersion,requestObjectWithLongName);}}";

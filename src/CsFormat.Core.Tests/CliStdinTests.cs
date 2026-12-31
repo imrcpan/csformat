@@ -808,6 +808,37 @@ public sealed class CliStdinTests
     }
 
     [Fact]
+    public async Task StdinPreservesConstructorArgumentContinuationFromConfig()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"csformat-constructor-continuation-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        string configPath = Path.Combine(root, ".csformat");
+        try
+        {
+            await File.WriteAllTextAsync(
+                configPath,
+                "{ \"version\": 1, \"format\": { \"lineWidth\": 80, \"indentation\": { \"assignmentContinuation\": 1 }, \"wrapping\": { \"arguments\": \"preserve\" } } }");
+            const string source = "class C{\n    void M()\n    {\n        currentContext = new AgentContextSnapshot(++contextVersion,\nrequest);\n    }\n}";
+
+            CliResult result = await RunCli(
+                source,
+                "--stdin",
+                "--stdin-filename",
+                Path.Combine(root, "Constructor.cs"),
+                "--config",
+                configPath);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Contains("currentContext = new AgentContextSnapshot(++contextVersion,\n            request);", result.Stdout);
+            Assert.Empty(result.Stderr);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task StdinWritesFormattedOutputOnRepeatedPasses()
     {
         CliResult first = await RunCli("class C{}", "--stdin");

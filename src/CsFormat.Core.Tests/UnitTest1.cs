@@ -3048,6 +3048,100 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_IndentsReportedConstructorArgumentWithExistingMultilineBody()
+    {
+        const string source = "class C{\n    void M()\n    {\n        currentContext = new AgentContextSnapshot(++contextVersion,\nrequest);\n    }\n}";
+        var options = new FormatOptions
+        {
+            LineWidth = 80,
+            AssignmentContinuationIndent = 1
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("        currentContext = new AgentContextSnapshot(++contextVersion,\n            request);", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsConstructorArgumentWhenAssignmentRhsAlsoWraps()
+    {
+        const string source = "class C{\n    void M()\n    {\n        currentContext =\n            new AgentContextSnapshot(++contextVersion,\nrequest);\n    }\n}";
+        var options = new FormatOptions
+        {
+            LineWidth = 80,
+            AssignmentContinuationIndent = 1
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("        currentContext =\n            new AgentContextSnapshot(++contextVersion,\n                request);", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Format_IndentsReportedConstructorArgumentIndependentOfAssignmentLevel(int? assignmentContinuation)
+    {
+        const string source = "class C{\n    void M()\n    {\n        currentContext = new AgentContextSnapshot(++contextVersion,\nrequest);\n    }\n}";
+        var options = new FormatOptions
+        {
+            LineWidth = 80,
+            AssignmentContinuationIndent = assignmentContinuation
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("        currentContext = new AgentContextSnapshot(++contextVersion,\n            request);", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsReportedConstructorArgumentFromParsedConfiguration()
+    {
+        const string configText = "{ \"version\": 1, \"format\": { \"lineWidth\": 80, \"indentation\": { \"assignmentContinuation\": 1 }, \"wrapping\": { \"arguments\": \"preserve\" } } }";
+        const string source = "class C{\n    void M()\n    {\n        currentContext = new AgentContextSnapshot(++contextVersion,\nrequest);\n    }\n}";
+        FormatConfigResult config = FormatConfigParser.Parse(configText, strict: true);
+
+        Assert.True(config.IsValid, config.Error);
+        FormatResult result = CSharpFormatter.Format(source, config.Options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains("        currentContext = new AgentContextSnapshot(++contextVersion,\n            request);", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, config.Options).Text);
+    }
+
+    [Fact]
+    public void Format_IndentsAutomaticallyWrappedConstructorArguments()
+    {
+        const string source = "class C{void M(){currentContext = new AgentContextSnapshot(++contextVersion,requestObjectWithLongName);}}";
+        var options = new FormatOptions
+        {
+            LineWidth = 80,
+            AssignmentContinuationIndent = 1,
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            Wrapping = new WrappingOptions { Arguments = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.False(result.HasSyntaxErrors);
+        Assert.Contains(
+            "        currentContext = new AgentContextSnapshot(\n"
+                + "            ++contextVersion,\n"
+                + "            requestObjectWithLongName\n"
+                + "        );",
+            result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
     public void Format_IndentsWrappedConstructorArgumentContinuation()
     {
         const string source = "class C{void M(){currentContext = new AgentContextSnapshot(++contextVersion,\nrequest);}}";

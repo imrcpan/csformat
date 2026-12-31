@@ -204,7 +204,9 @@
             "conditionalExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "switchExpressions": { "$ref": "#/$defs/listWrapStyle" },
             "assignments": { "$ref": "#/$defs/listWrapStyle" },
-            "assignmentBreakPreference": { "$ref": "#/$defs/assignmentBreakPreference" },
+            "assignmentBreakPreference": {
+              "$ref": "#/$defs/assignmentBreakPreference"
+            },
             "queryClauses": { "$ref": "#/$defs/listWrapStyle" },
             "controlHeaders": {
               "type": "object",

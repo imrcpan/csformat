@@ -130,8 +130,8 @@ public sealed class CliStdinTests
             Assert.Contains("NotPass Second.cs", compact.Stdout);
             Assert.Contains("NotPass First.cs", separated.Stdout);
             Assert.Contains("NotPass Second.cs", separated.Stdout);
-            Assert.Contains("Style check complete!\nPass 0 files.\nNotPass 2 files.", compact.Stdout);
-            Assert.Contains("Style check complete!\nPass 0 files.\nNotPass 2 files.", separated.Stdout);
+            Assert.Contains(JoinLines("Style check complete!", "Pass 0 files.", "NotPass 2 files."), compact.Stdout);
+            Assert.Contains(JoinLines("Style check complete!", "Pass 0 files.", "NotPass 2 files."), separated.Stdout);
             Assert.Equal(source, await File.ReadAllTextAsync(first));
             Assert.Equal(source, await File.ReadAllTextAsync(second));
             Assert.Empty(compact.Stderr);
@@ -160,7 +160,7 @@ public sealed class CliStdinTests
             Assert.Equal(0, result.ExitCode);
             Assert.DoesNotContain($"Pass {Path.GetRelativePath(Environment.CurrentDirectory, passed)}", result.Stdout);
             Assert.Contains($"Formatted {Path.GetRelativePath(Environment.CurrentDirectory, formatted)}", result.Stdout);
-            Assert.Contains("Style format complete!\nPass 1 files.\nFormatted 1 files.", result.Stdout);
+            Assert.Contains(JoinLines("Style format complete!", "Pass 1 files.", "Formatted 1 files."), result.Stdout);
 
             await File.WriteAllTextAsync(formatted, "class D{}\n");
             CliResult shortOption = await RunCli(string.Empty, "-q", "--check-only", "-f", passed, formatted);
@@ -168,7 +168,7 @@ public sealed class CliStdinTests
             Assert.Equal(0, shortOption.ExitCode);
             Assert.DoesNotContain($"Pass {Path.GetRelativePath(Environment.CurrentDirectory, passed)}", shortOption.Stdout);
             Assert.Contains($"NotPass {Path.GetRelativePath(Environment.CurrentDirectory, formatted)}", shortOption.Stdout);
-            Assert.Contains("Style check complete!\nPass 1 files.\nNotPass 1 files.", shortOption.Stdout);
+            Assert.Contains(JoinLines("Style check complete!", "Pass 1 files.", "NotPass 1 files."), shortOption.Stdout);
         }
         finally
         {
@@ -192,7 +192,7 @@ public sealed class CliStdinTests
 
             Assert.Equal(0, reportOnly.ExitCode);
             Assert.Contains("NotPass", reportOnly.Stdout);
-            Assert.Contains("Style check complete!\nPass 0 files.\nNotPass 1 files.", reportOnly.Stdout);
+            Assert.Contains(JoinLines("Style check complete!", "Pass 0 files.", "NotPass 1 files."), reportOnly.Stdout);
             Assert.Equal(1, failOnChanges.ExitCode);
             Assert.Equal(unformatted, await File.ReadAllTextAsync(path));
 
@@ -202,7 +202,7 @@ public sealed class CliStdinTests
 
             Assert.Equal(0, passes.ExitCode);
             Assert.Contains("Pass", passes.Stdout);
-            Assert.Contains("Style check complete!\nPass 1 files.\nNotPass 0 files.", passes.Stdout);
+            Assert.Contains(JoinLines("Style check complete!", "Pass 1 files.", "NotPass 0 files."), passes.Stdout);
             Assert.Equal(formatted, await File.ReadAllTextAsync(path));
         }
         finally
@@ -310,8 +310,8 @@ public sealed class CliStdinTests
             string formatted = await File.ReadAllTextAsync(sourcePath);
 
             Assert.Equal(0, result.ExitCode);
-            Assert.Contains("Use(item);\n        }\n\n        if (condition)", formatted);
-            Assert.Contains("Throw();\n\n        Continue();", formatted);
+            Assert.Contains(JoinLines("Use(item);", "        }", "", "        if (condition)"), formatted);
+            Assert.Contains(JoinLines("Throw();", "", "        Continue();"), formatted);
             Assert.Equal(formatted, CSharpFormatter.Format(formatted, new FormatOptions
             {
                 BlankLinesBetweenMembers = 1,
@@ -368,9 +368,9 @@ public sealed class CliStdinTests
             string formatted = await File.ReadAllTextAsync(sourcePath);
 
             Assert.Equal(0, result.ExitCode);
-            Assert.Contains("/* member note */\n\n    void Second", formatted);
-            Assert.Contains("// trailing\n\n        B();", formatted);
-            Assert.Contains("break;\n\n            case 2:", formatted);
+            Assert.Contains(JoinLines("/* member note */", "", "    void Second"), formatted);
+            Assert.Contains(JoinLines("// trailing", "", "        B();"), formatted);
+            Assert.Contains(JoinLines("break;", "", "            case 2:"), formatted);
             Assert.Equal(formatted, CSharpFormatter.Format(formatted, new FormatOptions
             {
                 BlankLinesBetweenMembers = 1,
@@ -1136,6 +1136,8 @@ public sealed class CliStdinTests
 
         return cliPath;
     }
+
+    private static string JoinLines(params string[] lines) => string.Join(Environment.NewLine, lines);
 
     private sealed record CliResult(int ExitCode, string Stdout, string Stderr);
 }

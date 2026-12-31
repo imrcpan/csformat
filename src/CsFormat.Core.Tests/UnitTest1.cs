@@ -3464,10 +3464,20 @@ public sealed class CSharpFormatterTests
         FormatResult result = CSharpFormatter.Format(source, config.Options);
 
         Assert.False(result.HasSyntaxErrors);
-        Assert.Contains("await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>\n                await steps.MoveNextAsync());", result.Text);
-        Assert.Contains("Assert.Same(failure,\n                await Assert.ThrowsAsync<IOException>(async () =>\n                    await steps.MoveNextAsync()));", result.Text);
-        Assert.Contains("string[] expected = confirm\n            ? [\"first\", \"last\", \"same\"]\n            : [\"first\", \"same\", \"last\", \"same\"];", result.Text);
-        Assert.Contains("string json =\n                JsonSerializer.Serialize(request);", result.Text);
+        Assert.Contains(JoinLines(
+            "await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>",
+            "                await steps.MoveNextAsync());"), result.Text);
+        Assert.Contains(JoinLines(
+            "Assert.Same(failure,",
+            "                await Assert.ThrowsAsync<IOException>(async () =>",
+            "                    await steps.MoveNextAsync()));"), result.Text);
+        Assert.Contains(JoinLines(
+            "string[] expected = confirm",
+            "            ? [\"first\", \"last\", \"same\"]",
+            "            : [\"first\", \"same\", \"last\", \"same\"];"), result.Text);
+        Assert.Contains(JoinLines(
+            "string json =",
+            "                JsonSerializer.Serialize(request);"), result.Text);
         Assert.Equal(
             Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source).GetRoot()
                 .DescendantTokens().Select(token => token.Text).ToArray(),
@@ -4446,4 +4456,6 @@ public sealed class CSharpFormatterTests
         Assert.False(strict.IsValid);
         Assert.Contains("unknownRule", strict.Error);
     }
+
+    private static string JoinLines(params string[] lines) => string.Join(Environment.NewLine, lines);
 }

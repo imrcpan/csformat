@@ -228,28 +228,62 @@
               "additionalProperties": false,
               "properties": {
                 "arguments": { "$ref": "#/$defs/closingDelimiterPlacement" },
-                "elementArguments": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "elementArguments": {
+                  "$ref": "#/$defs/closingDelimiterPlacement"
+                },
                 "parameters": { "$ref": "#/$defs/closingDelimiterPlacement" },
-                "attributeArguments": { "$ref": "#/$defs/closingDelimiterPlacement" },
-                "attributeLists": { "$ref": "#/$defs/closingDelimiterPlacement" },
-                "typeArguments": { "$ref": "#/$defs/closingDelimiterPlacement" },
-                "functionPointerParameters": { "$ref": "#/$defs/closingDelimiterPlacement" },
-                "typeParameters": { "$ref": "#/$defs/closingDelimiterPlacement" },
-                "tupleExpressions": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "attributeArguments": {
+                  "$ref": "#/$defs/closingDelimiterPlacement"
+                },
+                "attributeLists": {
+                  "$ref": "#/$defs/closingDelimiterPlacement"
+                },
+                "typeArguments": {
+                  "$ref": "#/$defs/closingDelimiterPlacement"
+                },
+                "functionPointerParameters": {
+                  "$ref": "#/$defs/closingDelimiterPlacement"
+                },
+                "typeParameters": {
+                  "$ref": "#/$defs/closingDelimiterPlacement"
+                },
+                "tupleExpressions": {
+                  "$ref": "#/$defs/closingDelimiterPlacement"
+                },
                 "tupleTypes": { "$ref": "#/$defs/closingDelimiterPlacement" },
-                "objectInitializer": { "$ref": "#/$defs/closingDelimiterPlacement" },
-                "anonymousObjectInitializer": { "$ref": "#/$defs/closingDelimiterPlacement" },
-                "arrayInitializer": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "objectInitializer": {
+                  "$ref": "#/$defs/closingDelimiterPlacement"
+                },
+                "anonymousObjectInitializer": {
+                  "$ref": "#/$defs/closingDelimiterPlacement"
+                },
+                "arrayInitializer": {
+                  "$ref": "#/$defs/closingDelimiterPlacement"
+                },
                 "enumMembers": { "$ref": "#/$defs/closingDelimiterPlacement" },
-                "collectionInitializer": { "$ref": "#/$defs/closingDelimiterPlacement" },
-                "collectionExpressions": { "$ref": "#/$defs/closingDelimiterPlacement" },
-                "withExpressions": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "collectionInitializer": {
+                  "$ref": "#/$defs/closingDelimiterPlacement"
+                },
+                "collectionExpressions": {
+                  "$ref": "#/$defs/closingDelimiterPlacement"
+                },
+                "withExpressions": {
+                  "$ref": "#/$defs/closingDelimiterPlacement"
+                },
                 "patterns": { "$ref": "#/$defs/closingDelimiterPlacement" },
-                "propertyPatterns": { "$ref": "#/$defs/closingDelimiterPlacement" },
+                "propertyPatterns": {
+                  "$ref": "#/$defs/closingDelimiterPlacement"
+                },
                 "listPatterns": { "$ref": "#/$defs/closingDelimiterPlacement" },
-                "positionalPatterns": { "$ref": "#/$defs/closingDelimiterPlacement" },
-                "parenthesizedExpressions": { "$ref": "#/$defs/closingDelimiterPlacement" },
-                "switchExpressions": { "$ref": "#/$defs/closingDelimiterPlacement" }
+                "positionalPatterns": {
+                  "$ref": "#/$defs/closingDelimiterPlacement"
+                },
+                "parenthesizedExpressions": {
+                  "$ref": "#/$defs/closingDelimiterPlacement"
+                },
+                "switchExpressions": {
+                  "$ref": "#/$defs/closingDelimiterPlacement"
+                }
               }
             },
             "closingDelimiterOverrides": {
@@ -260,7 +294,33 @@
                 "additionalProperties": false,
                 "required": ["category", "index", "placement"],
                 "properties": {
-                  "category": { "enum": ["arguments", "elementArguments", "parameters", "attributeArguments", "attributeLists", "typeArguments", "functionPointerParameters", "typeParameters", "tupleExpressions", "tupleTypes", "objectInitializer", "anonymousObjectInitializer", "arrayInitializer", "enumMembers", "collectionInitializer", "collectionExpressions", "withExpressions", "patterns", "propertyPatterns", "listPatterns", "positionalPatterns", "parenthesizedExpressions", "switchExpressions"] },
+                  "category": {
+                    "enum": [
+                      "arguments",
+                      "elementArguments",
+                      "parameters",
+                      "attributeArguments",
+                      "attributeLists",
+                      "typeArguments",
+                      "functionPointerParameters",
+                      "typeParameters",
+                      "tupleExpressions",
+                      "tupleTypes",
+                      "objectInitializer",
+                      "anonymousObjectInitializer",
+                      "arrayInitializer",
+                      "enumMembers",
+                      "collectionInitializer",
+                      "collectionExpressions",
+                      "withExpressions",
+                      "patterns",
+                      "propertyPatterns",
+                      "listPatterns",
+                      "positionalPatterns",
+                      "parenthesizedExpressions",
+                      "switchExpressions"
+                    ]
+                  },
                   "index": { "type": "integer", "minimum": 0 },
                   "placement": { "$ref": "#/$defs/closingDelimiterPlacement" }
                 }
@@ -278,13 +338,19 @@
                 "attributeArguments": { "type": "integer", "minimum": 1 },
                 "attributeLists": { "type": "integer", "minimum": 1 },
                 "typeArguments": { "type": "integer", "minimum": 1 },
-                "functionPointerParameters": { "type": "integer", "minimum": 1 },
+                "functionPointerParameters": {
+                  "type": "integer",
+                  "minimum": 1
+                },
                 "typeParameters": { "type": "integer", "minimum": 1 },
                 "typeConstraints": { "type": "integer", "minimum": 1 },
                 "tupleExpressions": { "type": "integer", "minimum": 1 },
                 "tupleTypes": { "type": "integer", "minimum": 1 },
                 "objectInitializer": { "type": "integer", "minimum": 1 },
-                "anonymousObjectInitializer": { "type": "integer", "minimum": 1 },
+                "anonymousObjectInitializer": {
+                  "type": "integer",
+                  "minimum": 1
+                },
                 "arrayInitializer": { "type": "integer", "minimum": 1 },
                 "enumMembers": { "type": "integer", "minimum": 1 },
                 "collectionInitializer": { "type": "integer", "minimum": 1 },
@@ -347,7 +413,9 @@
       "additionalProperties": false,
       "properties": {
         "style": { "$ref": "#/$defs/listWrapStyle" },
-        "alignment": { "enum": ["indent", "beforeOpenParen", "afterOpenParen"] },
+        "alignment": {
+          "enum": ["indent", "beforeOpenParen", "afterOpenParen"]
+        },
         "indentation": { "type": "integer", "minimum": 0, "maximum": 2 }
       }
     }

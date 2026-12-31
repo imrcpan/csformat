@@ -92,6 +92,7 @@ closingDelimiterOverrides = [{ category = "parameters", index = 1, placement = "
   </closingDelimiterOverrides>
 </wrapping>
 ```
+
 Supported categories with closing delimiters include arguments, element arguments, parameters, attribute arguments and lists, type arguments and parameters, function pointers, tuples, object and collection initializers, collection expressions, `with` expressions, patterns, and switch expressions.
 
 ## Parameters

@@ -136,9 +136,9 @@ while keeping the global width at 80 columns:
     "wrapping": {
       "parameters": "wrapWhenNeeded",
       "widths": {
-        "parameters": 50
-      }
-    }
-  }
+        "parameters": 50,
+      },
+    },
+  },
 }
 ```

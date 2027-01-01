@@ -466,7 +466,7 @@ public static class CSharpFormatter
         if (ShouldWrapExpressionBody(previous, source, options))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
+            AppendContinuationIndent(output, indentation, next, source, options, depth, controlHeaderOpenParenColumns);
             return;
         }
 
@@ -3052,6 +3052,13 @@ public static class CSharpFormatter
             {
                 indentation++;
             }
+            else if (node is ArrowExpressionClauseSyntax arrowClause
+                && arrowClause.Expression.GetFirstToken() == token
+                && (HasLineBreak(source, arrowClause.ArrowToken.Span.End, arrowClause.Expression.SpanStart)
+                    || ShouldWrapExpressionBody(arrowClause.ArrowToken, source, options)))
+            {
+                indentation++;
+            }
             else if (node is LambdaExpressionSyntax lambda
                 && lambda.Body is ExpressionSyntax expressionBody
                 && expressionBody.Span.Contains(token.Span)
@@ -3105,6 +3112,13 @@ public static class CSharpFormatter
                 && HasLineBreak(source, binary.OperatorToken.Span.End, binary.Right.SpanStart))
             {
                 indentation += options.AssignmentContinuationIndent.GetValueOrDefault();
+            }
+            else if (node is BinaryExpressionSyntax wrappedBinary
+                && wrappedBinary.OperatorToken == token
+                && options.Wrapping.BinaryExpressions != ListWrapStyle.Preserve
+                && HasLineBreak(source, wrappedBinary.Left.Span.End, wrappedBinary.OperatorToken.SpanStart))
+            {
+                indentation++;
             }
             else if (options.Wrapping.AssignmentBreakPreference == AssignmentBreakPreference.PreserveLeft
                 && node is BinaryExpressionSyntax binaryExpression

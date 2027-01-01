@@ -370,6 +370,10 @@ public sealed class CSharpFormatterTests
         });
 
         Assert.Contains("=>\n        first + second + first", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, new FormatOptions
+        {
+            Wrapping = new WrappingOptions { ExpressionBodies = ListWrapStyle.OnePerLine }
+        }).Text);
     }
 
     [Fact]
@@ -387,6 +391,127 @@ public sealed class CSharpFormatterTests
 
         Assert.Contains("=>\n", narrow.Text);
         Assert.Contains("=> first + second + third + first + second", wide.Text);
+    }
+
+    [Fact]
+    public void Format_PreservesPreWrappedExpressionBodyIndentationWhenNeeded()
+    {
+        const string source = "class C{public int Value =>\n        VeryLongValue;}";
+        FormatOptions options = new()
+        {
+            Wrapping = new WrappingOptions { ExpressionBodies = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("Value =>\n        VeryLongValue;", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreservesPreWrappedExpressionBodyIndentationWhenOnePerLine()
+    {
+        const string source = "class C{public int Value =>\n        VeryLongValue;}";
+        FormatOptions options = new()
+        {
+            Wrapping = new WrappingOptions { ExpressionBodies = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("Value =>\n        VeryLongValue;", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreservesPreWrappedExpressionBodyIndentationWhenPreserved()
+    {
+        const string source = "class C{public int Value =>\n        VeryLongValue;}";
+        FormatOptions options = new()
+        {
+            Wrapping = new WrappingOptions { ExpressionBodies = ListWrapStyle.Preserve }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("Value =>\n        VeryLongValue;", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_WrappedExpressionBodyReachesFixedPointWithExpectedIndentation()
+    {
+        const string source = "class C{public IReadOnlyList<ChatToolDefinition> ToolDefinitions => toolCatalog.Definitions;}";
+        FormatOptions options = new()
+        {
+            LineWidth = 80,
+            Wrapping = new WrappingOptions { ExpressionBodies = ListWrapStyle.WrapWhenNeeded }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("ToolDefinitions =>\n        toolCatalog.Definitions;", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreservesExpressionBodyBinaryContinuationIndentation()
+    {
+        const string source = "class C{public int Value => first + second + third + fourth + fifth + sixth;}";
+        FormatOptions options = new()
+        {
+            LineWidth = 38,
+            Wrapping = new WrappingOptions
+            {
+                ExpressionBodies = ListWrapStyle.Preserve,
+                BinaryExpressions = ListWrapStyle.WrapWhenNeeded
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("\n        + second", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreservesExpressionBodyArgumentContinuationIndentation()
+    {
+        const string source = "class C{public int Value => Make(first,second,third,fourth,fifth,sixth);}";
+        FormatOptions options = new()
+        {
+            LineWidth = 38,
+            Wrapping = new WrappingOptions
+            {
+                ExpressionBodies = ListWrapStyle.WrapWhenNeeded,
+                Arguments = ListWrapStyle.WrapWhenNeeded
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("Value =>\n        Make(", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_PreservesExpressionBodyIndentationBeforeLongArgumentToken()
+    {
+        const string source = "class C{public int Value => Make(ThisIsAnIndivisibleIdentifierThatExceedsTheConfiguredLineWidth);}";
+        FormatOptions options = new()
+        {
+            LineWidth = 20,
+            Wrapping = new WrappingOptions
+            {
+                ExpressionBodies = ListWrapStyle.WrapWhenNeeded,
+                Arguments = ListWrapStyle.WrapWhenNeeded
+            }
+        };
+
+        FormatResult result = CSharpFormatter.Format(source, options);
+
+        Assert.Contains("Value =>\n        Make(", result.Text);
+        Assert.Equal(result.Text, CSharpFormatter.Format(result.Text, options).Text);
     }
 
     [Fact]

@@ -1,0 +1,26 @@
+version: 2
+
+# One weekly run per ecosystem. Minor and patch updates come as a single
+# pull request per ecosystem; a major update is a pull request of its own,
+# because it is the one that can break the build.
+updates:
+  - package-ecosystem: nuget
+    directories:
+      - /src/*
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      nuget-minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"

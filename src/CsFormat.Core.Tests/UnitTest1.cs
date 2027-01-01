@@ -515,6 +515,129 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_NestedCollectionArgumentsAndObjectCreationReachFixedPoint()
+    {
+        const string source = "class Repro{void Run(){DemoStreamEvent completed = new(DemoStreamEventKind.ProgressUpdate, \"\");var sample = new SampleHarness([completed],[new DemoStreamEvent(DemoStreamEventKind.ProgressUpdate, \"sample-\"),completed]);}}class SampleHarness(params DemoStreamEvent[][] batches){}record DemoStreamEvent(DemoStreamEventKind Kind,string Text);enum DemoStreamEventKind{ProgressUpdate}";
+        FormatOptions options = new()
+        {
+            LineWidth = 80,
+            Wrapping = new WrappingOptions
+            {
+                Arguments = ListWrapStyle.WrapWhenNeeded,
+                CollectionExpressions = ListWrapStyle.OnePerLine,
+                NewExpressions = ListWrapStyle.WrapWhenNeeded
+            }
+        };
+
+        FormatResult first = CSharpFormatter.Format(source, options);
+        FormatResult second = CSharpFormatter.Format(first.Text, options);
+        FormatResult third = CSharpFormatter.Format(second.Text, options);
+
+        Assert.Equal(first.Text, second.Text);
+        Assert.Equal(second.Text, third.Text);
+        Assert.DoesNotContain("new\n                DemoStreamEvent", first.Text);
+    }
+
+    [Fact]
+    public void Format_NewExpressionOnePerLineReachesFixedPoint()
+    {
+        const string source = "class C{Item M(){return new Item(first,second,third);}}";
+        FormatOptions options = new()
+        {
+            Wrapping = new WrappingOptions
+            {
+                NewExpressions = ListWrapStyle.OnePerLine,
+                Arguments = ListWrapStyle.OnePerLine
+            }
+        };
+
+        FormatResult first = CSharpFormatter.Format(source, options);
+        FormatResult second = CSharpFormatter.Format(first.Text, options);
+
+        Assert.Equal(first.Text, second.Text);
+    }
+
+    [Fact]
+    public void Format_NewExpressionWithInitializerOnePerLineReachesFixedPoint()
+    {
+        const string source = "class C{Item M(){return new Item(first,second){A=1,B=2};}}";
+        FormatOptions options = new()
+        {
+            Wrapping = new WrappingOptions
+            {
+                NewExpressions = ListWrapStyle.OnePerLine,
+                Arguments = ListWrapStyle.OnePerLine,
+                ObjectInitializer = ListWrapStyle.OnePerLine
+            }
+        };
+
+        FormatResult first = CSharpFormatter.Format(source, options);
+        FormatResult second = CSharpFormatter.Format(first.Text, options);
+
+        Assert.Equal(first.Text, second.Text);
+    }
+
+    [Fact]
+    public void Format_NestedNewExpressionInsideWrappedArgumentsReachesFixedPoint()
+    {
+        const string source = "class C{void M(){Wrap(new Item{A=Call(first,second),B=[third,fourth]},Outer(fifth,sixth));}}";
+        FormatOptions options = new()
+        {
+            Wrapping = new WrappingOptions
+            {
+                Arguments = ListWrapStyle.OnePerLine,
+                CollectionExpressions = ListWrapStyle.OnePerLine,
+                ObjectInitializer = ListWrapStyle.OnePerLine,
+                NewExpressions = ListWrapStyle.OnePerLine
+            }
+        };
+
+        FormatResult first = CSharpFormatter.Format(source, options);
+        FormatResult second = CSharpFormatter.Format(first.Text, options);
+
+        Assert.Equal(first.Text, second.Text);
+    }
+
+    [Fact]
+    public void Format_RepeatedNewExpressionsInArgumentListReachFixedPoint()
+    {
+        const string source = "class C{void M(int a,int b){Foo(new FirstType(a),new OtherType(a,b));}}";
+        FormatOptions options = new()
+        {
+            Wrapping = new WrappingOptions { NewExpressions = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult first = CSharpFormatter.Format(source, options);
+        Assert.Equal(first.Text, CSharpFormatter.Format(first.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_ObjectInitializerBeforeNewArgumentReachesFixedPoint()
+    {
+        const string source = "class C{void M(int a,int b){Foo(new Item{A=a},new OtherType(a,b));}}";
+        FormatOptions options = new()
+        {
+            Wrapping = new WrappingOptions { NewExpressions = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult first = CSharpFormatter.Format(source, options);
+        Assert.Equal(first.Text, CSharpFormatter.Format(first.Text, options).Text);
+    }
+
+    [Fact]
+    public void Format_CollectionAfterObjectInitializerReachesFixedPoint()
+    {
+        const string source = "class C{void M(int a,int b){Foo(new Item{A=a},[a,b]);}}";
+        FormatOptions options = new()
+        {
+            Wrapping = new WrappingOptions { CollectionExpressions = ListWrapStyle.OnePerLine }
+        };
+
+        FormatResult first = CSharpFormatter.Format(source, options);
+        Assert.Equal(first.Text, CSharpFormatter.Format(first.Text, options).Text);
+    }
+
+    [Fact]
     public void Format_WrapsLambdaBodiesOnePerLine()
     {
         const string source = "class C{Func<int,int> M(){return value=>value+value+value;}}";

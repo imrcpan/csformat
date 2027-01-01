@@ -421,10 +421,13 @@ public static class CSharpFormatter
             return;
         }
 
-        if (ShouldWrapNewExpression(previous, source, options))
+        if (ShouldWrapNewExpression(previous, source, options, depth))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
+            int newContinuationDepth = options.Wrapping.NewExpressions == ListWrapStyle.OnePerLine
+                ? depth
+                : depth + 1;
+            AppendContinuationIndent(output, indentation, next, source, options, newContinuationDepth, controlHeaderOpenParenColumns);
             return;
         }
 
@@ -523,7 +526,10 @@ public static class CSharpFormatter
         if (ShouldWrapBinaryExpression(next, source, options, assignmentWrapCandidates))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
+            int binaryContinuationDepth = HasLineBreak(source, previous.Span.End, next.SpanStart)
+                ? depth
+                : depth + 1;
+            AppendContinuationIndent(output, indentation, next, source, options, binaryContinuationDepth, controlHeaderOpenParenColumns);
             return;
         }
 
@@ -1402,7 +1408,11 @@ public static class CSharpFormatter
             && ExceedsWidth(expression, source, options.Wrapping.GetWidth(WrappingCategory.StackAllocExpressions, options.LineWidth), options.TabWidth);
     }
 
-    private static bool ShouldWrapNewExpression(SyntaxToken token, string source, FormatOptions options)
+    private static bool ShouldWrapNewExpression(
+        SyntaxToken token,
+        string source,
+        FormatOptions options,
+        int depth)
     {
         SyntaxNode? expression = token.Parent;
         bool isNewKeyword = expression is ObjectCreationExpressionSyntax objectCreation
@@ -1425,7 +1435,13 @@ public static class CSharpFormatter
 
         return options.Wrapping.NewExpressions == ListWrapStyle.WrapWhenNeeded
             && expression != null
-            && ExceedsWidth(expression, source, options.Wrapping.GetWidth(WrappingCategory.NewExpressions, options.LineWidth), options.TabWidth);
+            && ExceedsWidthAtContinuation(
+                expression,
+                token,
+                source,
+                options.Wrapping.GetWidth(WrappingCategory.NewExpressions, options.LineWidth),
+                options,
+                depth);
     }
 
     private static bool ShouldWrapThrowOperand(SyntaxToken token, string source, FormatOptions options)
@@ -2946,6 +2962,45 @@ public static class CSharpFormatter
         return AdvanceColumn(source.AsSpan(lineStart, span.End - lineStart), 0, tabWidth) > lineWidth;
     }
 
+    private static bool ExceedsWidthAtContinuation(
+        SyntaxNode node,
+        SyntaxToken firstToken,
+        string source,
+        int lineWidth,
+        FormatOptions options,
+        int depth)
+    {
+        if (lineWidth == 0 || HasLineBreak(source, node.SpanStart, node.Span.End))
+        {
+            return false;
+        }
+
+        int lineStart = node.SpanStart;
+        while (lineStart > 0 && source[lineStart - 1] != '\r' && source[lineStart - 1] != '\n')
+        {
+            lineStart--;
+        }
+
+        ReadOnlySpan<char> prefix = source.AsSpan(lineStart, firstToken.SpanStart - lineStart);
+        if (!IsWhitespace(prefix))
+        {
+            return ExceedsWidth(node, source, lineWidth, options.TabWidth);
+        }
+
+        long actualIndent = AdvanceColumn(prefix, 0, options.TabWidth);
+        long expectedIndent = GetIndentColumns(depth + GetContinuationIndentExtra(firstToken, source, options), options);
+        long renderedWidth = AdvanceColumn(
+            source.AsSpan(lineStart, node.Span.End - lineStart),
+            0,
+            options.TabWidth);
+        if (expectedIndent > actualIndent)
+        {
+            renderedWidth += expectedIndent - actualIndent;
+        }
+
+        return renderedWidth > lineWidth;
+    }
+
     private static long AdvanceColumn(ReadOnlySpan<char> text, long column, int tabWidth)
     {
         foreach (char character in text)
@@ -3052,6 +3107,10 @@ public static class CSharpFormatter
             {
                 indentation++;
             }
+            else if (TryGetNewExpressionContinuation(node, token, source, options, out _))
+            {
+                indentation++;
+            }
             else if (node is ArrowExpressionClauseSyntax arrowClause
                 && arrowClause.Expression.GetFirstToken() == token
                 && (HasLineBreak(source, arrowClause.ArrowToken.Span.End, arrowClause.Expression.SpanStart)
@@ -3143,6 +3202,40 @@ public static class CSharpFormatter
         return indentation;
     }
 
+    private static bool TryGetNewExpressionContinuation(
+        SyntaxNode node,
+        SyntaxToken token,
+        string source,
+        FormatOptions options,
+        out SyntaxToken newKeyword)
+    {
+        newKeyword = default;
+        switch (node)
+        {
+            case ObjectCreationExpressionSyntax objectCreation
+                when objectCreation.Type.GetFirstToken() == token:
+                newKeyword = objectCreation.NewKeyword;
+                break;
+            case ArrayCreationExpressionSyntax arrayCreation
+                when arrayCreation.Type.GetFirstToken() == token:
+                newKeyword = arrayCreation.NewKeyword;
+                break;
+            case AnonymousObjectCreationExpressionSyntax anonymousCreation
+                when anonymousCreation.OpenBraceToken == token:
+                newKeyword = anonymousCreation.NewKeyword;
+                break;
+            case ImplicitObjectCreationExpressionSyntax implicitCreation
+                when implicitCreation.ArgumentList.OpenParenToken == token:
+                newKeyword = implicitCreation.NewKeyword;
+                break;
+            default:
+                return false;
+        }
+
+        return options.Wrapping.NewExpressions == ListWrapStyle.OnePerLine
+            || HasLineBreak(source, newKeyword.Span.End, token.SpanStart);
+    }
+
     private static bool IsContinuationList<TNode>(
         SeparatedSyntaxList<TNode> nodes,
         SyntaxToken openToken,
@@ -3183,10 +3276,9 @@ public static class CSharpFormatter
             return true;
         }
 
-        if (itemIndex > 0
-            && HasLineBreak(source, nodes.GetSeparator(itemIndex - 1).Span.End, itemStart))
+        if (itemIndex > 0)
         {
-            return true;
+            return HasLineBreak(source, nodes.GetSeparator(itemIndex - 1).Span.End, itemStart);
         }
 
         return HasLineBreak(source, openToken.Span.End, itemStart);

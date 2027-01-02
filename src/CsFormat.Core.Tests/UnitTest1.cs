@@ -638,6 +638,122 @@ public sealed class CSharpFormatterTests
     }
 
     [Fact]
+    public void Format_ConditionalCollectionExpressionInTupleReachesFixedPoint()
+    {
+        const string source = "using System.Collections.Generic;using System.Linq;public sealed record Goal(int Id);public sealed record TaskRow(int Id);public sealed class Repro{public static (IReadOnlyList<Goal> Goals,TaskRow[] Tasks) Run(Goal? goal,TaskRow[] tasks){return (goal == null ? [] : [goal],tasks.OrderBy(task => task.Id).ToArray());}}";
+        FormatOptions options = new()
+        {
+            LineWidth = 80,
+            Braces = new BraceOptions { Types = BracePlacement.SameLine },
+            Wrapping = new WrappingOptions
+            {
+                ConditionalExpressions = ListWrapStyle.WrapWhenNeeded,
+                CollectionExpressions = ListWrapStyle.OnePerLine
+            }
+        };
+
+        FormatResult first = CSharpFormatter.Format(source, options);
+        FormatResult second = CSharpFormatter.Format(first.Text, options);
+        FormatResult third = CSharpFormatter.Format(second.Text, options);
+
+        Assert.False(first.HasSyntaxErrors);
+        Assert.Contains(
+            "return (goal == null\n"
+                + "            ? []\n"
+                + "            : [\n"
+                + "            goal\n"
+                + "        ],",
+            first.Text);
+        Assert.Equal(
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source).GetRoot()
+                .DescendantTokens().Select(token => (token.RawKind, token.Text)).ToArray(),
+            Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(first.Text).GetRoot()
+                .DescendantTokens().Select(token => (token.RawKind, token.Text)).ToArray());
+        Assert.Equal(first.Text, second.Text);
+        Assert.Equal(second.Text, third.Text);
+    }
+
+    [Fact]
+    public void Format_ConditionalBranchListsUseRenderedWidthOnFirstPass()
+    {
+        const string source = "class C{void M(bool condition){var value=condition?\n[first,second,third]:\n(fourth,fifth,sixth);}}";
+        FormatOptions options = new()
+        {
+            LineWidth = 20,
+            Wrapping = new WrappingOptions
+            {
+                ConditionalExpressions = ListWrapStyle.Preserve,
+                CollectionExpressions = ListWrapStyle.WrapWhenNeeded,
+                TupleExpressions = ListWrapStyle.WrapWhenNeeded
+            }
+        };
+
+        FormatResult first = CSharpFormatter.Format(source, options);
+        FormatResult second = CSharpFormatter.Format(first.Text, options);
+
+        Assert.Contains("[\n", first.Text);
+        Assert.Contains("(\n", first.Text);
+        Assert.Equal(first.Text, second.Text);
+    }
+
+    [Fact]
+    public void Format_ConditionalBranchesSeeForcedBinaryBreaksOnFirstPass()
+    {
+        const string source = "class C{void M(bool condition){var value=condition?alpha+beta+gamma:delta+epsilon+zeta;}}";
+        FormatOptions options = new()
+        {
+            SimpleBlocks = SimpleBlockStyle.MultiLine,
+            Braces = new BraceOptions
+            {
+                Types = BracePlacement.SameLine,
+                Initializers = BracePlacement.SameLine
+            },
+            Wrapping = new WrappingOptions
+            {
+                ConditionalExpressions = ListWrapStyle.WrapWhenNeeded,
+                BinaryExpressions = ListWrapStyle.OnePerLine
+            }
+        };
+
+        FormatResult first = CSharpFormatter.Format(source, options);
+        FormatResult second = CSharpFormatter.Format(first.Text, options);
+
+        Assert.Contains("condition\n            ? alpha", first.Text);
+        Assert.Contains("+ gamma\n            : delta", first.Text);
+        Assert.Equal(first.Text, second.Text);
+    }
+
+    [Fact]
+    public void Format_ConditionalArgumentBranchesUseRenderedWidthOnFirstPass()
+    {
+        const string source = "class C{void M(bool condition){var value=condition?\nCall(first,second,third):\nCall(fourth,fifth,sixth);}}";
+        foreach (ListWrapStyle conditionalStyle in new[]
+        {
+            ListWrapStyle.Preserve,
+            ListWrapStyle.OnePerLine,
+            ListWrapStyle.WrapWhenNeeded
+        })
+        {
+            FormatOptions options = new()
+            {
+                LineWidth = 30,
+                Wrapping = new WrappingOptions
+                {
+                    ConditionalExpressions = conditionalStyle,
+                    Arguments = ListWrapStyle.WrapWhenNeeded
+                }
+            };
+
+            FormatResult first = CSharpFormatter.Format(source, options);
+            FormatResult second = CSharpFormatter.Format(first.Text, options);
+
+            Assert.False(first.HasSyntaxErrors);
+            Assert.Contains("Call(\n", first.Text);
+            Assert.Equal(first.Text, second.Text);
+        }
+    }
+
+    [Fact]
     public void Format_WrapsLambdaBodiesOnePerLine()
     {
         const string source = "class C{Func<int,int> M(){return value=>value+value+value;}}";

@@ -483,10 +483,13 @@ public static class CSharpFormatter
             return;
         }
 
-        if (ShouldWrapConditionalExpression(next, source, options))
+        if (ShouldWrapConditionalExpression(next, source, options, assignmentWrapCandidates))
         {
             output.Append(GetNewLine(gap, options.NewLine, sourceNewLine));
-            AppendContinuationIndent(output, indentation, next, source, options, depth + 1, controlHeaderOpenParenColumns);
+            int conditionalContinuationDepth = HasLineBreak(source, previous.Span.End, next.SpanStart)
+                ? depth
+                : depth + 1;
+            AppendContinuationIndent(output, indentation, next, source, options, conditionalContinuationDepth, controlHeaderOpenParenColumns);
             return;
         }
 
@@ -1301,7 +1304,68 @@ public static class CSharpFormatter
             return ExceedsParameterWidth(parameterList, source, width, options);
         }
 
-        return ExceedsWidth(token.Parent, source, width, options.TabWidth);
+        return ExceedsRenderedWidth(token.Parent, source, width, options);
+    }
+
+    private static bool ExceedsRenderedWidth(
+        SyntaxNode node,
+        string source,
+        int lineWidth,
+        FormatOptions options)
+    {
+        if (lineWidth == 0 || HasLineBreak(source, node.SpanStart, node.Span.End))
+        {
+            return false;
+        }
+
+        int lineStart = node.SpanStart;
+        while (lineStart > 0 && source[lineStart - 1] != '\r' && source[lineStart - 1] != '\n')
+        {
+            lineStart--;
+        }
+
+        ReadOnlySpan<char> prefix = source.AsSpan(lineStart, node.SpanStart - lineStart);
+        int syntaxDepth = GetSyntaxDepth(node);
+        int conditionalContinuationDepth = GetConditionalContinuationDepth(node, source);
+        int continuationDepth = syntaxDepth + conditionalContinuationDepth;
+        int leadingWhitespaceLength = 0;
+        while (leadingWhitespaceLength < prefix.Length
+            && char.IsWhiteSpace(prefix[leadingWhitespaceLength]))
+        {
+            leadingWhitespaceLength++;
+        }
+
+        long baseIndent = conditionalContinuationDepth > 0
+            ? GetIndentColumns(continuationDepth, options)
+                + AdvanceColumn(prefix[leadingWhitespaceLength..], 0, options.TabWidth)
+            : IsWhitespace(prefix)
+                ? GetIndentColumns(syntaxDepth, options)
+                : AdvanceColumn(prefix, 0, options.TabWidth);
+        long renderedWidth = EstimateNodeWidth(node, baseIndent, source, options);
+        return renderedWidth > lineWidth;
+    }
+
+    private static int GetConditionalContinuationDepth(SyntaxNode node, string source)
+    {
+        int depth = 0;
+        for (SyntaxNode? ancestor = node.Parent; ancestor != null; ancestor = ancestor.Parent)
+        {
+            if (ancestor is ConditionalExpressionSyntax conditional)
+            {
+                if (conditional.WhenTrue.Span.Contains(node.Span)
+                    && HasLineBreak(source, conditional.QuestionToken.Span.End, conditional.WhenTrue.SpanStart))
+                {
+                    depth++;
+                }
+                else if (conditional.WhenFalse.Span.Contains(node.Span)
+                    && HasLineBreak(source, conditional.ColonToken.Span.End, conditional.WhenFalse.SpanStart))
+                {
+                    depth++;
+                }
+            }
+        }
+
+        return depth;
     }
 
     private static bool ShouldWrapIsExpression(SyntaxToken token, string source, FormatOptions options)
@@ -1568,7 +1632,11 @@ public static class CSharpFormatter
                 || ExceedsWidth(lambda, source, options.Wrapping.GetWidth(WrappingCategory.LambdaBodies, options.LineWidth), options.TabWidth));
     }
 
-    private static bool ShouldWrapConditionalExpression(SyntaxToken token, string source, FormatOptions options)
+    private static bool ShouldWrapConditionalExpression(
+        SyntaxToken token,
+        string source,
+        FormatOptions options,
+        IReadOnlyDictionary<SyntaxNode, SyntaxNode> assignmentWrapCandidates)
     {
         if (token.Parent is ConditionalExpressionSyntax expression)
         {
@@ -1587,7 +1655,36 @@ public static class CSharpFormatter
             return options.Wrapping.ConditionalExpressions == ListWrapStyle.OnePerLine
                 || options.Wrapping.ConditionalExpressions == ListWrapStyle.WrapWhenNeeded
                     && (HasLineBreak(source, root.SpanStart, root.Span.End)
+                        || HasWrappedDescendantBreak(root, source, options, assignmentWrapCandidates)
                         || ExceedsWidth(root, source, options.Wrapping.GetWidth(WrappingCategory.ConditionalExpressions, options.LineWidth), options.TabWidth));
+        }
+
+        return false;
+    }
+
+    private static bool HasWrappedDescendantBreak(
+        SyntaxNode root,
+        string source,
+        FormatOptions options,
+        IReadOnlyDictionary<SyntaxNode, SyntaxNode> assignmentWrapCandidates)
+    {
+        foreach (SyntaxToken token in root.DescendantTokens())
+        {
+            if ((token.IsKind(SyntaxKind.OpenParenToken)
+                    || token.IsKind(SyntaxKind.OpenBracketToken)
+                    || token.IsKind(SyntaxKind.LessThanToken)
+                    || token.IsKind(SyntaxKind.OpenBraceToken))
+                && ShouldWrapList(token, source, options, assignmentWrapCandidates))
+            {
+                return true;
+            }
+
+            if (token.Parent is BinaryExpressionSyntax binary
+                && binary.OperatorToken == token
+                && ShouldWrapBinaryExpression(token, source, options, assignmentWrapCandidates))
+            {
+                return true;
+            }
         }
 
         return false;
@@ -3115,6 +3212,14 @@ public static class CSharpFormatter
                 && arrowClause.Expression.GetFirstToken() == token
                 && (HasLineBreak(source, arrowClause.ArrowToken.Span.End, arrowClause.Expression.SpanStart)
                     || ShouldWrapExpressionBody(arrowClause.ArrowToken, source, options)))
+            {
+                indentation++;
+            }
+            else if (node is ConditionalExpressionSyntax conditional
+                && ((conditional.QuestionToken == token
+                        && HasLineBreak(source, conditional.Condition.Span.End, token.SpanStart))
+                    || (conditional.ColonToken == token
+                        && HasLineBreak(source, conditional.WhenTrue.Span.End, token.SpanStart))))
             {
                 indentation++;
             }
